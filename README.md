@@ -9,7 +9,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/demo-dark.svg">
-  <img src="assets/readme/demo-light.svg" width="100%" alt="Three steps in Polyglot Helper: selecting 駅前 in a Japanese note shows its reading and meaning with Add to word list; saved words come back in today's review; a review card.">
+  <img src="assets/readme/demo-light.svg" width="100%" alt="Three steps in Polyglot Helper: selecting 駅前 in a Japanese note shows its reading and meaning; today's review with the words you saved; a review card with the answer shown.">
 </picture>
 
 ## Start in three steps
