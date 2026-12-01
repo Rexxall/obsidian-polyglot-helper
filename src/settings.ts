@@ -481,8 +481,21 @@ export class PolyglotSettingTab extends PluginSettingTab {
 			});
 
 		new Setting(containerEl)
+			.setName(tr('从笔记学说法', 'Learn to say it'))
+			.setDesc(tr('挑词句用哪套 AI。选“跟随分析”时，翻成日语用日语分析那套，翻成英语用英语分析那套。选了本机程序（Claude Code、Codex）的话，手机上会改用分析那套。', 'Which AI picks the phrases. "Same as analysis" uses the Japanese or English analysis configuration. A program on this computer (Claude Code, Codex) is replaced by the analysis configuration on phones.'))
+			.addDropdown(dropdown => {
+				dropdown.addOption('', tr('跟随分析', 'Same as analysis'));
+				for (const config of enabledConfigs) dropdown.addOption(config.name, config.name);
+				dropdown.setValue(this.plugin.settings.pickConfig ?? '')
+					.onChange((value) => {
+						this.plugin.settings.pickConfig = value;
+						void this.plugin.saveSettings();
+					});
+			});
+
+		new Setting(containerEl)
 			.setName(tr('从笔记学说法：翻成', 'Learn to say it: into'))
-			.setDesc(tr('AI 从笔记里挑词句时默认翻成哪种语言；翻成日语用“日语分析”那套 AI，翻成英语用“英语分析”那套。', 'The language picked phrases are put into by default. Japanese uses the Japanese analysis configuration, English the English one.'))
+			.setDesc(tr('挑出的词句默认翻成哪种语言，面板里也能随时切换。', 'The language picked phrases are put into by default; you can switch in the panel too.'))
 			.addDropdown(dropdown => dropdown
 				.addOption('ja', '日本語')
 				.addOption('en', 'English')

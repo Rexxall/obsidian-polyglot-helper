@@ -63,6 +63,8 @@ export const SETTINGS_SEARCH_TERMS: string[] = [
 	'English analysis',
 	'日语分析API',
 	'Japanese analysis',
+	'从笔记学说法',
+	'Learn to say it',
 	'从笔记学说法：翻成',
 	'Learn to say it: into',
 	'内容定制',

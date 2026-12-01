@@ -70,6 +70,7 @@ export interface PolyglotHelperSettings {
 	ankiDeck?: string; // “发送到 Anki”放进的牌组
 	ankiConnectUrl?: string; // AnkiConnect 地址，默认 http://127.0.0.1:8765
 	pickTarget?: 'ja' | 'en'; // “从笔记学说法”默认翻成哪种语言
+	pickConfig?: string; // “从笔记学说法”用哪套 AI；留空跟随日语／英语分析
 	pickConsent?: boolean; // 第一次运行时已经同意把笔记发给 AI 服务
 
 	// Audio Settings

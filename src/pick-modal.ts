@@ -1,6 +1,6 @@
-import { MarkdownView, Modal, Notice, TFile, setIcon } from 'obsidian';
+import { MarkdownView, Modal, Notice, Platform, TFile, setIcon } from 'obsidian';
 import type PolyglotHelper from './main';
-import { chat, describeAiError, isSetupError, isUsable } from './ai/kit';
+import { chat, describeAiError, isLocalAgent, isSetupError, isUsable } from './ai/kit';
 import { buildPickPrompt, knownInText, mostlyIn, parsePicks, prepareNoteText, PICK_MAX_CHARS, type Pick, type PickTarget, type PreparedText } from './note-picks';
 import { fire } from './shared/fire';
 import { errorMessage } from './shared/errors';
@@ -122,8 +122,15 @@ export class PickModal extends Modal {
 		this.modalEl.toggleClass('ap-signed', this.plugin.settings.serifNumbers !== false);
 	}
 
+	/**
+	 * The configuration chosen for picking, else the analysis one for the language. A program on this
+	 * computer (Claude Code, Codex) cannot run on a phone, so there the analysis configuration is used.
+	 */
 	private configFor() {
-		return this.plugin.tryGetApiConfig(this.target === 'ja' ? 'japaneseAnalysis' : 'englishAnalysis');
+		const fallback = () => this.plugin.tryGetApiConfig(this.target === 'ja' ? 'japaneseAnalysis' : 'englishAnalysis');
+		const chosen = this.plugin.settings.apiConfigs.find((c) => c.enabled && c.name === this.plugin.settings.pickConfig);
+		if (!chosen || (!Platform.isDesktopApp && isLocalAgent(chosen))) return fallback();
+		return chosen;
 	}
 
 	private renderConsent() {
