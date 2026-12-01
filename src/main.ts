@@ -13,7 +13,7 @@ export interface ProcessOptions {
 	/** Checked before anything is written; a cancelled lookup leaves notes untouched. */
 	isCancelled?: () => boolean;
 }
-import { PickModal, currentPickSource } from './pick-modal';
+import { currentPickSource } from './pick-panel';
 import { Editor, MarkdownView, Notice, Plugin, TFile, getLanguage, normalizePath, requestUrl } from 'obsidian';
 import { chat, initAi, isUsable, setAgyCleanup } from './ai/kit';
 import { defaultConfigs, migrateAiSettings } from './ai/migrate';
@@ -380,7 +380,7 @@ export default class PolyglotHelper extends Plugin {
 		this.addCommand({
 			id: 'pick-phrases-from-note',
 			name: tr('从这篇笔记学说法（AI 挑词句）', 'Learn to say it from this note (AI picks phrases)'),
-			callback: () => void this.openPickModal(),
+			callback: () => void this.openPick(),
 		});
 
 		// === 这篇的说法（侧栏）和反查自己存过的说法 ===
@@ -576,14 +576,16 @@ export default class PolyglotHelper extends Plugin {
 		else await this.processEnglish(word, false, file, undefined, { forceSidebar: true });
 	}
 
-	/** “从笔记学说法”：当前笔记（或侧栏打开前最后一篇）里 AI 挑词句。 */
-	async openPickModal() {
+	/** “从笔记学说法”：在“这篇的说法”侧栏里挑，不盖住笔记，焦点留在正文。 */
+	async openPick() {
 		const source = await currentPickSource(this);
 		if (!source) {
 			new Notice(tr('先打开一篇笔记。', 'Open a note first.'));
 			return;
 		}
-		new PickModal(this, source).open();
+		await this.activatePhraseMargin(false);
+		const view = this.app.workspace.getLeavesOfType(PHRASE_MARGIN_VIEW_TYPE)[0]?.view;
+		if (view instanceof PhraseMarginView) view.startPick(source);
 	}
 
 	/** 取某项功能的接口配置；没有可用配置时返回 null。 */

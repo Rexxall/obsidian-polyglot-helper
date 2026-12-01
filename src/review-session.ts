@@ -143,7 +143,7 @@ export class ReviewSession {
         setIcon(row.createDiv({ cls: 'ap-icon-tile' }), 'messages-square');
         row.createDiv({ cls: 'ap-row-main' }).createDiv({ cls: 'ap-row-title', text: tr('从当前笔记学说法', 'Learn to say it from this note') });
         setIcon(row.createSpan({ cls: 'polyglot-pick-entry-chevron' }), 'chevron-right');
-        row.addEventListener('click', () => void this.plugin.openPickModal());
+        row.addEventListener('click', () => void this.plugin.openPick());
     }
 
     /** Review exactly these cards, e.g. the due ones of one note from the margin. */

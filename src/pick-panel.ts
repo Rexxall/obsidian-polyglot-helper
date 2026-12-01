@@ -1,4 +1,4 @@
-import { MarkdownView, Modal, Notice, Platform, TFile, setIcon } from 'obsidian';
+import { MarkdownView, Notice, Platform, TFile, setIcon } from 'obsidian';
 import type PolyglotHelper from './main';
 import { chat, describeAiError, isLocalAgent, isSetupError, isUsable } from './ai/kit';
 import { buildPickPrompt, knownInText, mostlyIn, parsePicks, prepareNoteText, PICK_MAX_CHARS, type Pick, type PickTarget, type PreparedText } from './note-picks';
@@ -46,29 +46,48 @@ export async function currentPickSource(plugin: PolyglotHelper): Promise<PickSou
 /**
  * "Learn to say it": the AI picks phrases from the note, the user ticks the ones to keep, and they go
  * into the word list as saying cards (see the target language only after trying to say it).
+ * Runs inside the margin panel, so the note stays in front and keeps working while the AI reads.
  */
-export class PickModal extends Modal {
+export class PickPanel {
 	private target: PickTarget;
 	private busy: AbortController | null = null;
+	private root!: HTMLElement;
 	private body!: HTMLElement;
 	private foot!: HTMLElement;
 	private meta!: HTMLElement;
+	private closed = false;
 
-	constructor(private plugin: PolyglotHelper, private source: PickSource) {
-		super(plugin.app);
+	/** `done` hands the panel back to the margin's list; `saved` says whether cards were added. */
+	constructor(private plugin: PolyglotHelper, readonly source: PickSource, private host: HTMLElement, private done: (saved: boolean) => void) {
 		this.target = plugin.settings.pickTarget ?? 'ja';
+	}
+
+	private get app() {
+		return this.plugin.app;
+	}
+
+	/** Stop any request and give the panel back. */
+	close(saved = false) {
+		if (this.closed) return;
+		this.closed = true;
+		this.busy?.abort();
+		this.busy = null;
+		this.root?.remove();
+		this.done(saved);
 	}
 
 	private get key() {
 		return `${this.source.file.path}|${this.target}|${this.source.selection ?? ''}`;
 	}
 
-	onOpen() {
-		this.modalEl.addClass('ap', 'ap-modal', 'polyglot-picks-modal');
-		this.titleEl.setText(tr('从笔记学说法', 'Learn to say it'));
-		const { contentEl } = this;
-		contentEl.empty();
-		const head = contentEl.createDiv({ cls: 'polyglot-picks-head' });
+	open() {
+		const root = (this.root = this.host.createDiv({ cls: 'polyglot-picks', attr: { role: 'region', 'aria-label': tr('从笔记学说法', 'Learn to say it') } }));
+		const bar = root.createDiv({ cls: 'polyglot-picks-bar' });
+		bar.createDiv({ cls: 'polyglot-picks-title', text: tr('从笔记学说法', 'Learn to say it') });
+		const x = bar.createEl('button', { cls: 'clickable-icon polyglot-picks-close', attr: { 'aria-label': tr('收起，回到这篇的说法', 'Close and go back to this note\'s phrases') } });
+		setIcon(x, 'x');
+		x.addEventListener('click', () => this.close());
+		const head = root.createDiv({ cls: 'polyglot-picks-head' });
 		this.meta = head.createDiv({ cls: 'polyglot-picks-meta' });
 		const seg = head.createDiv({ cls: 'ap-seg polyglot-picks-seg', attr: { role: 'group', 'aria-label': tr('翻成', 'Into') } });
 		for (const [value, label] of [['ja', '日本語'], ['en', 'English']] as const) {
@@ -85,17 +104,10 @@ export class PickModal extends Modal {
 				this.show();
 			}));
 		}
-		this.body = contentEl.createDiv({ cls: 'polyglot-picks-body' });
-		this.foot = contentEl.createDiv({ cls: 'polyglot-picks-foot' });
-		// Focus the sheet itself, not the first button (Obsidian focuses the language switch otherwise)
-		contentEl.setAttr('tabindex', '-1');
-		window.setTimeout(() => contentEl.focus({ preventScroll: true }), 0);
+		this.body = root.createDiv({ cls: 'polyglot-picks-body' });
+		this.foot = root.createDiv({ cls: 'polyglot-picks-foot' });
+		// Focus stays where the user is writing; the panel only appears beside it.
 		this.show();
-	}
-
-	onClose() {
-		this.busy?.abort();
-		this.contentEl.empty();
 	}
 
 	/** Cached result, the first-run notice, or a new request. */
@@ -122,7 +134,7 @@ export class PickModal extends Modal {
 			n.createSpan({ cls: 'ap-sig-num', text: String(count) });
 			n.createSpan({ text: tr(' 条', count === 1 ? ' phrase' : ' phrases') });
 		}
-		this.modalEl.toggleClass('ap-signed', this.plugin.settings.serifNumbers !== false);
+		this.root.toggleClass('ap-signed', this.plugin.settings.serifNumbers !== false);
 	}
 
 	/**
@@ -202,7 +214,7 @@ export class PickModal extends Modal {
 		const prompt = buildPickPrompt(prepared.text, this.target, knownInText(prepared.text, known), isChinese() ? 'zh' : 'en');
 		try {
 			const reply = await chat(config, { ...prompt, json: true, temperature: 0.3, maxTokens: 2500, signal: controller.signal });
-			if (controller.signal.aborted) return;
+			if (controller.signal.aborted || this.closed) return;
 			const raw = parsePicks(reply, { target: this.target, note: this.source.note });
 			if (raw === null) return this.renderError(tr('AI 的回答不是能读的格式，再试一次通常就好。', 'The AI answered in a form that could not be read; trying again usually works.'), false);
 			const picks = parsePicks(reply, { target: this.target, note: this.source.note, known }) ?? [];
@@ -223,7 +235,7 @@ export class PickModal extends Modal {
 		status.setText(prepared.truncated
 			? tr('笔记较长，只读光标所在的这一段…', 'Long note: reading the part around the cursor…')
 			: tr('正在读这篇笔记…', 'Reading the note…'));
-		const group = this.body.createDiv({ cls: 'ap-group polyglot-picks-list is-loading', attr: { 'aria-hidden': 'true' } });
+		const group = this.body.createDiv({ cls: 'ap-group polyglot-picks-list is-pending', attr: { 'aria-hidden': 'true' } });
 		for (let i = 0; i < 4; i++) {
 			const row = group.createDiv({ cls: 'ap-row polyglot-pick' });
 			const main = row.createDiv({ cls: 'ap-row-main' });
@@ -321,9 +333,8 @@ export class PickModal extends Modal {
 		await this.run();
 	}
 
-	/** Close, open the note at the sentence and select the fragment; running the command again brings the list back. */
+	/** Open the note at the sentence and select the fragment; the list stays open beside it. */
 	private async jump(pick: Pick) {
-		this.close();
 		const leaf = this.app.workspace.getLeavesOfType('markdown').find((l) => (l.view as MarkdownView).file?.path === this.source.file.path) ?? this.app.workspace.getLeaf(false);
 		await leaf.openFile(this.source.file, { eState: { line: pick.line }, active: true });
 		const view = leaf.view instanceof MarkdownView ? leaf.view : null;
@@ -352,13 +363,12 @@ export class PickModal extends Modal {
 			return;
 		}
 		results.delete(this.key);
-		this.close();
+		this.close(true);
 		const lang = this.target === 'ja' ? tr('日语', 'Japanese') : tr('英语', 'English');
 		const parts = [added ? tr(`加入 ${added} 条`, `Added ${added}`) : '', merged ? tr(`${merged} 条已有，合并了原句`, `${merged} already there, sentence merged`) : ''].filter(Boolean);
 		new Notice(tr(`${parts.join('，')}。复习时先看中文，自己说出${lang}再翻面。`, `${parts.join('; ')}. In review you see the note's words first; say it in ${lang}, then flip.`) + (firstTime ? tr('生词本已开启。', ' The word list is now on.') : ''));
+		// The margin's list now shows them, next to the note.
 		this.app.workspace.trigger('polyglot-settings-change');
-		// Show where they went: the margin lists this note's sayings, next to the note.
-		void this.plugin.activatePhraseMargin(false);
 	}
 
 	private button(parent: HTMLElement, text: string, cls: string, onClick: () => void): HTMLButtonElement {

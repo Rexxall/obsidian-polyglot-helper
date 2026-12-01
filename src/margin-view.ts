@@ -4,6 +4,7 @@ import { EntryCache, markSource, noteEntries, renderDetail, revealSource, useEnt
 import { dueState, searchEntries, type SavedEntry } from './phrase-index';
 import { renderPhrase } from './phrase-row';
 import { tr } from './shared/i18n';
+import { PickPanel, type PickSource } from './pick-panel';
 
 export const PHRASE_MARGIN_VIEW_TYPE = 'polyglot-phrase-margin';
 const LIST_ID = 'polyglot-margin-list';
@@ -24,6 +25,9 @@ export class PhraseMarginView extends ItemView {
 	private active = -1;
 	private stale = true;
 	private frame = 0;
+	/** While the AI picks from a note, the panel shows that, pinned to the note it started from. */
+	private pick: PickPanel | null = null;
+	private searchEl!: HTMLElement;
 
 	constructor(leaf: WorkspaceLeaf, private plugin: PolyglotHelper, private cache: EntryCache) {
 		super(leaf);
@@ -43,7 +47,7 @@ export class PhraseMarginView extends ItemView {
 		const root = this.contentEl;
 		root.empty();
 		root.addClass('polyglot-root', 'ap', 'ap-view', 'polyglot-margin');
-		const search = root.createDiv({ cls: 'polyglot-margin-search' });
+		const search = (this.searchEl = root.createDiv({ cls: 'polyglot-margin-search' }));
 		this.input = search.createEl('input', {
 			type: 'search',
 			attr: {
@@ -69,6 +73,7 @@ export class PhraseMarginView extends ItemView {
 	}
 
 	async onClose() {
+		this.pick?.close();
 		this.cancelScheduled();
 		markSource(this.app, null);
 	}
@@ -87,7 +92,7 @@ export class PhraseMarginView extends ItemView {
 	 */
 	private schedule() {
 		this.stale = true;
-		if (!this.containerEl.isShown() || this.frame) return;
+		if (this.pick || !this.containerEl.isShown() || this.frame) return;
 		const run = () => {
 			this.frame = 0;
 			this.render();
@@ -95,7 +100,31 @@ export class PhraseMarginView extends ItemView {
 		this.frame = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 500 }) : window.setTimeout(run, 150);
 	}
 
+	/**
+	 * Pick phrases from a note right here. Switching notes meanwhile leaves the picks alone; closing
+	 * or saving brings back the list of whatever note is open then.
+	 */
+	startPick(source: PickSource) {
+		if (this.pick?.source.file.path === source.file.path) return;
+		this.pick?.close();
+		this.cancelScheduled();
+		markSource(this.app, null);
+		this.body.empty();
+		this.searchEl.hide();
+		this.contentEl.addClass('is-picking');
+		const pick = new PickPanel(this.plugin, source, this.body, () => {
+			if (this.pick !== pick) return;
+			this.pick = null;
+			this.contentEl.removeClass('is-picking');
+			this.searchEl.show();
+			this.render();
+		});
+		this.pick = pick;
+		pick.open();
+	}
+
 	private render() {
+		if (this.pick) return;
 		this.cancelScheduled();
 		this.stale = false;
 		markSource(this.app, null);
@@ -121,7 +150,7 @@ export class PhraseMarginView extends ItemView {
 		if (!entries.length) {
 			return this.renderEmpty(tr('这篇还没收过词句', 'Nothing saved from this note yet'), tr('让 AI 从这篇挑几句值得学的说法。', 'Let the AI pick a few phrases worth learning from it.'), {
 				text: tr('从这篇学说法', 'Learn to say it'),
-				run: () => void this.plugin.openPickModal(),
+				run: () => void this.plugin.openPick(),
 			});
 		}
 		const sayings = entries.filter((e) => e.produce);
@@ -135,7 +164,7 @@ export class PhraseMarginView extends ItemView {
 		const due = entries.filter((e) => dueState(e).kind === 'due');
 		const foot = this.body.createDiv({ cls: 'polyglot-margin-foot' });
 		if (due.length) this.footButton(foot, 'repeat', tr(`练这篇的 ${due.length} 句`, `Practise ${due.length} from this note`), () => void this.plugin.reviewThese(due.map((e) => e.item)));
-		this.footButton(foot, 'plus', tr('再从这篇挑几句', 'Pick more from this note'), () => void this.plugin.openPickModal());
+		this.footButton(foot, 'plus', tr('再从这篇挑几句', 'Pick more from this note'), () => void this.plugin.openPick());
 		this.footButton(foot, 'library-big', tr('说法本', 'Phrasebook'), () => void this.plugin.activatePhrasebook());
 	}
 
