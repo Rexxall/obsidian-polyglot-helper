@@ -68,21 +68,34 @@ export class PhraseMarginView extends ItemView {
 	}
 
 	async onClose() {
-		window.cancelAnimationFrame(this.frame);
+		this.cancelScheduled();
 		markSource(this.app, null);
 	}
 
-	/** One render per frame at most, and none while the panel is hidden. */
+	private cancelScheduled() {
+		if (!this.frame) return;
+		if (window.cancelIdleCallback) window.cancelIdleCallback(this.frame);
+		else window.clearTimeout(this.frame);
+		this.frame = 0;
+	}
+
+	/**
+	 * Note switches and saves re-render when the browser is idle (at most half a second later), so
+	 * the panel never shares a frame with the note that is opening. Typing in the box renders at once.
+	 * Nothing renders while the panel is hidden.
+	 */
 	private schedule() {
 		this.stale = true;
 		if (!this.containerEl.isShown() || this.frame) return;
-		this.frame = window.requestAnimationFrame(() => {
+		const run = () => {
 			this.frame = 0;
 			this.render();
-		});
+		};
+		this.frame = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 500 }) : window.setTimeout(run, 150);
 	}
 
 	private render() {
+		this.cancelScheduled();
 		this.stale = false;
 		markSource(this.app, null);
 		// A save re-renders the list; keep keyboard focus on the same entry.
