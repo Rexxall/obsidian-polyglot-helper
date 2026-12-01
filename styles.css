@@ -1951,9 +1951,15 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
 .polyglot-margin-row:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
 .polyglot-margin-main { flex: 1; min-width: 0; display: grid; gap: 1px; }
 .polyglot-phrase-foreign { font: var(--font-semibold) var(--font-ui-medium) / 1.9 var(--pg-word); color: var(--text-normal); overflow-wrap: anywhere; }
-/* Readings over the kanji only: small, quiet, and never wider than they need to be. */
-.polyglot-phrase-foreign ruby { ruby-align: center; }
-.polyglot-phrase-foreign rt { font-size: 0.5em; font-weight: var(--font-normal); color: var(--pg-margin-3, var(--text-muted)); letter-spacing: -0.02em; }
+/* Readings over the kanji only. They float above their kanji instead of taking width, so a long
+   reading never spreads the kanji apart; the line height leaves them room. Never smaller than 9px. */
+.has-ruby { line-height: 2.05; }
+.pg-ruby { position: relative; display: inline-block; line-height: 1.25; margin-inline: var(--pg-ruby-pad, 0); }
+.pg-rt {
+  position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: -0.1em;
+  font-size: max(9px, 0.52em); font-weight: var(--font-normal); line-height: 1; letter-spacing: 0; white-space: nowrap;
+  color: var(--pg-margin-3, var(--text-muted)); pointer-events: none;
+}
 .polyglot-phrase-reading { font-size: var(--font-ui-smaller); line-height: 1.4; color: var(--pg-margin-3); overflow-wrap: anywhere; }
 .polyglot-phrase-detail { margin-top: 2px; font-size: var(--font-ui-small); line-height: 1.45; color: var(--pg-margin-2); overflow-wrap: anywhere; text-wrap-style: pretty; }
 .polyglot-phrase-note { white-space: nowrap; }
@@ -1966,11 +1972,11 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
 .polyglot-margin-foot { display: flex; flex-wrap: wrap; gap: var(--ap-s1) var(--ap-s3); padding: var(--ap-s2) var(--ap-s1) 0; }
 .polyglot-margin .polyglot-margin-foot button.polyglot-margin-action {
   display: inline-flex; align-items: center; gap: 5px; height: auto; padding: 4px 0; border: 0; background: none; box-shadow: none;
-  color: var(--text-accent); font-size: var(--font-ui-small); cursor: pointer;
+  color: var(--text-normal); font-size: var(--font-ui-small); cursor: pointer;
 }
-.polyglot-margin .polyglot-margin-foot button.polyglot-margin-action:hover { color: var(--text-accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.polyglot-margin .polyglot-margin-foot button.polyglot-margin-action:hover { text-decoration: underline; text-underline-offset: 3px; }
 .polyglot-margin .polyglot-margin-foot button.polyglot-margin-action:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; border-radius: 4px; }
-.polyglot-margin-action-icon { display: flex; }
+.polyglot-margin-action-icon { display: flex; color: var(--text-accent); }
 .polyglot-margin-action-icon svg { width: 14px; height: 14px; }
 .polyglot-margin-empty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: var(--ap-s5, 32px) var(--ap-s3); }
 .polyglot-margin-empty-glyph { display: flex; margin-bottom: 4px; }
@@ -1986,6 +1992,7 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
 .polyglot-phrase-hit-main { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
 /* Themes may give the suggestion box its own paper and ink; follow the item's colour rather than the app's. */
 .polyglot-phrase-search .polyglot-phrase-foreign { color: inherit; }
+.polyglot-phrase-search .pg-rt { color: inherit; opacity: 0.72; }
 .polyglot-phrase-search .polyglot-phrase-reading, .polyglot-phrase-search .polyglot-phrase-detail { color: inherit; opacity: 0.8; }
 .polyglot-phrase-search .prompt-input::placeholder { color: inherit; opacity: 0.72; }
 .notice button.polyglot-notice-btn { display: block; margin-top: 8px; }
@@ -2010,7 +2017,7 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
   display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: none; box-shadow: none;
   color: var(--pg-margin-2); font-size: var(--font-ui-small); cursor: pointer;
 }
-.polyglot-book .polyglot-book-seg button.polyglot-book-seg-btn[aria-selected="true"] { background: var(--background-primary); color: var(--text-normal); box-shadow: 0 1px 2px color-mix(in srgb, #000 14%, transparent); }
+.polyglot-book .polyglot-book-seg button.polyglot-book-seg-btn[aria-checked="true"] { background: var(--background-primary); color: var(--text-normal); box-shadow: 0 1px 2px color-mix(in srgb, #000 14%, transparent); }
 .polyglot-book .polyglot-book-seg button.polyglot-book-seg-btn:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
 .polyglot-book-seg-icon { display: flex; }
 .polyglot-book-seg-icon svg { width: 14px; height: 14px; }
@@ -2023,9 +2030,9 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
 .polyglot-book-note { font-size: var(--font-ui-smaller); color: var(--pg-margin-3); }
 .polyglot-book .polyglot-book-main button.polyglot-margin-action, .polyglot-book .polyglot-book-detail button.polyglot-margin-action {
   display: inline-flex; align-items: center; gap: 5px; height: auto; padding: 4px 0; border: 0; background: none; box-shadow: none;
-  color: var(--text-accent); font-size: var(--font-ui-small); cursor: pointer;
+  color: var(--text-normal); font-size: var(--font-ui-small); cursor: pointer;
 }
-.polyglot-book .polyglot-book-main button.polyglot-margin-action:hover, .polyglot-book .polyglot-book-detail button.polyglot-margin-action:hover { color: var(--text-accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.polyglot-book .polyglot-book-main button.polyglot-margin-action:hover, .polyglot-book .polyglot-book-detail button.polyglot-margin-action:hover { text-decoration: underline; text-underline-offset: 3px; }
 .polyglot-book .polyglot-book-main button.polyglot-margin-action:focus-visible, .polyglot-book .polyglot-book-detail button.polyglot-margin-action:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; border-radius: 4px; }
 .polyglot-book .polyglot-book-main button.polyglot-margin-action:disabled, .polyglot-book .polyglot-book-detail button.polyglot-margin-action:disabled { opacity: 0.5; cursor: default; }
 
@@ -2037,28 +2044,30 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
   transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
 }
 .polyglot-book .polyglot-book-rows button.polyglot-book-row:hover { background: var(--pg-book-fill); }
-.polyglot-book .polyglot-book-rows button.polyglot-book-row[aria-pressed="true"] { background: var(--pg-book-fill-2); box-shadow: inset 1px 0 0 var(--interactive-accent); }
+.polyglot-book .polyglot-book-rows button.polyglot-book-row[aria-current="true"] { background: var(--pg-book-fill-2); box-shadow: inset 1px 0 0 var(--interactive-accent); }
 .polyglot-book .polyglot-book-rows button.polyglot-book-row:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
 
 /* A. Shelf: spines stand on a plank; width is how much a note gave you; the open book is pulled out. */
 .polyglot-shelf {
-  display: flex; align-items: flex-end; gap: 5px; min-height: 210px; padding: 24px 4px 0; overflow-x: auto; overscroll-behavior-x: contain;
+  display: flex; align-items: flex-end; gap: 5px; width: fit-content; min-width: 240px; max-width: 100%; padding: 8px 4px 0; overflow-x: auto; overscroll-behavior-x: contain;
   border-bottom: 3px solid var(--pg-book-line); scrollbar-width: thin;
 }
 .polyglot-book .polyglot-shelf button.polyglot-spine {
   flex: none; display: flex; flex-direction: column; justify-content: space-between; align-items: center; gap: 8px;
-  width: calc(var(--w) * 1px); height: calc(var(--h) * 1px); padding: 12px 0 9px; border: 1px solid var(--pg-book-line); border-bottom: 0; border-radius: 3px 3px 0 0;
+  width: calc(var(--w) * 1px); height: 168px; padding: 12px 0 9px; border: 1px solid var(--pg-book-line); border-bottom: 0; border-radius: 3px 3px 0 0;
   background: var(--pg-book-fill); box-shadow: none; color: var(--text-normal); cursor: pointer; overflow: hidden;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 120ms ease-out;
+  transition: background-color 120ms ease-out;
 }
-.polyglot-book .polyglot-shelf button.polyglot-spine:hover { transform: translateY(-4px); background: var(--pg-book-fill-2); }
-.polyglot-book .polyglot-shelf button.polyglot-spine[aria-selected="true"] { transform: translateY(-14px); background: var(--pg-book-fill-2); box-shadow: inset 0 3px 0 var(--interactive-accent); }
+
+.polyglot-book .polyglot-shelf button.polyglot-spine:hover { background: var(--pg-book-fill-2); }
+.polyglot-book .polyglot-shelf button.polyglot-spine[aria-current="true"] { background: var(--pg-book-fill-2); box-shadow: inset 0 3px 0 var(--interactive-accent); }
+.polyglot-book .polyglot-shelf button.polyglot-spine[aria-current="true"] .polyglot-spine-count { color: var(--text-normal); font-weight: var(--font-semibold); }
 .polyglot-book .polyglot-shelf button.polyglot-spine:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; }
 .polyglot-spine-name { writing-mode: vertical-rl; text-orientation: mixed; max-height: calc(100% - 26px); overflow: hidden; font-size: var(--font-ui-small); line-height: 1.2; letter-spacing: 0.06em; white-space: nowrap; text-overflow: ellipsis; }
 .polyglot-spine-count { font-size: var(--font-ui-smaller); color: var(--pg-margin-3); font-variant-numeric: tabular-nums; }
 
 /* C. Tide: lanes from due (left) to learned (right). */
-.polyglot-tide { display: grid; grid-template-columns: repeat(5, minmax(170px, 1fr)); gap: 10px; overflow-x: auto; padding-bottom: 6px; overscroll-behavior-x: contain; }
+.polyglot-tide { display: grid; grid-template-columns: repeat(5, minmax(160px, 1fr)); align-items: start; gap: 10px; overflow-x: auto; padding-bottom: 6px; overscroll-behavior-x: contain; }
 .polyglot-lane { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border-radius: 10px; background: var(--pg-book-fill); }
 .polyglot-lane.is-due { box-shadow: inset 0 2px 0 var(--interactive-accent); }
 .polyglot-lane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: var(--font-ui-small); font-weight: var(--font-semibold); color: var(--text-normal); }
@@ -2066,15 +2075,15 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
 .polyglot-lane-go { width: 100%; }
 .polyglot-lane-list { display: flex; flex-direction: column; gap: 6px; }
 .polyglot-lane-empty { color: var(--pg-margin-3); text-align: center; padding: 6px 0; }
-.polyglot-book .polyglot-lane-list button.polyglot-chip {
-  display: block; width: 100%; height: auto; padding: 7px 9px 8px; border: 1px solid var(--pg-book-line); border-radius: 8px;
-  background: var(--background-primary); box-shadow: none; text-align: start; white-space: normal; cursor: pointer;
+.polyglot-chip { border: 1px solid var(--pg-book-line); border-radius: 8px; background: var(--background-primary); }
+.polyglot-chip.is-open { border-color: var(--interactive-accent); }
+.polyglot-book .polyglot-lane-list button.polyglot-chip-face {
+  display: block; width: 100%; height: auto; padding: 7px 9px 8px; border: 0; border-radius: 8px; background: none; box-shadow: none; text-align: start; white-space: normal; cursor: pointer;
 }
-.polyglot-book .polyglot-lane-list button.polyglot-chip:hover { border-color: color-mix(in srgb, var(--text-normal) 24%, transparent); }
-.polyglot-book .polyglot-lane-list button.polyglot-chip[aria-pressed="true"] { border-color: var(--interactive-accent); }
-.polyglot-book .polyglot-lane-list button.polyglot-chip:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
+.polyglot-chip:hover { border-color: color-mix(in srgb, var(--text-normal) 24%, transparent); }
+.polyglot-chip.is-open:hover { border-color: var(--interactive-accent); }
+.polyglot-book .polyglot-lane-list button.polyglot-chip-face:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 1px; }
 .polyglot-chip-foreign { font: var(--font-semibold) var(--font-ui-small) / 1.85 var(--pg-word); color: var(--text-normal); overflow-wrap: anywhere; }
-.polyglot-chip-foreign rt { font-size: 0.5em; letter-spacing: -0.02em; font-weight: var(--font-normal); color: var(--pg-margin-3); }
 .polyglot-chip-native { font-size: var(--font-ui-smaller); line-height: 1.4; color: var(--pg-margin-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 
 /* E. Topics: what you want to say, in two columns. */
@@ -2089,7 +2098,6 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
 .polyglot-book-detail.is-empty { justify-content: center; min-height: 120px; }
 .polyglot-book-detail-hint { font-size: var(--font-ui-small); line-height: 1.5; color: var(--pg-margin-2); text-align: center; text-wrap-style: pretty; }
 .polyglot-book-detail-foreign { font: var(--font-semibold) 1.35em / 1.9 var(--pg-word); color: var(--text-normal); overflow-wrap: anywhere; }
-.polyglot-book-detail-foreign rt { font-size: 0.5em; font-weight: var(--font-normal); color: var(--pg-margin-3); }
 .polyglot-book-detail-native { margin-top: -8px; font-size: var(--font-ui-medium); color: var(--pg-margin-2); overflow-wrap: anywhere; }
 .polyglot-book-field { display: grid; gap: 2px; }
 .polyglot-book-field-label { font-size: var(--font-ui-smaller); color: var(--pg-margin-3); }
@@ -2099,8 +2107,15 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
 .polyglot-book-empty { padding-top: 48px; }
 @media (prefers-reduced-motion: reduce) {
   .polyglot-book .polyglot-shelf button.polyglot-spine, .polyglot-book .polyglot-book-rows button.polyglot-book-row { transition: none; }
-  .polyglot-book .polyglot-shelf button.polyglot-spine:hover { transform: none; }
+  
 }
+.polyglot-chip-more { display: flex; flex-direction: column; gap: 8px; padding: 2px 9px 10px; border-top: 1px solid var(--pg-book-line); margin: 0 0 0; padding-top: 9px; }
+.polyglot-book .polyglot-lane-list button.polyglot-lane-more { height: auto; padding: 4px 0; border: 0; background: none; box-shadow: none; color: var(--pg-margin-2); font-size: var(--font-ui-smaller); cursor: pointer; }
+.polyglot-book .polyglot-lane-list button.polyglot-lane-more:hover { color: var(--text-normal); text-decoration: underline; }
+.polyglot-book-body.is-tide { grid-template-columns: minmax(0, 1fr); }
+.polyglot-book-body.is-tide .polyglot-book-detail { display: none; }
+.polyglot-book-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.polyglot-book-error { margin-top: 8px; font-size: var(--font-ui-small); color: var(--text-error); text-wrap-style: pretty; }
 
 /* rex-ai-kit: start (generated by scripts/kit-styles.mjs) */
 /* rex-ai-kit: shared "AI service" settings group. Theme variables only. */
