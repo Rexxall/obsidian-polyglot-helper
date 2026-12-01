@@ -73,6 +73,7 @@ export interface PolyglotHelperSettings {
 	pickConfig?: string; // “从笔记学说法”用哪套 AI；留空跟随日语／英语分析
 	pickConsent?: boolean; // 第一次运行时已经同意把笔记发给 AI 服务
 	pickConsentAgy?: boolean; // 用本机 Antigravity 时，已经知道它会存对话
+	agyCleanup?: boolean; // 用完删除 agy 对话记录，留空当作开
 
 	// Audio Settings
 	enableTTS?: boolean;

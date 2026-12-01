@@ -1,4 +1,4 @@
-// Generated from rex-ai-kit 0.3.0. Do not edit here.
+// Generated from rex-ai-kit 0.4.0. Do not edit here.
 /**
  * Local agents: run the Claude Code or Codex CLI the user installed and signed in to.
  *
@@ -69,8 +69,22 @@ export function cliSpec(provider: Provider, o: CompleteOptions, exe: string): Cl
 	return { command: exe, args, stdin: turns.join('\n\n') + json, files: [{ name: file, content: o.system || DEFAULT_AGENT_SYSTEM }] };
 }
 
+/** What the runner folds the output lines into. */
+export interface CliAcc {
+	text: string;
+	usage: Usage;
+	stop?: string | undefined;
+	error?: string | undefined;
+	streamed: boolean;
+	/** agy: the conversation id this run printed; null once two lines disagree. */
+	conversationId?: string | null | undefined;
+}
+
+/** A conversation id as agy prints it. Anything else is never passed to a delete. */
+const CONVERSATION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 /** Fold one JSON line of CLI output into the result; returns new text, if any. Exported for tests. */
-export function applyCliLine(provider: Provider, ev: unknown, acc: { text: string; usage: Usage; stop?: string | undefined; error?: string | undefined; streamed: boolean }): string {
+export function applyCliLine(provider: Provider, ev: unknown, acc: CliAcc): string {
 	const type = at(ev, 'type');
 	if (provider.localAgent === 'claude') {
 		if (type === 'stream_event' && at(ev, 'event', 'type') === 'content_block_delta' && at(ev, 'event', 'delta', 'type') === 'text_delta') {
@@ -91,6 +105,11 @@ export function applyCliLine(provider: Provider, ev: unknown, acc: { text: strin
 	}
 	if (provider.localAgent === 'agy') {
 		const event = at(ev, 'event');
+		const id = str(at(ev, 'conversation_id')) ?? str(at(ev, 'result', 'conversation_id'));
+		if (id !== undefined && acc.conversationId !== null) {
+			if (!CONVERSATION_ID.test(id) || (acc.conversationId !== undefined && acc.conversationId !== id)) acc.conversationId = null;
+			else acc.conversationId = id;
+		}
 		if (event === 'step_update' && at(ev, 'step_update', 'step_type') === 'agent_response') {
 			const delta = str(at(ev, 'step_update', 'text_delta')) ?? '';
 			if (delta) acc.streamed = true;
@@ -121,6 +140,22 @@ export interface CliRunner {
 	/** Path of the program, or null when it is not installed where we look. */
 	find(agent: 'claude' | 'codex' | 'agy', override?: string): Promise<string | null>;
 	run(spec: CliSpec, onLine: (line: string) => void, signal?: AbortSignal): Promise<{ code: number; stderr: string }>;
+	/** Delete one saved agy conversation by its exact id. Rejects when the agent did not confirm it. */
+	deleteConversation?(exe: string, id: string): Promise<void>;
+}
+
+/** Delete the conversation this run made. Never throws: the answer matters more than the cleanup. */
+async function cleanupConversation(provider: Provider, runner: CliRunner, exe: string, id: string | null | undefined): Promise<void> {
+	if (!id) {
+		console.warn(`[rex-ai-kit] ${provider.name}: no clear conversation id in the output; nothing deleted.`);
+		return;
+	}
+	if (!runner.deleteConversation) return;
+	try {
+		await runner.deleteConversation(exe, id);
+	} catch (e) {
+		console.warn(`[rex-ai-kit] ${provider.name}: could not delete conversation ${id}:`, e instanceof Error ? e.message : e);
+	}
 }
 
 let busy = false;
@@ -131,9 +166,11 @@ export async function completeCli(provider: Provider, o: CompleteOptions, runner
 	if (!exe) throw new AiError(`${provider.name}: not found on this computer. Install it and sign in once in a terminal, or set its path under Advanced.`, 'no-key', undefined, undefined, provider.name);
 	if (busy) throw new AiError(`${provider.name}: another request is still running. Local agents run one request at a time.`, 'rate', undefined, 'busy', provider.name);
 	busy = true;
-	const acc = { text: '', usage: {} as Usage, stop: undefined as string | undefined, error: undefined as string | undefined, streamed: false };
+	const acc: CliAcc = { text: '', usage: {}, streamed: false };
+	let ran = false;
 	try {
 		const spec = cliSpec(provider, o, exe);
+		ran = true;
 		const { code, stderr } = await runner.run(
 			spec,
 			(line) => {
@@ -164,6 +201,8 @@ export async function completeCli(provider: Provider, o: CompleteOptions, runner
 		}
 		return { text: acc.text, usage: acc.usage, stop: acc.stop ?? 'stop' };
 	} finally {
+		// Also after an error or a cancel: the agent may have saved the prompt already.
+		if (ran && o.cleanupConversation && provider.localAgent === 'agy') await cleanupConversation(provider, runner, exe, acc.conversationId);
 		busy = false;
 	}
 }
@@ -210,6 +249,23 @@ export function nodeCliRunner(timeoutMs = 5 * 60 * 1000): CliRunner | undefined 
 				}
 			}
 			return Promise.resolve(null);
+		},
+		deleteConversation(exe, id) {
+			if (!CONVERSATION_ID.test(id)) return Promise.reject(new Error(`not a conversation id: ${id}`));
+			return new Promise((resolve, reject) => {
+				// agy's own command, by exact id; an unknown id is an error there, never a pattern.
+				cp.execFile(exe, ['conversations', 'clean', '-y', id], { env, encoding: 'utf8', timeout: 30_000, windowsHide: true }, (err, stdout, stderr) => {
+					if (err) return reject(new Error((stderr || err.message).trim().slice(0, 300)));
+					if (!/Deleted 1 conversation/.test(stdout)) return reject(new Error(`unexpected reply: ${stdout.trim().slice(0, 300)}`));
+					// `clean` leaves the run's transcript folder behind (agy 2026-12); remove that one folder too.
+					try {
+						fs.rmSync(path.join(home, '.gemini', 'antigravity-cli', 'brain', id), { recursive: true, force: true });
+					} catch (e) {
+						return reject(e instanceof Error ? e : new Error(String(e)));
+					}
+					resolve();
+				});
+			});
 		},
 		run(spec, onLine, signal) {
 			const tmp = os.tmpdir();
@@ -267,11 +323,13 @@ interface NodeChild {
 }
 interface NodeChildProcess {
 	spawn(cmd: string, args: string[], opts: Record<string, unknown>): NodeChild;
+	execFile(cmd: string, args: string[], opts: Record<string, unknown>, cb: (err: Error | null, stdout: string, stderr: string) => void): unknown;
 }
 interface NodeFs {
 	accessSync(path: string, mode: number): void;
 	writeFileSync(path: string, data: string): void;
 	mkdirSync(path: string, options: { recursive: boolean }): unknown;
+	rmSync(path: string, options: { recursive: boolean; force: boolean }): void;
 	constants: { X_OK: number };
 }
 interface NodeOs {

@@ -1,4 +1,4 @@
-// Generated from rex-ai-kit 0.3.0. Do not edit here.
+// Generated from rex-ai-kit 0.4.0. Do not edit here.
 export * from './types';
 export { PROVIDERS, GROUP_LABELS, getProvider, resolveProvider, providerName, inferProviderId, slotFromEndpoint } from './catalog';
 export { complete, buildRequest, parseResponse, authHeaders, fixedTemperature } from './chat';
@@ -8,6 +8,6 @@ export { AiClient, readKey, migrateKey, type KeyStore, type AiClientOptions } fr
 export { requestUrlTransport, fetchTransport, fetchStream, sseData, ndjsonLines, errorText, toError, redact, classifyHttp } from './http';
 export { STRINGS, langFrom, type Lang, type Strings } from './i18n';
 export { grantWarning } from './util';
-export { nodeCliRunner, cliSpec, applyCliLine, completeCli, type CliRunner, type CliSpec } from './cli';
+export { nodeCliRunner, cliSpec, applyCliLine, completeCli, type CliAcc, type CliRunner, type CliSpec } from './cli';
 export { explainError } from './explain';
 export { nodeStream } from './node';

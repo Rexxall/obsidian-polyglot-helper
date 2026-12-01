@@ -156,10 +156,15 @@ export class PickModal extends Modal {
 		if (keepsConversations(config)) {
 			text.createEl('p', {
 				cls: 'ap-section-note',
-				text: tr(
-					'用的是本机 Antigravity（agy）：它会把每次对话连同这段笔记存在 ~/.gemini/antigravity-cli/conversations，插件删不掉。要清掉可以在终端运行 agy conversations clean。',
-					'This uses Antigravity (agy) on this computer, which keeps every conversation, this text included, in ~/.gemini/antigravity-cli/conversations. The plugin cannot remove them; run agy conversations clean in a terminal to clear them.',
-				),
+				text: this.plugin.settings.agyCleanup !== false
+					? tr(
+						'用的是本机 Antigravity（agy）：它会把每次对话连同这段笔记存进 ~/.gemini/antigravity-cli。挑完后插件只删掉这一次的那条，你自己的其他对话不动；删不掉时挑词照常，只记一条日志。',
+						'This uses Antigravity (agy) on this computer, which saves every conversation, this text included, in ~/.gemini/antigravity-cli. When picking ends the plugin deletes that one conversation and none of your others; if deleting fails, the picks still show and a note goes to the console.',
+					)
+					: tr(
+						'用的是本机 Antigravity（agy）：它会把每次对话连同这段笔记存进 ~/.gemini/antigravity-cli。设置里“用完删除 agy 对话记录”是关着的，所以这些记录会一直留着。',
+						'This uses Antigravity (agy) on this computer, which saves every conversation, this text included, in ~/.gemini/antigravity-cli. "Delete agy conversations after use" is off in settings, so they stay.',
+					),
 			});
 		}
 		this.button(this.foot, tr('取消', 'Cancel'), '', () => this.close());
@@ -363,7 +368,7 @@ export class PickModal extends Modal {
 	}
 }
 
-/** Antigravity (agy) has no switch for not keeping the conversation, so the note stays in its history. */
+/** Antigravity (agy) saves every conversation; the plugin deletes each one afterwards unless that setting is off. */
 function keepsConversations(config: ApiConfig | null | undefined): boolean {
 	return !!config && getProvider(config.ai.provider)?.localAgent === 'agy';
 }

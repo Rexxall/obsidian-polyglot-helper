@@ -4,7 +4,7 @@ import PolyglotHelper from "./main";
 import { Notice } from 'obsidian';
 import { ApiConfig, EnglishSections, PolyglotHelperSettings } from "./types";
 import type { KeyField } from './secrets';
-import { aiLang } from './ai/kit';
+import { aiLang, setAgyCleanup } from './ai/kit';
 import { renderAiSettings } from './vendor/rex-ai-kit/settingsUI';
 import { tr } from './shared/i18n';
 
@@ -504,6 +504,19 @@ export class PolyglotSettingTab extends PluginSettingTab {
 					this.plugin.settings.pickTarget = value === 'en' ? 'en' : 'ja';
 					await this.plugin.saveSettings();
 				}));
+
+		if (this.plugin.settings.apiConfigs.some(config => config.ai.provider === 'antigravity')) {
+			new Setting(containerEl)
+				.setName(tr('用完删除 agy 对话记录', 'Delete agy conversations after use'))
+				.setDesc(tr('关掉后，每次发给本机 Antigravity 的笔记原文会一直留在 ~/.gemini/antigravity-cli 里。', 'When off, every note sent to Antigravity on this computer stays in ~/.gemini/antigravity-cli.'))
+				.addToggle(toggle => toggle
+					.setValue(this.plugin.settings.agyCleanup !== false)
+					.onChange(async (value) => {
+						this.plugin.settings.agyCleanup = value;
+						setAgyCleanup(value);
+						await this.plugin.saveSettings();
+					}));
+		}
 
 		// 语音转日语功能已移除
 

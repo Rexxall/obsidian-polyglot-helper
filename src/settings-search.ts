@@ -67,6 +67,8 @@ export const SETTINGS_SEARCH_TERMS: string[] = [
 	'Learn to say it',
 	'从笔记学说法：翻成',
 	'Learn to say it: into',
+	'用完删除 agy 对话记录',
+	'Delete agy conversations after use',
 	'内容定制',
 	'Content',
 	'日语内容定制',

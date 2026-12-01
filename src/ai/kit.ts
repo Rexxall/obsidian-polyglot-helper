@@ -9,6 +9,12 @@ import { isReasoningModel } from './sampling';
 import type { ApiConfig } from '../types';
 
 let client: AiClient | null = null;
+/** Delete each Antigravity conversation once its request ends (setting “用完删除 agy 对话记录”, on by default). */
+let agyCleanup = true;
+
+export function setAgyCleanup(on: boolean): void {
+	agyCleanup = on;
+}
 
 export function aiLang(): Lang {
 	return isChinese() ? 'zh' : 'en';
@@ -61,6 +67,7 @@ export async function chat(config: ApiConfig, o: ChatOptions): Promise<string> {
 		...(o.temperature !== undefined && !isReasoningModel(config.ai.model) ? { temperature: o.temperature } : {}),
 		// Programs on this computer start up first, so they get longer.
 		timeoutMs: o.timeoutMs ?? (isLocalAgent(config) ? 180_000 : 60_000),
+		cleanupConversation: agyCleanup,
 	});
 	return reply.text;
 }

@@ -15,7 +15,7 @@ export interface ProcessOptions {
 }
 import { PickModal, currentPickSource } from './pick-modal';
 import { Editor, MarkdownView, Notice, Plugin, TFile, getLanguage, normalizePath, requestUrl } from 'obsidian';
-import { chat, initAi, isUsable } from './ai/kit';
+import { chat, initAi, isUsable, setAgyCleanup } from './ai/kit';
 import { defaultConfigs, migrateAiSettings } from './ai/migrate';
 import type { AiClient } from './vendor/rex-ai-kit/index';
 import { setInterfaceLanguage } from './shared/i18n';
@@ -1569,6 +1569,7 @@ Input text: "${inputText}"`,
 		// 1.12: AI configurations become rex-ai-kit slots (the OpenRouter host repair of 1.4 is part of it).
 		if (migrateAiSettings(this.settings, this.app.secretStorage)) this.settingsNeedSave = true;
 		this.ai = initAi(this.app.secretStorage, this.settings.modelCache);
+		setAgyCleanup(this.settings.agyCleanup !== false);
 		if (this.settingsNeedSave) {
 			this.settingsNeedSave = false;
 			await this.saveSettings();

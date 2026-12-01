@@ -1,4 +1,4 @@
-// Generated from rex-ai-kit 0.3.0. Do not edit here.
+// Generated from rex-ai-kit 0.4.0. Do not edit here.
 import type { AiSlot, Provider } from './types';
 
 /**
@@ -217,7 +217,7 @@ export const PROVIDERS: Provider[] = [
 		needsKey: false,
 		modelsPath: null,
 		localAgent: 'agy',
-		hint: 'Runs the Antigravity CLI (agy) you installed and signed in to on this computer, one request at a time. agy keeps each conversation in ~/.gemini/antigravity-cli/conversations.',
+		hint: 'Runs the Antigravity CLI (agy) you installed and signed in to on this computer, one request at a time. agy saves each conversation in ~/.gemini/antigravity-cli; plugins can delete each one when it ends.',
 		picks: [
 			{ id: 'gemini-4-neon-low', scene: 'cheap', note: 'about 30 s' },
 			{ id: 'gemini-4-neon-medium', scene: 'balanced' },
