@@ -1,4 +1,4 @@
-// Generated from rex-ai-kit 0.2.0. Do not edit here.
+// Generated from rex-ai-kit 0.3.0. Do not edit here.
 export type Lang = 'en' | 'zh' | 'ja';
 
 const en = {

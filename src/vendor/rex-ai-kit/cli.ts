@@ -1,4 +1,4 @@
-// Generated from rex-ai-kit 0.2.0. Do not edit here.
+// Generated from rex-ai-kit 0.3.0. Do not edit here.
 /**
  * Local agents: run the Claude Code or Codex CLI the user installed and signed in to.
  *
@@ -20,7 +20,19 @@ export interface CliSpec {
 	stdin: string;
 	/** Small files the runner writes into the temp folder before starting. */
 	files?: { name: string; content: string }[];
+	/** Folder to run in, made empty by the runner if missing. `{tmp}` as in args; default the temp folder. */
+	cwd?: string;
 }
+
+/**
+ * agy reads one NDJSON message per line on stdin; the prompt never goes on the command line, so
+ * there is no length limit from the OS (Windows caps a command line at about 32k characters).
+ * `--mode plan` holds back every tool that changes something, and allowNonWorkspaceAccess=false
+ * refuses reads outside the work folder, which is an empty folder of its own. Measured 2026-12-01:
+ * writes and shell commands did not run, a read outside the folder was refused.
+ * Slash-command expansion stays on: turning it off also turns plan mode off.
+ */
+const AGY_FOLDER = '{tmp}/rex-ai-kit-agy';
 
 /**
  * A short system prompt replaces each agent's long built-in one. Measured 2026-11-15:
@@ -42,6 +54,13 @@ export function cliSpec(provider: Provider, o: CompleteOptions, exe: string): Cl
 		if (o.model) args.push('--model', o.model);
 		args.push('--system-prompt', o.system || DEFAULT_AGENT_SYSTEM);
 		return { command: exe, args, stdin: turns.join('\n\n') + json };
+	}
+	if (provider.localAgent === 'agy') {
+		const args = ['--input-format', 'stream-json', '--output-format', 'stream-json', '--print=', '--mode', 'plan', '--settings', JSON.stringify({ allowNonWorkspaceAccess: false })];
+		if (o.model) args.push('--model', o.model);
+		// No system prompt flag: the instructions go first in the one message.
+		const content = `${o.system || DEFAULT_AGENT_SYSTEM}\n\n${turns.join('\n\n')}${json}`;
+		return { command: exe, args, stdin: JSON.stringify({ event: 'user', message: { role: 'user', content } }) + '\n', cwd: AGY_FOLDER };
 	}
 	const file = 'rex-ai-kit-codex-instructions.md';
 	const args = ['exec', '--json', '--skip-git-repo-check', '--ephemeral', '-s', 'read-only', '-c', `model_instructions_file={tmp}/${file}`];
@@ -70,6 +89,24 @@ export function applyCliLine(provider: Provider, ev: unknown, acc: { text: strin
 		}
 		return '';
 	}
+	if (provider.localAgent === 'agy') {
+		const event = at(ev, 'event');
+		if (event === 'step_update' && at(ev, 'step_update', 'step_type') === 'agent_response') {
+			const delta = str(at(ev, 'step_update', 'text_delta')) ?? '';
+			if (delta) acc.streamed = true;
+			return delta;
+		}
+		if (event === 'result') {
+			const u = (k: string) => num(at(ev, 'result', 'usage', k));
+			acc.usage = { inputTokens: u('input_tokens'), outputTokens: u('output_tokens'), cachedTokens: u('cache_read_tokens') };
+			const ok = at(ev, 'result', 'status') === 'SUCCESS';
+			acc.stop = ok ? 'stop' : 'error';
+			if (!ok) acc.error = str(at(ev, 'result', 'error')) ?? 'failed';
+			const response = str(at(ev, 'result', 'response'));
+			if (ok && !acc.streamed && response) return response;
+		}
+		return '';
+	}
 	if (type === 'item.completed' && at(ev, 'item', 'type') === 'agent_message') return (acc.text ? '\n\n' : '') + (str(at(ev, 'item', 'text')) ?? '');
 	if (type === 'turn.completed') {
 		acc.usage = { inputTokens: num(at(ev, 'usage', 'input_tokens')), outputTokens: num(at(ev, 'usage', 'output_tokens')), cachedTokens: num(at(ev, 'usage', 'cached_input_tokens')) };
@@ -82,7 +119,7 @@ export function applyCliLine(provider: Provider, ev: unknown, acc: { text: strin
 /** What actually starts a process. Injected so tests never spawn anything. */
 export interface CliRunner {
 	/** Path of the program, or null when it is not installed where we look. */
-	find(agent: 'claude' | 'codex', override?: string): Promise<string | null>;
+	find(agent: 'claude' | 'codex' | 'agy', override?: string): Promise<string | null>;
 	run(spec: CliSpec, onLine: (line: string) => void, signal?: AbortSignal): Promise<{ code: number; stderr: string }>;
 }
 
@@ -119,6 +156,11 @@ export async function completeCli(provider: Provider, o: CompleteOptions, runner
 		if (code !== 0 && !acc.text) {
 			const msg = stderr.trim().split('\n').slice(-3).join(' ').slice(0, 300);
 			throw new AiError(`${provider.name}: exited with code ${code}${msg ? ` (${msg})` : ''}`, /log ?in|auth|sign/i.test(msg) ? 'auth' : 'server', undefined, msg || undefined, provider.name);
+		}
+		// agy ends a turn "successfully" with no text when it tried a tool that headless mode refuses.
+		if (provider.localAgent === 'agy' && !acc.text.trim()) {
+			const msg = stderr.trim().split('\n').slice(-2).join(' ').slice(0, 300);
+			throw new AiError(`${provider.name}: no answer${msg ? ` (${msg})` : ''}`, 'bad-response', undefined, msg || undefined, provider.name);
 		}
 		return { text: acc.text, usage: acc.usage, stop: acc.stop ?? 'stop' };
 	} finally {
@@ -173,8 +215,10 @@ export function nodeCliRunner(timeoutMs = 5 * 60 * 1000): CliRunner | undefined 
 			const tmp = os.tmpdir();
 			for (const f of spec.files ?? []) fs.writeFileSync(path.join(tmp, f.name), f.content);
 			const args = spec.args.map((a) => a.split('{tmp}').join(tmp));
+			const cwd = spec.cwd ? spec.cwd.split('{tmp}').join(tmp) : tmp;
+			if (cwd !== tmp) fs.mkdirSync(cwd, { recursive: true });
 			return new Promise((resolve, reject) => {
-				const child = cp.spawn(spec.command, args, { cwd: tmp, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+				const child = cp.spawn(spec.command, args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
 				let buf = '';
 				let stderr = '';
 				const kill = () => child.kill('SIGTERM');
@@ -227,6 +271,7 @@ interface NodeChildProcess {
 interface NodeFs {
 	accessSync(path: string, mode: number): void;
 	writeFileSync(path: string, data: string): void;
+	mkdirSync(path: string, options: { recursive: boolean }): unknown;
 	constants: { X_OK: number };
 }
 interface NodeOs {

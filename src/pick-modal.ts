@@ -3,6 +3,8 @@ import type PolyglotHelper from './main';
 import { chat, describeAiError, isLocalAgent, isSetupError, isUsable } from './ai/kit';
 import { buildPickPrompt, knownInText, mostlyIn, parsePicks, prepareNoteText, PICK_MAX_CHARS, type Pick, type PickTarget, type PreparedText } from './note-picks';
 import { fire } from './shared/fire';
+import { getProvider } from './vendor/rex-ai-kit/index';
+import type { ApiConfig } from './types';
 import { errorMessage } from './shared/errors';
 import { isChinese, tr } from './shared/i18n';
 
@@ -100,7 +102,8 @@ export class PickModal extends Modal {
 	private show() {
 		const cached = results.get(this.key);
 		if (cached) return this.renderResult(cached);
-		if (!this.plugin.settings.pickConsent) return this.renderConsent();
+		// Asked once, and once more the first time Antigravity is used, since it also keeps a copy.
+		if (!this.plugin.settings.pickConsent || (keepsConversations(this.configFor()) && !this.plugin.settings.pickConsentAgy)) return this.renderConsent();
 		void this.run();
 	}
 
@@ -150,9 +153,19 @@ export class PickModal extends Modal {
 				`To pick phrases the AI reads the text: only the selection if you selected some, otherwise the note body (up to ${PICK_MAX_CHARS} characters; frontmatter, code blocks and %% comments are left out), sent to ${where}. It is sent only when you press Start, never when a note opens.`,
 			),
 		});
+		if (keepsConversations(config)) {
+			text.createEl('p', {
+				cls: 'ap-section-note',
+				text: tr(
+					'用的是本机 Antigravity（agy）：它会把每次对话连同这段笔记存在 ~/.gemini/antigravity-cli/conversations，插件删不掉。要清掉可以在终端运行 agy conversations clean。',
+					'This uses Antigravity (agy) on this computer, which keeps every conversation, this text included, in ~/.gemini/antigravity-cli/conversations. The plugin cannot remove them; run agy conversations clean in a terminal to clear them.',
+				),
+			});
+		}
 		this.button(this.foot, tr('取消', 'Cancel'), '', () => this.close());
 		this.button(this.foot, tr('开始', 'Start'), 'is-primary', fire(async () => {
 			this.plugin.settings.pickConsent = true;
+			if (keepsConversations(config)) this.plugin.settings.pickConsentAgy = true;
 			await this.plugin.saveSettings();
 			await this.run();
 		}));
@@ -348,4 +361,9 @@ export class PickModal extends Modal {
 		btn.addEventListener('click', onClick);
 		return btn;
 	}
+}
+
+/** Antigravity (agy) has no switch for not keeping the conversation, so the note stays in its history. */
+function keepsConversations(config: ApiConfig | null | undefined): boolean {
+	return !!config && getProvider(config.ai.provider)?.localAgent === 'agy';
 }

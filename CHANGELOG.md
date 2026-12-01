@@ -5,6 +5,7 @@
 - **Learn to say it.** Run **Learn to say it from this note** (or press the row on the Learn page) and the AI reads the note and picks 5–8 phrases worth learning to say in Japanese or English, up to 12 in a long note. Each comes with the natural way to say it, the reading, one line on why (usually what a word-for-word translation gets wrong) and a link back to its sentence. Tick the ones you want and they become saying cards: in review you see your own words and the sentence first, say it, then flip. Phrases already in your word list are skipped; adding one again merges.
 - The note is sent to your AI service only when you press Start. The first run says what is sent: the selection, or the body up to 6,000 characters without frontmatter, code blocks and `%%` comments. A long note is read from the paragraph the cursor is in.
 - **Learn to say it** has its own AI setting, apart from lookups. A program on this computer (Claude Code, Codex) is replaced by the analysis configuration on phones.
+- **Gemini through Antigravity (agy) on this computer** joins Claude Code and Codex as an AI service that needs no key (desktop only). agy keeps each conversation in `~/.gemini/antigravity-cli/conversations`; the first time Learn to say it uses it, the plugin says so.
 - Saying cards export to Spaced Repetition and Anki the right way round, with your words and the sentence on the front.
 - Adding words no longer fails on a word list saved without daily statistics.
 

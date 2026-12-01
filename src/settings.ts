@@ -482,7 +482,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 
 		new Setting(containerEl)
 			.setName(tr('从笔记学说法', 'Learn to say it'))
-			.setDesc(tr('挑词句用哪套 AI。选“跟随分析”时，翻成日语用日语分析那套，翻成英语用英语分析那套。选了本机程序（Claude Code、Codex）的话，手机上会改用分析那套。', 'Which AI picks the phrases. "Same as analysis" uses the Japanese or English analysis configuration. A program on this computer (Claude Code, Codex) is replaced by the analysis configuration on phones.'))
+			.setDesc(tr('挑词句用哪套 AI。选“跟随分析”时，翻成日语用日语分析那套，翻成英语用英语分析那套。选了本机程序（Claude Code、Codex、Antigravity）的话，手机上会改用分析那套。', 'Which AI picks the phrases. "Same as analysis" uses the Japanese or English analysis configuration. A program on this computer (Claude Code, Codex, Antigravity) is replaced by the analysis configuration on phones.'))
 			.addDropdown(dropdown => {
 				dropdown.addOption('', tr('跟随分析', 'Same as analysis'));
 				for (const config of enabledConfigs) dropdown.addOption(config.name, config.name);
