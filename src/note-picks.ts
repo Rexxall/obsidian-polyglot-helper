@@ -139,7 +139,8 @@ function cleanLine(line: string): string {
 		.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
 		.replace(/https?:\/\/\S+/g, '')
 		.replace(/<[^>]+>/g, '')
-		.replace(/^\s*(?:#{1,6}\s+|[-*+]\s+\[.\]\s+|[-*+]\s+|\d+\.\s+|>\s*(?:\[![^\]]*\][+-]?\s*)?)/, '')
+		// Line marks can stack ("> 3. **x**" is a numbered item inside a quote): strip them all.
+		.replace(/^(?:\s*(?:#{1,6}\s+|[-*+]\s+\[.\]\s+|[-*+]\s+|\d+\.\s+|>\s*(?:\[![^\]]*\][+-]?\s*)?))+/, '')
 		.replace(/(^|\s)#[^\s#]+/g, '$1')
 		.replace(/[*_~=`]{1,3}([^*_~=`]+)[*_~=`]{1,3}/g, '$1')
 		.trim();

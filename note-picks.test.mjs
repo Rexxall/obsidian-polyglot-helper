@@ -204,3 +204,9 @@ test('mostlyIn tells a note already in the target language from a Chinese one', 
   assert.equal(mostlyIn('今天和导师开会，提到了 effect size。', 'en'), false);
   assert.equal(mostlyIn('We met the supervisor today and agreed to rerun the control group before Friday.', 'en'), true);
 });
+
+test('locateSource strips stacked line marks, such as a numbered item inside a quote', () => {
+  const where = locateSource('前文\n> 3.  **和解**：导演让女主角最终直面痛苦，完成与过去的告别。', '完成与过去的告别');
+  assert.equal(where.line, 1);
+  assert.equal(where.context, '和解：导演让女主角最终直面痛苦，完成与过去的告别。');
+});
