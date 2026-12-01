@@ -39,6 +39,8 @@ import { AudioCacheManager } from './audio-cache';
 import { CacheManager } from './cache-manager';
 import { PolyglotReviewView, POLYGLOT_REVIEW_VIEW_TYPE } from './review-view';
 import { ManagementPanelView, MANAGEMENT_PANEL_VIEW_TYPE } from './management-panel';
+import { PhraseMarginView, PHRASE_MARGIN_VIEW_TYPE } from './margin-view';
+import { EntryCache, PhraseSearchModal } from './phrase-actions';
 import { CacheCleanupModal } from './cache-cleanup-modal';
 import { LookupPopover, sentenceAround } from './lookup-popover';
 import { readLegacyPluginData } from './legacy-migration';
@@ -196,6 +198,8 @@ export default class PolyglotHelper extends Plugin {
 	logger: Logger;
 	japaneseProcessor: JapaneseProcessor;
 	learningTracker: LearningTracker;
+	/** Saved phrases and words for the margin and reverse search; rebuilt after the word list changes. */
+	phraseCache = new EntryCache(this);
 	performanceOptimizer: PerformanceOptimizer;
 	audioCacheManager: AudioCacheManager;
 	cacheManager: CacheManager;
@@ -251,6 +255,9 @@ export default class PolyglotHelper extends Plugin {
 
 		// 注册主视图
         this.registerView(POLYGLOT_REVIEW_VIEW_TYPE, leaf => new PolyglotReviewView(leaf, this, this.learningTracker));
+        this.registerView(PHRASE_MARGIN_VIEW_TYPE, leaf => new PhraseMarginView(leaf, this, this.phraseCache));
+        // @ts-ignore: the plugin's own workspace event, fired after every save
+        this.registerEvent(this.app.workspace.on('polyglot-settings-change', () => this.phraseCache.invalidate()));
 
 		this.registerView(
 			POLYGLOT_HELPER_VIEW_TYPE,
@@ -372,6 +379,18 @@ export default class PolyglotHelper extends Plugin {
 			id: 'pick-phrases-from-note',
 			name: tr('从这篇笔记学说法（AI 挑词句）', 'Learn to say it from this note (AI picks phrases)'),
 			callback: () => void this.openPickModal(),
+		});
+
+		// === 这篇的说法（侧栏）和反查自己存过的说法 ===
+		this.addCommand({
+			id: 'open-phrase-margin',
+			name: tr('打开“这篇的说法”侧栏', 'Open "Phrases in this note"'),
+			callback: () => void this.activatePhraseMargin(),
+		});
+		this.addCommand({
+			id: 'find-saved-phrase',
+			name: tr('反查我存过的说法', 'Find a phrase I saved'),
+			callback: () => new PhraseSearchModal(this, this.phraseCache).open(),
 		});
 
 		// === 界面工具 ===
@@ -577,6 +596,18 @@ export default class PolyglotHelper extends Plugin {
 			this.performanceOptimizer.cleanup();
 		}
 	}
+
+    /** The margin sits in the right sidebar; opening it again only reveals it. */
+    async activatePhraseMargin(focus = true) {
+        let leaf = this.app.workspace.getLeavesOfType(PHRASE_MARGIN_VIEW_TYPE)[0];
+        if (!leaf) {
+            const right = this.app.workspace.getRightLeaf(false);
+            if (!right) return;
+            await right.setViewState({ type: PHRASE_MARGIN_VIEW_TYPE, active: focus });
+            leaf = right;
+        }
+        await this.app.workspace.revealLeaf(leaf);
+    }
 
     async activateReviewView() {
         const leaf = this.app.workspace.getLeavesOfType(POLYGLOT_REVIEW_VIEW_TYPE)[0] || this.app.workspace.getLeaf('tab');

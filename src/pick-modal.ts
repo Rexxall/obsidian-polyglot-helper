@@ -357,6 +357,8 @@ export class PickModal extends Modal {
 		const parts = [added ? tr(`加入 ${added} 条`, `Added ${added}`) : '', merged ? tr(`${merged} 条已有，合并了原句`, `${merged} already there, sentence merged`) : ''].filter(Boolean);
 		new Notice(tr(`${parts.join('，')}。复习时先看中文，自己说出${lang}再翻面。`, `${parts.join('; ')}. In review you see the note's words first; say it in ${lang}, then flip.`) + (firstTime ? tr('生词本已开启。', ' The word list is now on.') : ''));
 		this.app.workspace.trigger('polyglot-settings-change');
+		// Show where they went: the margin lists this note's sayings, next to the note.
+		void this.plugin.activatePhraseMargin(false);
 	}
 
 	private button(parent: HTMLElement, text: string, cls: string, onClick: () => void): HTMLButtonElement {

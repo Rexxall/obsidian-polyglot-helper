@@ -6,6 +6,8 @@
 - The note is sent to your AI service only when you press Start. The first run says what is sent: the selection, or the body up to 6,000 characters without frontmatter, code blocks and `%%` comments. A long note is read from the paragraph the cursor is in.
 - **Learn to say it** has its own AI setting, apart from lookups. A program on this computer (Claude Code, Codex) is replaced by the analysis configuration on phones.
 - **Gemini through Antigravity (agy) on this computer** joins Claude Code and Codex as an AI service that needs no key (desktop only). agy saves each conversation in `~/.gemini/antigravity-cli`; by default the plugin deletes each one when its request ends (only that one, by its id). *Delete agy conversations after use* turns this off.
+- **Phrases in this note**, a side panel next to the note you are in: the sayings and words you saved from it, with when each comes back. Point at one and its sentence lights up in the note; click to go there. It opens by itself after you save picks.
+- **How do I say…** Type in the panel's box, or run **Find a phrase I saved**, in your own words or the other language: it searches everything you saved, 告别过去 finds 完成与过去的告别, and Enter puts the phrase into the note. Using a phrase that was due counts as a review.
 - Saying cards export to Spaced Repetition and Anki the right way round, with your words and the sentence on the front.
 - Adding words no longer fails on a word list saved without daily statistics.
 
