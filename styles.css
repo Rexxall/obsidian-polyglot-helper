@@ -1844,7 +1844,15 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
 /* Readings over the kanji only. They float above their kanji instead of taking width, so a long
    reading never spreads the kanji apart; the line height leaves them room. Never smaller than 9px. */
 .has-ruby { line-height: 2.05; }
-.pg-ruby { position: relative; display: inline-block; line-height: 1.25; margin-inline: var(--pg-ruby-pad, 0); }
+.pg-ruby {
+  /* How much the reading is wider than its kanji, per side, at the reading's real size (9px floor). */
+  --pg-over: max(0px, calc((var(--pg-r, 0) * max(9px, 0.52em) - var(--pg-t, 0) * 1em) / 2));
+  position: relative; display: inline-block; line-height: 1.25;
+  /* As in Japanese typesetting, a reading may sit over plain kana beside it; it only takes room where
+     another reading is next to it, or at the start of the phrase, so it never collides or leaves the card. */
+}
+.pg-ruby.is-room-before { margin-inline-start: var(--pg-over); }
+.pg-ruby.is-room-after { margin-inline-end: var(--pg-over); }
 .pg-rt {
   position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: -0.1em;
   font-size: max(9px, 0.52em); font-weight: var(--font-normal); line-height: 1; letter-spacing: 0; white-space: nowrap;
