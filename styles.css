@@ -1918,18 +1918,18 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
 .polyglot-flash.is-produce .polyglot-flash-answer.is-shown { text-align: center; gap: 4px; }
 
 /* ---------- The margin: phrases in this note, and reverse search ----------
-   Rows read like notes in a book's margin: a pink hairline on the left (the plugin's own colour,
-   the pink of the README's word card), the phrase, its reading, your words. The same pink marks the
-   sentence in the note while a row is pointed at. Controls, focus and buttons stay on the theme accent. */
+   Rows read like notes in a book's margin: a hairline on the left in the theme's accent, the phrase,
+   its reading, your words. The same accent underlines the sentence in the note while a row is pointed at.
+   Colour stays on those thin lines; every filled area (hovered row, marked sentence) is a neutral tint. */
 .polyglot-margin {
-  --pg-margin-ink: #ff2d7a;
+  --pg-margin-ink: var(--interactive-accent);
   /* Secondary text a step darker than muted, so it still passes 4.5:1 on a hovered row. */
   --pg-margin-2: color-mix(in srgb, var(--text-normal) 40%, var(--text-muted));
   --pg-margin-3: color-mix(in srgb, var(--text-normal) 22%, var(--text-muted));
-  --pg-margin-hover: color-mix(in srgb, var(--pg-margin-ink) 6%, transparent);
+  --pg-margin-hover: color-mix(in srgb, var(--text-normal) 5%, transparent);
   display: flex; flex-direction: column; gap: var(--ap-s2); padding: var(--ap-s3) var(--ap-s3) var(--ap-s4);
 }
-.theme-dark .polyglot-margin { --pg-margin-ink: #ff5c95; --pg-margin-hover: color-mix(in srgb, var(--pg-margin-ink) 9%, transparent); }
+.theme-dark .polyglot-margin { --pg-margin-hover: color-mix(in srgb, var(--text-normal) 6%, transparent); }
 .polyglot-margin-search { position: sticky; top: calc(-1 * var(--ap-s3)); z-index: 1; margin: calc(-1 * var(--ap-s3)) calc(-1 * var(--ap-s3)) 0; padding: var(--ap-s3) var(--ap-s3) var(--ap-s1); background: inherit; }
 .polyglot-margin.view-content { background-color: var(--background-secondary); }
 .polyglot-margin-search input { width: 100%; }
@@ -1957,8 +1957,8 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
 .polyglot-margin-due { flex: none; padding-top: 3px; font-size: var(--font-ui-smaller); color: var(--pg-margin-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .polyglot-margin-due.is-due { width: 6px; height: 6px; margin: 9px 4px 0; padding: 0; border-radius: 50%; background: var(--interactive-accent); }
 ::highlight(polyglot-margin-source) {
-  background-color: color-mix(in srgb, #ff2d7a 16%, transparent);
-  text-decoration: underline; text-decoration-color: #ff2d7a; text-decoration-thickness: 1.5px; text-underline-offset: 0.22em;
+  background-color: color-mix(in srgb, var(--text-normal) 7%, transparent);
+  text-decoration: underline; text-decoration-color: var(--interactive-accent); text-decoration-thickness: 1.5px; text-underline-offset: 0.22em;
 }
 .polyglot-margin-foot { display: flex; flex-wrap: wrap; gap: var(--ap-s1) var(--ap-s3); padding: var(--ap-s2) var(--ap-s1) 0; }
 .polyglot-margin .polyglot-margin-foot button.polyglot-margin-action {

@@ -296,7 +296,7 @@ function dueText(entry: SavedEntry): string {
 
 /**
  * The panel's own mark: a page with one line picked out and a note beside it in the margin,
- * drawn in the theme's faint ink with the plugin's pink for the picked line and the note.
+ * drawn in the theme's faint ink with its accent for the picked line and the note.
  */
 function marginGlyph(host: HTMLElement) {
 	const svg = host.createSvg('svg', { attr: { viewBox: '0 0 40 40', width: '40', height: '40', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' } });
