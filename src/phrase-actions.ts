@@ -28,20 +28,38 @@ export function noteEntries(cache: EntryCache, file: TFile, view?: MarkdownView 
 	return entriesForNote(cache.all(), file.basename, text);
 }
 
+/** The editor a phrase would go into: the note being written, in editing view. */
+export function writingEditor(app: App): Editor | null {
+	const view = writingView(app);
+	return view?.getMode() === 'source' ? view.editor : null;
+}
+
 /**
- * Put the phrase where you are writing. Using a saying you were due to practise counts as
- * remembering it, so it moves on in the schedule.
+ * Put the phrase where you are writing (or copy it in reading view). Copying is not recalling,
+ * so it never moves the schedule by itself: when the card is due, the notice offers to count it.
  */
 export async function useEntry(plugin: PolyglotHelper, entry: SavedEntry, editor?: Editor | null): Promise<void> {
-	const target = editor ?? (writingView(plugin.app)?.getMode() === 'source' ? writingView(plugin.app)?.editor : null);
+	const target = editor ?? writingEditor(plugin.app);
 	if (target) {
 		target.replaceSelection(entry.foreign);
 		target.focus();
 	} else {
 		await navigator.clipboard.writeText(entry.foreign);
-		new Notice(tr(`已复制「${entry.foreign}」，切到编辑模式就能直接插入`, `Copied "${entry.foreign}". In editing view it goes straight into the note.`));
 	}
-	if (dueState(entry).kind === 'due') await plugin.learningTracker.recordItemReview(entry.item, 4);
+	const done = target ? tr(`已插入「${entry.foreign}」`, `Inserted "${entry.foreign}"`) : tr(`已复制「${entry.foreign}」，切到编辑模式就能直接插入`, `Copied "${entry.foreign}". In editing view it goes straight into the note.`);
+	if (dueState(entry).kind !== 'due') {
+		if (!target) new Notice(done);
+		return;
+	}
+	const body = createFragment();
+	body.appendText(`${done}。${tr('这句正好该练了，刚才是自己想起来的吗？', 'It was due: did you recall it yourself?')}`);
+	const notice = new Notice(body, 8000);
+	const btn = body.createEl('button', { cls: 'polyglot-notice-btn', text: tr('算一次复习', 'Count as a review') });
+	notice.messageEl.appendChild(btn);
+	btn.addEventListener('click', () => {
+		btn.disabled = true;
+		void plugin.learningTracker.recordItemReview(entry.item, 4).then(() => notice.setMessage(tr('记下了，下次会往后排。', 'Counted; it comes back later now.')));
+	});
 }
 
 /** Jump to the sentence an entry came from, in the note that is open. */
@@ -61,6 +79,7 @@ export function revealSource(app: App, entry: SavedEntry): boolean {
 		}
 		return true;
 	}
+	new Notice(tr('这篇里找不到这句原文了，可能已经改过。', 'Its sentence is no longer in this note; it may have been edited.'));
 	return false;
 }
 
@@ -97,9 +116,13 @@ export function markSource(app: App, entry: SavedEntry | null): void {
 	}
 }
 
-/** Second line of a result: your words, and where you saved it. */
-export function entryDetail(entry: SavedEntry): string {
-	return [entry.native, entry.note ? `《${entry.note}》` : ''].filter(Boolean).join(' · ');
+/** Second line of a search hit: your words, and the note it came from (kept on one line). */
+export function renderDetail(parent: HTMLElement, entry: SavedEntry) {
+	if (!entry.native && !entry.note) return;
+	const el = parent.createDiv({ cls: 'polyglot-phrase-detail' });
+	if (entry.native) el.appendText(entry.native);
+	if (entry.native && entry.note) el.appendText(' · ');
+	if (entry.note) el.createSpan({ cls: 'polyglot-phrase-note', text: `《${entry.note}》` });
 }
 
 /** "How do I say …": search what you saved, Enter puts it in the note. The keyboard way to the margin's search. */
@@ -128,7 +151,7 @@ export class PhraseSearchModal extends SuggestModal<SavedEntry> {
 		const main = el.createDiv({ cls: 'polyglot-phrase-hit-main' });
 		main.createSpan({ cls: 'polyglot-phrase-foreign', text: entry.foreign, attr: { lang: entry.kind } });
 		if (entry.reading && entry.reading !== entry.foreign) main.createSpan({ cls: 'polyglot-phrase-reading', text: entry.reading });
-		el.createDiv({ cls: 'polyglot-phrase-detail', text: entryDetail(entry) });
+		renderDetail(el, entry);
 	}
 	onChooseSuggestion(entry: SavedEntry) {
 		void useEntry(this.plugin, entry, this.editor);

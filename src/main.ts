@@ -19,7 +19,7 @@ import { chat, initAi, isUsable, setAgyCleanup } from './ai/kit';
 import { defaultConfigs, migrateAiSettings } from './ai/migrate';
 import type { AiClient } from './vendor/rex-ai-kit/index';
 import { setInterfaceLanguage } from './shared/i18n';
-import { PolyglotHelperSettings, HistoryItem, SimpleVocabularyItem } from './types';
+import { PolyglotHelperSettings, HistoryItem, SimpleVocabularyItem, type EnglishVocabularyItem, type JapaneseVocabularyItem } from './types';
 import { runEnglishProcess } from './english-processor';
 import { getChineseTranslationTS } from './apis/llm';
 
@@ -607,6 +607,13 @@ export default class PolyglotHelper extends Plugin {
             leaf = right;
         }
         await this.app.workspace.revealLeaf(leaf);
+    }
+
+    /** Open review on just these cards (the margin's "practise this note"). */
+    async reviewThese(items: Array<JapaneseVocabularyItem | EnglishVocabularyItem>) {
+        await this.activateReviewView();
+        const view = this.app.workspace.getLeavesOfType(POLYGLOT_REVIEW_VIEW_TYPE)[0]?.view;
+        if (view instanceof PolyglotReviewView) view.session?.startWith(items);
     }
 
     async activateReviewView() {

@@ -146,6 +146,17 @@ export class ReviewSession {
         row.addEventListener('click', () => void this.plugin.openPickModal());
     }
 
+    /** Review exactly these cards, e.g. the due ones of one note from the margin. */
+    startWith(items: AnyItem[]) {
+        this.scope = 'all';
+        this.items = items.slice(0, 50);
+        this.index = 0;
+        this.reviewed = 0;
+        if (this.items.length === 0) return this.renderHome();
+        this.renderCard();
+        this.host.focus();
+    }
+
     private start(scope: Scope) {
         this.scope = scope;
         this.items = this.tracker.getDueReviewItems(scope, 50);

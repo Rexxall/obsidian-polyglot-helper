@@ -9,7 +9,7 @@ export const POLYGLOT_REVIEW_VIEW_TYPE = "polyglot-review-view";
 // 单独标签页里的复习，与侧栏“学习”页是同一个界面。
 export class PolyglotReviewView extends ItemView {
     plugin: PolyglotHelper;
-    private session: ReviewSession | null = null;
+    session: ReviewSession | null = null;
 
     constructor(leaf: WorkspaceLeaf, plugin: PolyglotHelper, _learningTracker: LearningTracker) {
         super(leaf);

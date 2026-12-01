@@ -1918,46 +1918,74 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
 .polyglot-flash.is-produce .polyglot-flash-answer.is-shown { text-align: center; gap: 4px; }
 
 /* ---------- The margin: phrases in this note, and reverse search ----------
-   Rows read like notes in a book's margin: a hairline on the left, the phrase, your words under it.
-   The rule turns into the plugin's underline colour on hover and on the highlighted search hit. */
-.polyglot-margin { display: flex; flex-direction: column; gap: var(--ap-s2); padding: var(--ap-s3) var(--ap-s3) var(--ap-s4); }
-.polyglot-margin-search { position: sticky; top: 0; z-index: 1; background: var(--background-secondary); padding-bottom: var(--ap-s1); }
+   Rows read like notes in a book's margin: a pink hairline on the left (the plugin's own colour,
+   the pink of the README's word card), the phrase, its reading, your words. The same pink marks the
+   sentence in the note while a row is pointed at. Controls, focus and buttons stay on the theme accent. */
+.polyglot-margin {
+  --pg-margin-ink: #ff2d7a;
+  /* Secondary text a step darker than muted, so it still passes 4.5:1 on a hovered row. */
+  --pg-margin-2: color-mix(in srgb, var(--text-normal) 40%, var(--text-muted));
+  --pg-margin-3: color-mix(in srgb, var(--text-normal) 22%, var(--text-muted));
+  --pg-margin-hover: color-mix(in srgb, var(--pg-margin-ink) 6%, transparent);
+  display: flex; flex-direction: column; gap: var(--ap-s2); padding: var(--ap-s3) var(--ap-s3) var(--ap-s4);
+}
+.theme-dark .polyglot-margin { --pg-margin-ink: #ff5c95; --pg-margin-hover: color-mix(in srgb, var(--pg-margin-ink) 9%, transparent); }
+.polyglot-margin-search { position: sticky; top: calc(-1 * var(--ap-s3)); z-index: 1; margin: calc(-1 * var(--ap-s3)) calc(-1 * var(--ap-s3)) 0; padding: var(--ap-s3) var(--ap-s3) var(--ap-s1); background: inherit; }
+.polyglot-margin.view-content { background-color: var(--background-secondary); }
 .polyglot-margin-search input { width: 100%; }
+.polyglot-margin-search input::placeholder { color: var(--text-muted); }
 .polyglot-margin-body { display: flex; flex-direction: column; gap: var(--ap-s2); min-width: 0; }
-.polyglot-margin-head { padding: var(--ap-s1) var(--ap-s1) 0; }
-.polyglot-margin-note { font: var(--font-semibold) var(--font-ui-medium) / 1.3 var(--font-interface); color: var(--text-normal); overflow-wrap: anywhere; }
-.polyglot-margin-group-title { margin: var(--ap-s2) 0 0; padding-inline: var(--ap-s1); }
+.polyglot-margin-note {
+  padding: var(--ap-s1) var(--ap-s1) 0; font: var(--font-semibold) var(--font-ui-medium) / 1.3 var(--font-interface); color: var(--text-normal);
+  overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+}
+.polyglot-margin-lists { display: flex; flex-direction: column; gap: var(--ap-s1); }
+.polyglot-margin-group-title { margin: var(--ap-s2) 0 0; padding-inline: var(--ap-s1); color: var(--pg-margin-2); }
 .polyglot-margin-list { display: flex; flex-direction: column; gap: 2px; }
 .polyglot-margin-row {
-  display: flex; align-items: flex-start; gap: var(--ap-s2); padding: 6px var(--ap-s2) 7px 10px; border-radius: 6px; cursor: pointer;
-  box-shadow: inset 2px 0 0 var(--background-modifier-border);
+  display: flex; align-items: flex-start; gap: var(--ap-s2); padding: 6px var(--ap-s2) 7px 11px; border-radius: 6px; cursor: pointer;
+  box-shadow: inset 1px 0 0 color-mix(in srgb, var(--pg-margin-ink) 40%, transparent);
+  transition: background-color 120ms ease-out, box-shadow 120ms ease-out;
 }
-.polyglot-margin-row:hover, .polyglot-margin-row.is-active, .polyglot-margin-row.is-linked { background: var(--background-modifier-hover); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--interactive-accent) 70%, transparent); }
+.polyglot-margin-row:hover, .polyglot-margin-row.is-active, .polyglot-margin-row.is-linked { background: var(--pg-margin-hover); box-shadow: inset 1px 0 0 var(--pg-margin-ink); }
 .polyglot-margin-row:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: -2px; }
 .polyglot-margin-main { flex: 1; min-width: 0; display: grid; gap: 1px; }
-.polyglot-margin-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
-.polyglot-phrase-foreign { font: var(--font-semibold) 15px / 1.4 var(--pg-word); color: var(--text-normal); overflow-wrap: anywhere; }
-.polyglot-phrase-reading { font-size: var(--font-ui-smaller); color: var(--text-muted); overflow-wrap: anywhere; }
-.polyglot-phrase-detail { font-size: var(--font-ui-small); line-height: 1.45; color: var(--text-muted); overflow-wrap: anywhere; text-wrap-style: pretty; }
-.polyglot-margin-due { flex: none; padding-top: 3px; font-size: var(--font-ui-smaller); color: var(--text-faint); font-variant-numeric: tabular-nums; white-space: nowrap; }
-::highlight(polyglot-margin-source) { background-color: color-mix(in srgb, var(--interactive-accent) 22%, transparent); text-decoration: underline; text-decoration-color: var(--interactive-accent); text-decoration-thickness: 1.5px; text-underline-offset: 0.22em; }
-.polyglot-margin-enter { flex: none; padding-top: 2px; font-size: var(--font-ui-smaller); color: var(--text-faint); visibility: hidden; white-space: nowrap; }
-.polyglot-margin-row:hover .polyglot-margin-enter, .polyglot-margin-row.is-active .polyglot-margin-enter { visibility: visible; }
-.polyglot-margin-due.is-due { width: 7px; height: 7px; margin: 9px 4px 0; padding: 0; border-radius: 50%; background: var(--interactive-accent); }
-.polyglot-margin-foot { padding: var(--ap-s1) var(--ap-s1) 0; }
-.polyglot-margin .polyglot-margin-foot button.polyglot-link { box-shadow: none; border: 0; background: none; height: auto; padding: 4px 0; color: var(--text-muted); font-size: var(--font-ui-small); cursor: pointer; }
-.polyglot-margin .polyglot-margin-foot button.polyglot-link:hover { color: var(--text-accent); }
+.polyglot-phrase-foreign { font: var(--font-semibold) var(--font-ui-medium) / 1.4 var(--pg-word); color: var(--text-normal); overflow-wrap: anywhere; }
+.polyglot-phrase-reading { font-size: var(--font-ui-smaller); line-height: 1.4; color: var(--pg-margin-3); overflow-wrap: anywhere; }
+.polyglot-phrase-detail { margin-top: 2px; font-size: var(--font-ui-small); line-height: 1.45; color: var(--pg-margin-2); overflow-wrap: anywhere; text-wrap-style: pretty; }
+.polyglot-phrase-note { white-space: nowrap; }
+.polyglot-margin-due { flex: none; padding-top: 3px; font-size: var(--font-ui-smaller); color: var(--pg-margin-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.polyglot-margin-due.is-due { width: 6px; height: 6px; margin: 9px 4px 0; padding: 0; border-radius: 50%; background: var(--interactive-accent); }
+::highlight(polyglot-margin-source) {
+  background-color: color-mix(in srgb, #ff2d7a 16%, transparent);
+  text-decoration: underline; text-decoration-color: #ff2d7a; text-decoration-thickness: 1.5px; text-underline-offset: 0.22em;
+}
+.polyglot-margin-foot { display: flex; flex-wrap: wrap; gap: var(--ap-s1) var(--ap-s3); padding: var(--ap-s2) var(--ap-s1) 0; }
+.polyglot-margin .polyglot-margin-foot button.polyglot-margin-action {
+  display: inline-flex; align-items: center; gap: 5px; height: auto; padding: 4px 0; border: 0; background: none; box-shadow: none;
+  color: var(--text-accent); font-size: var(--font-ui-small); cursor: pointer;
+}
+.polyglot-margin .polyglot-margin-foot button.polyglot-margin-action:hover { color: var(--text-accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.polyglot-margin .polyglot-margin-foot button.polyglot-margin-action:focus-visible { outline: 2px solid var(--interactive-accent); outline-offset: 2px; border-radius: 4px; }
+.polyglot-margin-action-icon { display: flex; }
+.polyglot-margin-action-icon svg { width: 14px; height: 14px; }
 .polyglot-margin-empty { display: grid; justify-items: center; gap: 6px; text-align: center; padding: var(--ap-s5, 32px) var(--ap-s3); }
-.polyglot-margin-empty-icon { display: flex; color: var(--text-faint); margin-bottom: 4px; }
-.polyglot-margin-empty-icon svg { width: 28px; height: 28px; stroke-width: 1.5; }
+.polyglot-margin-empty-glyph { display: flex; margin-bottom: 4px; }
+.polyglot-margin-empty-glyph svg { stroke-width: 1.5; }
+.polyglot-margin-empty-glyph .pg-glyph-page, .polyglot-margin-empty-glyph .pg-glyph-line { stroke: var(--text-faint); }
+.polyglot-margin-empty-glyph .pg-glyph-pick, .polyglot-margin-empty-glyph .pg-glyph-note { stroke: var(--pg-margin-ink); stroke-width: 2; }
 .polyglot-margin-empty-title { font: var(--font-semibold) var(--font-ui-medium) / 1.35 var(--font-interface); color: var(--text-normal); overflow-wrap: anywhere; }
-.polyglot-margin-empty-desc { max-width: 22em; font-size: var(--font-ui-small); line-height: 1.5; color: var(--text-muted); text-wrap-style: pretty; }
+.polyglot-margin-empty-desc { max-width: 22em; font-size: var(--font-ui-small); line-height: 1.5; color: var(--pg-margin-2); text-wrap-style: pretty; }
 .polyglot-margin-empty button { margin-top: var(--ap-s2); }
+.polyglot-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+@media (prefers-reduced-motion: reduce) { .polyglot-margin-row { transition: none; } }
 .polyglot-phrase-search .polyglot-phrase-hit { display: grid; gap: 2px; }
+.polyglot-phrase-hit-main { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
 /* Themes may give the suggestion box its own paper and ink; follow the item's colour rather than the app's. */
 .polyglot-phrase-search .polyglot-phrase-foreign { color: inherit; }
-.polyglot-phrase-search .polyglot-phrase-reading, .polyglot-phrase-search .polyglot-phrase-detail { color: inherit; opacity: 0.68; }
-.polyglot-phrase-hit-main { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
+.polyglot-phrase-search .polyglot-phrase-reading, .polyglot-phrase-search .polyglot-phrase-detail { color: inherit; opacity: 0.8; }
+.polyglot-phrase-search .prompt-input::placeholder { color: inherit; opacity: 0.72; }
+.notice button.polyglot-notice-btn { display: block; margin-top: 8px; }
 
 /* rex-ai-kit: start (generated by scripts/kit-styles.mjs) */
 /* rex-ai-kit: shared "AI service" settings group. Theme variables only. */
