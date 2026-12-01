@@ -216,7 +216,7 @@ export class JapaneseProcessor {
             }
             
             progressNotice.hide();
-            new Notice(tr(`✅ 已完成 ${total} 个日语单词/短语的处理`, `✅ Processed ${total} Japanese words or phrases`));
+            new Notice(tr(`已完成 ${total} 个日语单词/短语的处理`, `Processed ${total} Japanese words or phrases`));
             
             // 不返回合并结果，因为每个结果都已经单独输出了
             return {

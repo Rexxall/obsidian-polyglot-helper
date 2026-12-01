@@ -36,7 +36,7 @@ export class CacheCleanupModal extends Modal {
         const mainContainer = contentEl.createDiv({ cls: 'polyglot-cleanup-main-container' });
 
         // 标题
-        mainContainer.createEl('h2', { text: tr('🗑️ 智能缓存清理', '🗑️ Smart cache cleanup'), cls: 'polyglot-cleanup-title' });
+        mainContainer.createEl('h2', { text: tr('智能缓存清理', 'Smart cache cleanup'), cls: 'polyglot-cleanup-title' });
 
         // 加载缓存数据
         await this.loadCacheData();
@@ -74,7 +74,7 @@ export class CacheCleanupModal extends Modal {
 
     private createFilterSection(container: HTMLElement) {
         const filterSection = container.createDiv({ cls: 'polyglot-filter-section' });
-        filterSection.createEl('h3', { text: tr('📋 筛选条件', '📋 Filters') });
+        filterSection.createEl('h3', { text: tr('筛选条件', 'Filters') });
 
         // 类型筛选
         new Setting(filterSection)
@@ -82,9 +82,9 @@ export class CacheCleanupModal extends Modal {
             .setDesc(tr('选择要清理的缓存类型', 'Which cache to clean'))
             .addDropdown(dropdown => {
                 dropdown
-                    .addOption('all', tr('🔄 所有类型', '🔄 All types'))
-                    .addOption('translation', tr('📝 翻译缓存', '📝 Translation cache'))
-                    .addOption('audio', tr('🎵 音频缓存', '🎵 Audio cache'))
+                    .addOption('all', tr('所有类型', 'All types'))
+                    .addOption('translation', tr('翻译缓存', 'Translation cache'))
+                    .addOption('audio', tr('音频缓存', 'Audio cache'))
                     .setValue(this.filter.type || 'all')
                     .onChange(value => {
                         this.filter.type = value as CacheFilter['type'];
@@ -98,7 +98,7 @@ export class CacheCleanupModal extends Modal {
             .setDesc(tr('只显示早于指定天数的文件', 'Only files older than this'))
             .addDropdown(dropdown => {
                 dropdown
-                    .addOption('', tr('🕐 所有时间', '🕐 Any age'))
+                    .addOption('', tr('所有时间', 'Any age'))
                     .addOption('1', tr('1天前', '1 day'))
                     .addOption('7', tr('1周前', '1 week'))
                     .addOption('30', tr('1个月前', '1 month'))
@@ -116,7 +116,7 @@ export class CacheCleanupModal extends Modal {
             .setDesc(tr('只显示大于指定大小的文件', 'Only files larger than this'))
             .addDropdown(dropdown => {
                 dropdown
-                    .addOption('', tr('📦 所有大小', '📦 Any size'))
+                    .addOption('', tr('所有大小', 'Any size'))
                     .addOption('1024', tr('大于 1 千字节', 'Over 1 KB'))
                     .addOption('10240', tr('大于 10 千字节', 'Over 10 KB'))
                     .addOption('102400', tr('大于 100 千字节', 'Over 100 KB'))
@@ -145,7 +145,7 @@ export class CacheCleanupModal extends Modal {
 
     private createPreviewSection(container: HTMLElement) {
         const previewSection = container.createDiv({ cls: 'polyglot-preview-section' });
-        previewSection.createEl('h3', { text: tr('👀 预览结果', '👀 Preview') });
+        previewSection.createEl('h3', { text: tr('预览结果', 'Preview') });
 
         // 统计信息
         const statsDiv = previewSection.createDiv({ cls: 'polyglot-cache-stats' });
@@ -175,18 +175,18 @@ export class CacheCleanupModal extends Modal {
         const buttonDiv = container.createDiv({ cls: 'polyglot-action-buttons' });
 
         // 刷新按钮
-        const refreshBtn = buttonDiv.createEl('button', { text: tr('🔄 刷新', '🔄 Refresh') });
+        const refreshBtn = buttonDiv.createEl('button', { text: tr('刷新', 'Refresh') });
         refreshBtn.addEventListener('click', fire(async () => {
             await this.loadCacheData();
             this.applyFilter();
         }));
 
         // 清理按钮
-        const cleanBtn = buttonDiv.createEl('button', { text: tr('🗑️ 清理选中项', '🗑️ Delete selected'), cls: 'mod-warning' });
+        const cleanBtn = buttonDiv.createEl('button', { text: tr('清理选中项', 'Delete selected'), cls: 'mod-warning' });
         cleanBtn.addEventListener('click', fire(() => this.confirmCleanup()));
 
         // 取消按钮
-        const cancelBtn = buttonDiv.createEl('button', { text: tr('❌ 取消', '❌ Cancel') });
+        const cancelBtn = buttonDiv.createEl('button', { text: tr('取消', 'Cancel') });
         cancelBtn.addEventListener('click', () => this.close());
     }
 
@@ -209,13 +209,13 @@ export class CacheCleanupModal extends Modal {
         );
 
         statsContainer.createDiv({ 
-            text: tr(`📊 筛选结果: ${stats.total} 个文件 (${this.cacheManager.formatSize(stats.totalSize)})`, `📊 Matches: ${stats.total} files (${this.cacheManager.formatSize(stats.totalSize)})`),
+            text: tr(`筛选结果: ${stats.total} 个文件 (${this.cacheManager.formatSize(stats.totalSize)})`, `Matches: ${stats.total} files (${this.cacheManager.formatSize(stats.totalSize)})`),
             cls: 'polyglot-stat-item'
         });
 
         if (this.selectedItems.size > 0) {
             statsContainer.createDiv({ 
-                text: tr(`✅ 已选择: ${this.selectedItems.size} 个文件 (${this.cacheManager.formatSize(selectedStats.totalSize)})`, `✅ Selected: ${this.selectedItems.size} files (${this.cacheManager.formatSize(selectedStats.totalSize)})`),
+                text: tr(`已选择: ${this.selectedItems.size} 个文件 (${this.cacheManager.formatSize(selectedStats.totalSize)})`, `Selected: ${this.selectedItems.size} files (${this.cacheManager.formatSize(selectedStats.totalSize)})`),
                 cls: 'polyglot-stat-item selected'
             });
         }
@@ -226,7 +226,7 @@ export class CacheCleanupModal extends Modal {
             .join(', ');
         if (typeStats) {
             statsContainer.createDiv({ 
-                text: tr(`📂 类型分布: ${typeStats}`, `📂 By type: ${typeStats}`),
+                text: tr(`类型分布: ${typeStats}`, `By type: ${typeStats}`),
                 cls: 'polyglot-stat-detail'
             });
         }
@@ -250,7 +250,7 @@ export class CacheCleanupModal extends Modal {
         const displayItems = this.filteredItems.slice(0, 100);
         if (this.filteredItems.length > 100) {
             listContainer.createDiv({ 
-                text: tr(`⚠️ 只显示前100个文件，共${this.filteredItems.length}个`, `⚠️ Showing the first 100 of ${this.filteredItems.length} files`),
+                text: tr(`只显示前100个文件，共${this.filteredItems.length}个`, `Showing the first 100 of ${this.filteredItems.length} files`),
                 cls: 'polyglot-warning-message'
             });
         }
@@ -306,7 +306,7 @@ export class CacheCleanupModal extends Modal {
             const result = await this.cacheManager.deleteItems(selectedItems);
             cleanupNotice.hide();
 
-            new Notice(tr(`✅ 清理完成: 成功删除 ${result.success} 个文件${result.failed > 0 ? `，失败 ${result.failed} 个` : ''}`, `✅ Done: deleted ${result.success} files${result.failed > 0 ? `, ${result.failed} failed` : ''}`));
+            new Notice(tr(`清理完成: 成功删除 ${result.success} 个文件${result.failed > 0 ? `，失败 ${result.failed} 个` : ''}`, `Done: deleted ${result.success} files${result.failed > 0 ? `, ${result.failed} failed` : ''}`));
             
             // 刷新数据
             await this.loadCacheData();

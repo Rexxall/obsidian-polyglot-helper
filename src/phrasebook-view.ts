@@ -1,11 +1,13 @@
-import { ItemView, Platform, TFile, setIcon, type WorkspaceLeaf } from 'obsidian';
+import { ItemView, Menu, Notice, Platform, TFile, setIcon, type WorkspaceLeaf } from 'obsidian';
 import type PolyglotHelper from './main';
 import { chat, describeAiError, isLocalAgent, isUsable } from './ai/kit';
 import { EntryCache } from './phrase-actions';
-import { dueState, parseGroups, type SavedEntry } from './phrase-index';
+import { dueState, parseGroups, searchEntries, type SavedEntry } from './phrase-index';
 import { renderForeign, renderPhrase } from './phrase-row';
-import type { ApiConfig } from './types';
+import type { ApiConfig, EnglishVocabularyItem, JapaneseVocabularyItem } from './types';
 import { tr } from './shared/i18n';
+import { confirmAction } from './shared/confirm-modal';
+import { errorMessage } from './shared/errors';
 
 export const PHRASEBOOK_VIEW_TYPE = 'polyglot-phrasebook';
 
@@ -60,6 +62,10 @@ export class PhrasebookView extends ItemView {
 	private grouping = false;
 	private groupError = '';
 	private expandedLanes = new Set<string>();
+	/** Text in the search box; while it is set the page lists hits instead of the chosen view. */
+	private query = '';
+	/** The entry being edited (its key), or 'new' while adding one; the detail shows a form. */
+	private editing: string | null = null;
 
 	constructor(leaf: WorkspaceLeaf, private plugin: PolyglotHelper, private cache: EntryCache) {
 		super(leaf);
@@ -105,7 +111,9 @@ export class PhrasebookView extends ItemView {
 		// Keep where the reader was: page scroll, and the sideways scroll of the shelf and the tide.
 		const scroll = root.scrollTop;
 		const sideways = Array.from(root.querySelectorAll<HTMLElement>('.polyglot-shelf, .polyglot-tide')).map((el) => el.scrollLeft);
-		const focusKey = (document.activeElement as HTMLElement | null)?.getAttr?.('data-key');
+		const active = document.activeElement as HTMLElement | null;
+		const focusKey = active?.getAttr?.('data-key');
+		const caret = active instanceof HTMLInputElement && active.type === 'search' ? active.selectionStart : null;
 		root.empty();
 		const all = this.entries();
 		const now = Date.now();
@@ -115,27 +123,71 @@ export class PhrasebookView extends ItemView {
 		const sayings = all.filter((e) => e.produce).length;
 		titles.createDiv({ cls: 'polyglot-book-sum', text: [tr(`${sayings} 句说法`, `${sayings} sayings`), tr(`${all.length - sayings} 个生词`, `${all.length - sayings} words`)].join(' · ') });
 		const tools = head.createDiv({ cls: 'polyglot-book-tools' });
+		const search = tools.createEl('input', {
+			type: 'search',
+			cls: 'polyglot-book-search',
+			value: this.query,
+			attr: { placeholder: tr('找一条…', 'Find…'), 'aria-label': tr('在说法本里找', 'Search the phrasebook'), 'data-key': '__search', spellcheck: 'false' },
+		});
+		search.addEventListener('input', () => {
+			this.query = search.value;
+			this.render();
+		});
+		search.addEventListener('keydown', (e) => {
+			if (e.key === 'Escape' && search.value) {
+				e.preventDefault();
+				this.query = '';
+				this.render();
+			}
+		});
 		const due = all.filter((e) => dueState(e, now).kind === 'due');
 		if (due.length) {
 			const go = tools.createEl('button', { cls: 'mod-cta polyglot-book-go', text: tr(`练今天的 ${due.length} 句`, `Practise today's ${due.length}`) });
 			go.addEventListener('click', () => void this.plugin.reviewThese(due.map((e) => e.item)));
 		}
 		this.segmented(tools);
+		const more = tools.createEl('button', { cls: 'clickable-icon polyglot-book-more', attr: { 'aria-label': tr('加一条、导出', 'Add, export') } });
+		setIcon(more, 'more-horizontal');
+		more.addEventListener('click', (e) => this.menu(e));
 
-		this.body = root.createDiv({ cls: `polyglot-book-body is-${this.mode}` });
+		this.body = root.createDiv({ cls: `polyglot-book-body is-${this.query.trim() ? 'search' : this.mode}` });
 		this.main = this.body.createDiv({ cls: 'polyglot-book-main' });
 		this.detail = this.body.createDiv({ cls: 'polyglot-book-detail', attr: { 'aria-live': 'polite', 'aria-label': tr('详情', 'Details') } });
 		if (!all.length) {
 			this.empty(this.main, tr('还没有存过说法和生词', 'Nothing saved yet'), tr('查词时加进生词本，或者在一篇笔记里“从这篇学说法”，存下的都会放进这本。', 'Add words while looking up, or run “Learn to say it” in a note; everything you keep ends up here.'));
 			return;
 		}
-		if (this.mode === 'shelf') this.renderShelf(all);
+		if (this.query.trim()) this.renderSearch(all);
+		else if (this.mode === 'shelf') this.renderShelf(all);
 		else if (this.mode === 'tide') this.renderTide(all, now);
 		else this.renderTopics(all);
 		this.renderDetail(this.find(this.selected));
 		root.scrollTop = scroll;
 		root.querySelectorAll<HTMLElement>('.polyglot-shelf, .polyglot-tide').forEach((el, i) => (el.scrollLeft = sideways[i] ?? 0));
-		if (focusKey) root.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
+		const back = focusKey ? root.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusKey)}"]`) : null;
+		back?.focus();
+		if (back instanceof HTMLInputElement && caret !== null) back.setSelectionRange(caret, caret);
+	}
+
+	/** Hits for the search box, in one list; the detail works as in the other views. */
+	private renderSearch(all: SavedEntry[]) {
+		this.body.removeClass('is-tide');
+		const hits = searchEntries(all, this.query.trim());
+		const head = this.main.createDiv({ cls: 'polyglot-book-section-head' });
+		head.createEl('h3', { cls: 'polyglot-book-section', text: hits.length ? tr(`找到 ${hits.length >= 30 ? '前 30' : hits.length} 条`, hits.length >= 30 ? 'Top 30' : `${hits.length} found`) : tr(`没有「${this.query.trim()}」`, `Nothing for "${this.query.trim()}"`) });
+		if (hits.length) this.rows(this.main, hits);
+	}
+
+	/** Add one by hand, and the exports, in one menu so the header stays quiet. */
+	private menu(e: MouseEvent) {
+		const m = new Menu();
+		m.addItem((i) => i.setTitle(tr('加一条', 'Add one')).setIcon('plus').onClick(() => this.startEdit('new')));
+		m.addSeparator();
+		const run = (id: string) => (this.app as typeof this.app & { commands: { executeCommandById(id: string): boolean } }).commands.executeCommandById(`${this.plugin.manifest.id}:${id}`);
+		m.addItem((i) => i.setTitle(tr('导出为闪卡笔记', 'Export as flashcard notes')).setIcon('file-output').onClick(() => run('export-vocab-flashcards')));
+		m.addItem((i) => i.setTitle(tr('导出为 Anki 导入文件', 'Export an Anki import file')).setIcon('download').onClick(() => run('export-vocab-anki')));
+		m.addItem((i) => i.setTitle(tr('发送到 Anki', 'Send to Anki')).setIcon('send').onClick(() => run('send-vocab-anki')));
+		m.showAtMouseEvent(e);
 	}
 
 	private find(key: string | null): SavedEntry | null {
@@ -154,6 +206,7 @@ export class PhrasebookView extends ItemView {
 			if (this.mode === mode) return;
 			this.mode = mode;
 			this.selected = null;
+			this.query = '';
 			this.plugin.settings.phrasebookMode = mode;
 			void this.plugin.saveData(this.plugin.settings);
 			this.render();
@@ -250,11 +303,13 @@ export class PhrasebookView extends ItemView {
 		btn.addEventListener('click', () => {
 			const prev = this.selected;
 			this.selected = open ? null : key;
+			this.editing = null;
 			this.redrawChip(key);
 			if (prev && prev !== key) this.redrawChip(prev);
 			this.contentEl.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.focus();
 		});
-		if (open) this.fields(card.createDiv({ cls: 'polyglot-chip-more' }), e, false);
+		if (open && this.editing === key) this.form(card.createDiv({ cls: 'polyglot-chip-more' }), e);
+		else if (open) this.fields(card.createDiv({ cls: 'polyglot-chip-more' }), e, false);
 		return card;
 	}
 
@@ -365,6 +420,7 @@ export class PhrasebookView extends ItemView {
 	private select(e: SavedEntry, row: HTMLElement) {
 		const key = keyOf(e);
 		this.selected = this.selected === key ? null : key;
+		this.editing = null;
 		this.contentEl.querySelectorAll('.polyglot-book-row[aria-current]').forEach((r) => r.removeAttribute('aria-current'));
 		if (this.selected) row.setAttr('aria-current', 'true');
 		this.renderDetail(this.selected ? e : null);
@@ -376,6 +432,16 @@ export class PhrasebookView extends ItemView {
 		const d = this.detail;
 		if (!d) return;
 		d.empty();
+		if (this.editing === 'new') {
+			d.removeClass('is-empty');
+			this.form(d, null);
+			return;
+		}
+		if (e && this.editing === keyOf(e)) {
+			d.removeClass('is-empty');
+			this.form(d, e);
+			return;
+		}
 		d.toggleClass('is-empty', !e);
 		if (!e) {
 			d.createDiv({ cls: 'polyglot-book-detail-hint', text: tr('点一条，在这里看完整的说法、原句和出处。', 'Pick one to see it in full, with its sentence and source.') });
@@ -398,6 +464,115 @@ export class PhrasebookView extends ItemView {
 		const file = e.note ? this.app.metadataCache.getFirstLinkpathDest(e.note, '') : null;
 		if (file instanceof TFile) this.action(acts, 'file-text', roomy ? tr(`打开《${e.note}》`, `Open "${e.note}"`) : tr('打开原句', 'Open sentence'), () => void this.openAt(file, e)).setAttr('title', e.note ?? '');
 		if (s.kind === 'due') this.action(acts, 'repeat', tr('现在练这一句', 'Practise it now'), () => void this.plugin.reviewThese([e.item]));
+		const edit = host.createDiv({ cls: 'polyglot-book-detail-edit' });
+		this.action(edit, 'pencil', tr('改', 'Edit'), () => this.startEdit(keyOf(e)));
+		this.action(edit, 'trash-2', tr('删除', 'Delete'), () => void this.remove(e)).addClass('is-danger');
+	}
+
+	private startEdit(key: string) {
+		this.editing = key;
+		if (key === 'new') this.selected = null;
+		else this.selected = key;
+		// The tide has no side panel: the form opens in the chip; everywhere else in the detail.
+		if (this.mode === 'tide' && key !== 'new' && !this.query.trim()) this.redrawChip(key);
+		else {
+			if (key === 'new' && this.mode === 'tide' && !this.query.trim()) this.body.removeClass('is-tide');
+			this.renderDetail(this.find(this.selected));
+			this.detail.scrollIntoView({ block: 'nearest' });
+		}
+		this.contentEl.querySelector<HTMLInputElement>('.polyglot-book-form input')?.focus();
+	}
+
+	/** Edit one entry, or add one by hand. Saving keeps its schedule; a new one is due now. */
+	private form(host: HTMLElement, e: SavedEntry | null) {
+		const formEl = host.createEl('form', { cls: 'polyglot-book-form' });
+		formEl.createDiv({ cls: 'polyglot-book-form-title', text: e ? tr('改这一条', 'Edit') : tr('加一条', 'Add one') });
+		let kind: 'ja' | 'en' = e?.kind ?? (this.plugin.settings.pickTarget === 'en' ? 'en' : 'ja');
+		let readingRow: HTMLElement | null = null;
+		if (!e) {
+			const seg = formEl.createDiv({ cls: 'ap-seg polyglot-book-form-seg', attr: { role: 'group', 'aria-label': tr('语言', 'Language') } });
+			for (const [value, label] of [['ja', '日本語'], ['en', 'English']] as const) {
+				const b = seg.createEl('button', { text: label, attr: { type: 'button', 'aria-pressed': String(kind === value) } });
+				b.addEventListener('click', () => {
+					kind = value;
+					seg.querySelectorAll('button').forEach((x) => x.setAttr('aria-pressed', String(x === b)));
+					readingRow?.toggle(kind === 'ja');
+				});
+			}
+		}
+		const input = (label: string, value: string, opts: { foreign?: boolean; area?: boolean } = {}) => {
+			const row = formEl.createEl('label', { cls: 'polyglot-book-form-row' });
+			row.createSpan({ cls: 'polyglot-book-field-label', text: label });
+			const el = opts.area ? row.createEl('textarea', { text: value, attr: { rows: '2' } }) : row.createEl('input', { type: 'text', value });
+			if (opts.foreign) el.addClass('is-foreign');
+			return { row, el };
+		};
+		const foreign = input(tr('外语', 'Phrase'), e?.foreign ?? '', { foreign: true });
+		const reading = input(tr('读音', 'Reading'), e?.reading ?? '');
+		readingRow = reading.row;
+		reading.row.toggle(kind === 'ja');
+		const native = input(e?.produce ? tr('你的话', 'Your words') : tr('意思', 'Meaning'), e?.native ?? '');
+		const context = e ? input(tr('原句', 'Sentence'), e.context, { area: true }) : null;
+		const acts = formEl.createDiv({ cls: 'polyglot-book-form-acts' });
+		const cancel = acts.createEl('button', { text: tr('取消', 'Cancel'), attr: { type: 'button' } });
+		acts.createEl('button', { cls: 'mod-cta', text: tr('保存', 'Save'), attr: { type: 'submit' } });
+		cancel.addEventListener('click', () => this.stopEdit(e));
+		formEl.addEventListener('keydown', (ev) => {
+			if (ev.key === 'Escape') {
+				ev.preventDefault();
+				this.stopEdit(e);
+			}
+		});
+		formEl.addEventListener('submit', (ev) => {
+			ev.preventDefault();
+			const f = foreign.el.value.trim();
+			const n = native.el.value.trim();
+			if (!f || !n) {
+				new Notice(tr('外语和意思都要填。', 'Fill in both the phrase and its meaning.'));
+				return;
+			}
+			void this.save(e, kind, { foreign: f, reading: kind === 'ja' ? reading.el.value.trim() : '', native: n, context: context?.el.value.trim() });
+		});
+	}
+
+	private stopEdit(e: SavedEntry | null) {
+		this.editing = null;
+		if (e && this.mode === 'tide' && !this.query.trim()) this.redrawChip(keyOf(e));
+		else this.render();
+	}
+
+	private async save(e: SavedEntry | null, kind: 'ja' | 'en', patch: { foreign: string; reading: string; native: string; context?: string }) {
+		const t = this.plugin.learningTracker;
+		try {
+			if (e) await t.editEntry(e.kind, e.item, patch);
+			else {
+				// Adding by hand means the word list is in use, even if it was switched off.
+				this.plugin.settings.enableLearningTracker = true;
+				if (kind === 'ja') await t.addJapaneseVocabularyItem(patch.native, patch.foreign, patch.reading, patch.native, '', [], [tr('手动', 'manual')]);
+				else await t.addEnglishVocabularyItem(patch.foreign, patch.native, '', '', [], '', [], [tr('手动', 'manual')]);
+			}
+		} catch (err) {
+			new Notice(tr(`没能保存：${errorMessage(err)}`, `Could not save: ${errorMessage(err)}`));
+			return;
+		}
+		this.editing = null;
+		if (!e) {
+			// Show the new one: it sits in "Looked up" on the shelf and in Due in the tide.
+			this.selected = null;
+			new Notice(tr(`加好了：${patch.foreign}`, `Added: ${patch.foreign}`));
+		}
+		this.app.workspace.trigger('polyglot-settings-change');
+	}
+
+	private async remove(e: SavedEntry) {
+		const ok = await confirmAction(this.app, tr(`从词表里删除「${e.foreign}」？\n它的复习记录也会一起删掉。`, `Delete "${e.foreign}" from the word list?\nIts review history goes too.`), tr('删除', 'Delete'));
+		if (!ok) return;
+		const t = this.plugin.learningTracker;
+		if (e.kind === 'ja') await t.removeJapaneseVocabularyItem(e.item as JapaneseVocabularyItem);
+		else await t.removeEnglishVocabularyItem(e.item as EnglishVocabularyItem);
+		if (this.selected === keyOf(e)) this.selected = null;
+		this.editing = null;
+		this.app.workspace.trigger('polyglot-settings-change');
 	}
 
 	private async openAt(file: TFile, e: SavedEntry) {

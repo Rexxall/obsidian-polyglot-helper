@@ -525,17 +525,17 @@ export class LearningTracker {
         // 根据时间段和学习情况生成个性化提醒
         if (dueItems.length > 0) {
             if (hour < 12) {
-                reminder = `☀️ 早上好！您有 ${dueItems.length} 个单词待复习，开始新的一天的学习吧！`;
+                reminder = `早上好！您有 ${dueItems.length} 个单词待复习，开始新的一天的学习吧！`;
             } else if (hour < 18) {
-                reminder = `🌤️ 下午好！还有 ${dueItems.length} 个单词等待复习，利用午后时光巩固记忆。`;
+                reminder = `下午好！还有 ${dueItems.length} 个单词等待复习，利用午后时光巩固记忆。`;
             } else {
-                reminder = `🌙 晚上好！今天还有 ${dueItems.length} 个单词需要复习，睡前复习效果更佳。`;
+                reminder = `晚上好！今天还有 ${dueItems.length} 个单词需要复习，睡前复习效果更佳。`;
             }
         } else if (todayStats.newWords < this.settings.dailyGoal) {
             const remaining = this.settings.dailyGoal - todayStats.newWords;
-            reminder = `🎯 今日目标还差 ${remaining} 个新单词，继续加油！`;
+            reminder = `今日目标还差 ${remaining} 个新单词，继续加油！`;
         } else {
-            reminder = `🎉 太棒了！今天的学习目标已完成，保持这个节奏！`;
+            reminder = `太棒了！今天的学习目标已完成，保持这个节奏！`;
         }
 
         return reminder;
@@ -615,19 +615,19 @@ export class LearningTracker {
         const totalWords = stats.totalWords;
 
         if (dueWords > 20) {
-            recommendations.push("📚 你有很多单词需要复习，建议先完成复习再学习新单词");
+            recommendations.push("你有很多单词需要复习，建议先完成复习再学习新单词");
         }
 
         if (stats.streakDays === 0) {
-            recommendations.push("🎯 开始你的学习之旅！今天学习几个新单词吧");
+            recommendations.push("开始你的学习之旅！今天学习几个新单词吧");
         } else if (stats.streakDays < 7) {
-            recommendations.push("💪 继续保持学习习惯，距离7天连续学习还差几天");
+            recommendations.push("继续保持学习习惯，距离7天连续学习还差几天");
         }
 
         if (totalWords < 10) {
-            recommendations.push("🌱 建议每天学习5-10个新单词，建立基础词汇量");
+            recommendations.push("建议每天学习5-10个新单词，建立基础词汇量");
         } else if (totalWords < 100) {
-            recommendations.push("📈 你的词汇量正在稳步增长，继续保持这个节奏");
+            recommendations.push("你的词汇量正在稳步增长，继续保持这个节奏");
         }
 
         const last7Days = this.getLast7DaysStats();
@@ -636,13 +636,13 @@ export class LearningTracker {
         }, 0) / last7Days.length;
 
         if (avgAccuracy < 70) {
-            recommendations.push("🎯 建议多复习已学单词，提高记忆准确率");
+            recommendations.push("建议多复习已学单词，提高记忆准确率");
         } else if (avgAccuracy > 90) {
-            recommendations.push("🚀 你的记忆效果很好！可以适当增加学习量");
+            recommendations.push("你的记忆效果很好！可以适当增加学习量");
         }
 
         if (recommendations.length === 0) {
-            recommendations.push("✨ 你的学习状态很好，继续保持！");
+            recommendations.push("你的学习状态很好，继续保持！");
         }
 
         return recommendations;
@@ -1102,6 +1102,32 @@ export class LearningTracker {
         const item = key ? this.settings.englishVocabItems[key] : undefined;
         if (!item) throw new Error('词汇已不存在，请刷新词库。');
         Object.assign(item, patch);
+        await this.saveSettings();
+    }
+
+    /**
+     * Change what a card says, from the phrasebook. The key stays, so its schedule and history stay.
+     * `native` is your own words: the front of a saying card, the meaning of a looked-up word.
+     */
+    async editEntry(kind: 'ja' | 'en', item: JapaneseVocabularyItem | EnglishVocabularyItem, patch: { foreign: string; reading?: string; native: string; context?: string }): Promise<void> {
+        const store: Record<string, JapaneseVocabularyItem | EnglishVocabularyItem> = kind === 'ja' ? this.settings.japaneseVocabItems : this.settings.englishVocabItems;
+        const key = Object.keys(store).find((k) => store[k] === item);
+        if (!key) throw new Error(tr('这一条已经不在词表里了。', 'This entry is no longer in the word list.'));
+        if (kind === 'ja') {
+            const ja = item as JapaneseVocabularyItem;
+            ja.japaneseText = patch.foreign;
+            ja.reading = patch.reading ?? '';
+            ja.translation = patch.native;
+            if (ja.direction === 'produce') ja.originalText = patch.native;
+        } else {
+            const en = item as EnglishVocabularyItem;
+            en.word = patch.foreign;
+            en.translation = patch.native;
+        }
+        if (patch.context !== undefined) {
+            const rest = (item.examples ?? []).slice(1);
+            item.examples = patch.context ? [patch.context, ...rest] : rest;
+        }
         await this.saveSettings();
     }
 

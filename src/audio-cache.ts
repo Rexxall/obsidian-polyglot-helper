@@ -55,12 +55,12 @@ export class AudioCacheManager {
                 // 验证文件是否仍然存在
                 const exists = await this.app.vault.adapter.exists(audioFilePath);
                 if (exists) {
-                    this.logger.info(`🎯 使用内存缓存音频: "${cleanedText}" -> ${audioFilePath}`);
+                    this.logger.info(`使用内存缓存音频: "${cleanedText}" -> ${audioFilePath}`);
                     return audioFilePath;
                 } else {
                     // 文件不存在，从缓存中移除
                     this.audioCache.delete(cleanedText);
-                    this.logger.warn(`⚠️ 缓存的音频文件不存在，已清理: ${audioFilePath}`);
+                    this.logger.warn(`缓存的音频文件不存在，已清理: ${audioFilePath}`);
                 }
             }
 
@@ -69,17 +69,17 @@ export class AudioCacheManager {
             if (fileExists) {
                 // 文件已存在，更新内存缓存
                 this.audioCache.set(cleanedText, newAudioFilePath);
-                this.logger.info(`📁 使用已存在的音频文件: "${cleanedText}" -> ${newAudioFilePath}`);
+                this.logger.info(`使用已存在的音频文件: "${cleanedText}" -> ${newAudioFilePath}`);
                 return newAudioFilePath;
             }
         } else {
-            this.logger.info(`🔄 强制刷新音频: "${cleanedText}"`);
+            this.logger.info(`强制刷新音频: "${cleanedText}"`);
             // 强制刷新时，删除旧的音频文件
             const fileExists = await this.app.vault.adapter.exists(newAudioFilePath);
             if (fileExists) {
                 try {
                     await this.app.vault.adapter.remove(newAudioFilePath);
-                    this.logger.info(`🗑️ 删除旧音频文件: ${newAudioFilePath}`);
+                    this.logger.info(`删除旧音频文件: ${newAudioFilePath}`);
                 } catch (error) {
                     this.logger.warn(`删除旧音频文件失败: ${newAudioFilePath}`, error);
                 }
@@ -90,7 +90,7 @@ export class AudioCacheManager {
 
         // 3. 生成新的音频
         try {
-            const logPrefix = forceRefresh ? tr('🔄 强制重新生成音频', '🔄 Regenerate audio') : tr('🎵 生成新音频', '🎵 Generate new audio');
+            const logPrefix = forceRefresh ? tr('强制重新生成音频', 'Regenerate audio') : tr('生成新音频', 'Generate new audio');
             this.logger.info(`${logPrefix}: "${cleanedText}"`);
             const audioContent = await getTtsAudioTS(cleanedText, this.settings, this.logger);
 
@@ -99,7 +99,7 @@ export class AudioCacheManager {
                 await this.ensureDirectoryExists(audioDir);
 
                 // 保存音频文件
-                this.logger.info(`💾 保存音频文件: ${newAudioFilePath}`);
+                this.logger.info(`保存音频文件: ${newAudioFilePath}`);
                 await this.app.vault.createBinary(newAudioFilePath, audioContent);
 
                 // 更新内存缓存
@@ -107,15 +107,15 @@ export class AudioCacheManager {
 
                 // 验证文件是否保存成功
                 const exists = await this.app.vault.adapter.exists(newAudioFilePath);
-                this.logger.info(`✅ 音频文件保存${exists ? '成功' : '失败'}: ${newAudioFilePath}`);
+                this.logger.info(`音频文件保存${exists ? '成功' : '失败'}: ${newAudioFilePath}`);
 
                 return exists ? newAudioFilePath : null;
             } else {
-                this.logger.warn(`❌ 音频生成失败: "${cleanedText}"`);
+                this.logger.warn(`音频生成失败: "${cleanedText}"`);
                 return null;
             }
         } catch (error) {
-            this.logger.error(`💥 音频生成异常: "${cleanedText}"`, error);
+            this.logger.error(`音频生成异常: "${cleanedText}"`, error);
             return null;
         }
     }
@@ -127,7 +127,7 @@ export class AudioCacheManager {
         try {
             if (!(await this.app.vault.adapter.exists(dirPath))) {
                 await this.app.vault.adapter.mkdir(dirPath);
-                this.logger.info(`📁 创建音频目录: ${dirPath}`);
+                this.logger.info(`创建音频目录: ${dirPath}`);
             }
         } catch (error) {
             this.logger.error(`创建目录失败: ${dirPath}`, error);
@@ -139,7 +139,7 @@ export class AudioCacheManager {
      */
     clearCache(): void {
         this.audioCache.clear();
-        this.logger.info('🧹 音频缓存已清理');
+        this.logger.info('音频缓存已清理');
     }
 
     /**
@@ -175,7 +175,7 @@ export class AudioCacheManager {
                     }
                 }
                 
-                this.logger.info(`🔥 音频缓存预热完成: ${count} 个文件`);
+                this.logger.info(`音频缓存预热完成: ${count} 个文件`);
             }
         } catch (error) {
             this.logger.error('音频缓存预热失败', error);

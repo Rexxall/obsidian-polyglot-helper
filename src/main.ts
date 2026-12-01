@@ -19,7 +19,7 @@ import { chat, initAi, isUsable, setAgyCleanup } from './ai/kit';
 import { defaultConfigs, migrateAiSettings } from './ai/migrate';
 import type { AiClient } from './vendor/rex-ai-kit/index';
 import { setInterfaceLanguage } from './shared/i18n';
-import { PolyglotHelperSettings, HistoryItem, SimpleVocabularyItem, type EnglishVocabularyItem, type JapaneseVocabularyItem } from './types';
+import { PolyglotHelperSettings, HistoryItem, type EnglishVocabularyItem, type JapaneseVocabularyItem } from './types';
 import { runEnglishProcess } from './english-processor';
 import { getChineseTranslationTS } from './apis/llm';
 
@@ -32,13 +32,11 @@ import { PolyglotHelperView, POLYGLOT_HELPER_VIEW_TYPE } from './view';
 import { PolyglotSettingTab } from './settings';
 import { getFromCache, saveToCache } from './cache';
 import { LearningTracker } from './learning-tracker';
-import { SimpleVocabView, SIMPLE_VOCAB_VIEW_TYPE } from './simple-vocab-view';
 import { PerformanceOptimizer } from './performance-optimizer';
 
 import { AudioCacheManager } from './audio-cache';
 import { CacheManager } from './cache-manager';
 import { PolyglotReviewView, POLYGLOT_REVIEW_VIEW_TYPE } from './review-view';
-import { ManagementPanelView, MANAGEMENT_PANEL_VIEW_TYPE } from './management-panel';
 import { PhraseMarginView, PHRASE_MARGIN_VIEW_TYPE } from './margin-view';
 import { PhrasebookView, PHRASEBOOK_VIEW_TYPE } from './phrasebook-view';
 import { EntryCache, PhraseSearchModal } from './phrase-actions';
@@ -194,6 +192,9 @@ export function freshDefaultSettings(): PolyglotHelperSettings {
 }
 
 // --- Main Plugin Class ---
+/** 已并进说法本的旧视图。 */
+const RETIRED_VIEW_TYPES = ['polyglot-management-panel', 'simple-vocab-view'];
+
 export default class PolyglotHelper extends Plugin {
 	settings: PolyglotHelperSettings;
 	logger: Logger;
@@ -237,6 +238,8 @@ export default class PolyglotHelper extends Plugin {
 			this.audioCacheManager = new AudioCacheManager(this.app, this.settings, this.logger);
 			this.cacheManager = new CacheManager(this.app, this.logger, pluginDir);
 			this.learningTracker = new LearningTracker(this.app, this.settings, this.saveSettings.bind(this));
+			// 旧“词汇库”里的词搬进正式词表（只在有旧词时写一次）
+			this.app.workspace.onLayoutReady(() => void this.moveOldSimpleVocabulary().catch((e) => this.logger.error('搬旧词汇库失败', e)));
 			this.performanceOptimizer = new PerformanceOptimizer(this.app, this);
 			// Not needed to draw the workspace: build it once the layout is ready.
 			this.app.workspace.onLayoutReady(() => {
@@ -266,26 +269,19 @@ export default class PolyglotHelper extends Plugin {
 			(leaf) => new PolyglotHelperView(leaf, this)
 		);
 
-		// 注册简化词汇库视图
-		this.registerView(
-			SIMPLE_VOCAB_VIEW_TYPE,
-			(leaf) => new SimpleVocabView(leaf, this)
-		);
-
-		// 注册管理面板
-		this.registerView(
-			MANAGEMENT_PANEL_VIEW_TYPE,
-			(leaf) => new ManagementPanelView(leaf, this)
-		);
+		// 旧的“管理面板”和“词汇库”并进了说法本；布局里还留着它们的标签时关掉。
+		this.app.workspace.onLayoutReady(() => {
+			for (const type of RETIRED_VIEW_TYPES) this.app.workspace.detachLeavesOfType(type);
+		});
 
 		// 添加主视图按钮
 		this.addRibbonIcon('book-a', tr('Polyglot 助手', 'Polyglot Helper'), () => {
 			void this.activateView();
 		});
 
-		// 添加管理面板侧边栏按钮
-		this.addRibbonIcon('library-big', tr('打开语言助手管理面板', 'Open the language helper panel'), () => {
-			void this.activateManagementPanel();
+		// 词表只有一个家：说法本
+		this.addRibbonIcon('library-big', tr('打开说法本', 'Open the phrasebook'), () => {
+			void this.activatePhrasebook();
 		});
 
 		this.setupDueStatus();
@@ -410,14 +406,6 @@ export default class PolyglotHelper extends Plugin {
 		});
 
 		this.addCommand({
-			id: 'open-simple-vocab',
-			name: tr('打开词汇库', 'Open the word list'),
-			callback: () => {
-				void this.activateSimpleVocabView();
-			}
-		});
-
-		this.addCommand({
 			id: 'open-polyglot-tab',
 			name: tr('在新标签页打开助手', 'Open the helper in a new tab'),
 			callback: () => {
@@ -431,7 +419,7 @@ export default class PolyglotHelper extends Plugin {
 			callback: async () => {
 				this.settings.wordSelectionMode = !this.settings.wordSelectionMode;
 				await this.saveSettings();
-				new Notice(this.settings.wordSelectionMode ? tr('✅ 选词模式已开启', '✅ Word-selection mode on') : tr('❌ 选词模式已关闭', '❌ Word-selection mode off'));
+				new Notice(this.settings.wordSelectionMode ? tr('选词模式已开启', 'Word-selection mode on') : tr('选词模式已关闭', 'Word-selection mode off'));
 				
 				// 触发设置变化事件，更新UI
 				this.app.workspace.trigger('polyglot-settings-change');
@@ -456,7 +444,7 @@ export default class PolyglotHelper extends Plugin {
 
 				if (word) {
 					if (translation) {
-						await this.addSimpleVocabularyItem(word, translation);
+						await this.addLookedUpWord(word, translation);
 						new Notice(tr(`已添加单词 "${word}" 到词汇库。`, `Added "${word}" to the word list.`));
 					} else {
 						// 如果没有提供翻译，尝试自动翻译
@@ -464,7 +452,7 @@ export default class PolyglotHelper extends Plugin {
 							const apiConfig = this.getApiConfig('englishAnalysis');
 							const result = await getChineseTranslationTS(word, this.settings, this.logger, apiConfig);
 							if (result) {
-								await this.addSimpleVocabularyItem(word, result);
+								await this.addLookedUpWord(word, result);
 								new Notice(tr(`已添加单词 "${word}" 到词汇库。`, `Added "${word}" to the word list.`));
 							} else {
 								new Notice(tr("无法获取翻译，请手动添加。", "Could not get a translation; add it by hand."));
@@ -490,7 +478,7 @@ export default class PolyglotHelper extends Plugin {
 				}
 
 				try {
-					new Notice(tr("🎵 正在生成语音...", "🎵 Generating speech..."));
+					new Notice(tr("正在生成语音...", "Generating speech..."));
 					await this.playJapaneseVoice(selectedText);
 				} catch (error) {
 					new Notice(tr(`语音播放失败: ${errorMessage(error)}`, `Could not play the audio: ${errorMessage(error)}`));
@@ -525,7 +513,7 @@ export default class PolyglotHelper extends Plugin {
 				try {
 					await this.clearAllCache();
 				} catch (error) {
-					new Notice(tr(`❌ 清理缓存失败: ${errorMessage(error)}`, `❌ Could not clear the cache: ${errorMessage(error)}`));
+					new Notice(tr(`清理缓存失败: ${errorMessage(error)}`, `Could not clear the cache: ${errorMessage(error)}`));
 				}
 			}
 		});
@@ -650,40 +638,6 @@ export default class PolyglotHelper extends Plugin {
         }
 
 		const leaf = this.app.workspace.getLeavesOfType(POLYGLOT_HELPER_VIEW_TYPE)?.[0];
-		if (leaf) {
-			void this.app.workspace.revealLeaf(leaf);
-		}
-	}
-
-	async activateManagementPanel() {
-		this.app.workspace.detachLeavesOfType(MANAGEMENT_PANEL_VIEW_TYPE);
-
-		const rightLeaf = this.app.workspace.getRightLeaf(false);
-		if (rightLeaf) {
-			await rightLeaf.setViewState({
-				type: MANAGEMENT_PANEL_VIEW_TYPE,
-				active: true,
-			});
-		}
-
-		const leaf = this.app.workspace.getLeavesOfType(MANAGEMENT_PANEL_VIEW_TYPE)?.[0];
-		if (leaf) {
-			void this.app.workspace.revealLeaf(leaf);
-		}
-	}
-
-	async activateSimpleVocabView() {
-		this.app.workspace.detachLeavesOfType(SIMPLE_VOCAB_VIEW_TYPE);
-
-		const rightLeaf = this.app.workspace.getRightLeaf(false);
-        if (rightLeaf) {
-		    await rightLeaf.setViewState({
-			    type: SIMPLE_VOCAB_VIEW_TYPE,
-			    active: true,
-		    });
-        }
-
-		const leaf = this.app.workspace.getLeavesOfType(SIMPLE_VOCAB_VIEW_TYPE)?.[0];
 		if (leaf) {
 			void this.app.workspace.revealLeaf(leaf);
 		}
@@ -951,14 +905,14 @@ export default class PolyglotHelper extends Plugin {
 
 	async processQuickJapanese(query: string, force: boolean) {
 		// 创建一个持续的处理状态提示
-		const processingNotice = new Notice(tr("🔄 正在翻译并生成语音...", "🔄 Translating and generating speech..."), 0);
+		const processingNotice = new Notice(tr("正在翻译并生成语音...", "Translating and generating speech..."), 0);
 
 		try {
 			// 检查API配置
 			const { ttsEngine } = this.settings;
 			if (!isUsable(this.tryGetApiConfig('quickTranslation'))) {
 				processingNotice.hide();
-				new Notice(tr("❌ 请先在设置 → 翻译与模型里加一套 AI 配置并选好密钥", "❌ Add an AI configuration and pick its key in settings → Translation and models first"));
+				new Notice(tr("请先在设置 → 翻译与模型里加一套 AI 配置并选好密钥", "Add an AI configuration and pick its key in settings → Translation and models first"));
 				return;
 			}
 
@@ -1062,7 +1016,7 @@ export default class PolyglotHelper extends Plugin {
 
 				// 不论是否需要音频，先显示文本结果
 				processingNotice.hide();
-				new Notice(tr(`✅ 翻译完成: ${query} → ${japaneseTranslation}`, `✅ Translated: ${query} → ${japaneseTranslation}`));
+				new Notice(tr(`翻译完成: ${query} → ${japaneseTranslation}`, `Translated: ${query} → ${japaneseTranslation}`));
 
 				// 直接在侧边栏显示结果（使用专门的快速翻译显示方法）
 				const view = this.app.workspace.getLeavesOfType(POLYGLOT_HELPER_VIEW_TYPE)[0]?.view;
@@ -1087,7 +1041,7 @@ export default class PolyglotHelper extends Plugin {
 				}
 			} else {
 				processingNotice.hide();
-				new Notice(tr("❌ 翻译失败", "❌ Translation failed"));
+				new Notice(tr("翻译失败", "Translation failed"));
 			}
 		} catch (error) {
 			processingNotice.hide();
@@ -1201,7 +1155,7 @@ export default class PolyglotHelper extends Plugin {
 					examples,
 					['auto-added'] // tags
 				);
-				new Notice(tr(`✅ 已添加英语单词 "${word}" 到词汇库`, `✅ Added the English word "${word}" to the word list`));
+				new Notice(tr(`已添加英语单词 "${word}" 到词汇库`, `Added the English word "${word}" to the word list`));
 			}
 		} catch (error) {
 			this.logger.error('提取英语词汇失败', error);
@@ -1251,7 +1205,7 @@ export default class PolyglotHelper extends Plugin {
 					examples,
 					['auto-added'] // tags
 				);
-				new Notice(tr(`✅ 已添加日语词汇 "${originalText}" 到词汇库`, `✅ Added the Japanese entry "${originalText}" to the word list`));
+				new Notice(tr(`已添加日语词汇 "${originalText}" 到词汇库`, `Added the Japanese entry "${originalText}" to the word list`));
 			}
 		} catch (error) {
 			this.logger.error('提取日语词汇失败', error);
@@ -1429,7 +1383,7 @@ Input text: "${inputText}"`,
 					// 移动端兼容性：尝试播放，如果失败则提示用户
 					try {
 						await audio.play();
-						this.logger.info(`✅ 语音播放成功: "${japaneseText}"`);
+						this.logger.info(`语音播放成功: "${japaneseText}"`);
 					} catch (playError) {
 						console.warn('Audio play failed, might need user interaction:', playError);
 						// 移动端可能需要用户交互才能播放音频
@@ -1459,17 +1413,17 @@ Input text: "${inputText}"`,
 	private createMobileAudioPlayer(audio: HTMLAudioElement, text: string, audioUrl: string): void {
 		// 创建一个临时的播放按钮
 		const playButton = createEl('button');
-		playButton.textContent = tr(`🔊 播放: ${text}`, `🔊 Playing: ${text}`);
+		playButton.textContent = tr(`播放: ${text}`, `Playing: ${text}`);
 		playButton.className = 'polyglot-mobile-play';
 
 		playButton.addEventListener('click', fire(async () => {
 			try {
 				await audio.play();
 				playButton.remove();
-				new Notice(tr(`🎵 正在播放: ${text}`, `🎵 Playing: ${text}`));
+				new Notice(tr(`正在播放: ${text}`, `Playing: ${text}`));
 			} catch (error) {
 				console.error('Mobile audio play failed:', error);
-				new Notice(tr('❌ 音频播放失败', '❌ Could not play the audio'));
+				new Notice(tr('音频播放失败', 'Could not play the audio'));
 			}
 		}));
 
@@ -1517,7 +1471,7 @@ Input text: "${inputText}"`,
 				// 移动端兼容性：尝试播放，如果失败则提示用户
 				try {
 					await audio.play();
-					this.logger.info(`✅ 英语语音播放成功: "${englishText}"`);
+					this.logger.info(`英语语音播放成功: "${englishText}"`);
 				} catch (playError) {
 					console.warn('Audio play failed, might need user interaction:', playError);
 					// 移动端可能需要用户交互才能播放音频
@@ -1867,10 +1821,10 @@ Input text: "${inputText}"`,
 				// 清理性能优化器的内存缓存
 				this.performanceOptimizer.clearCache();
 				this.logger.info('翻译缓存已清理');
-				new Notice(tr("✅ 翻译缓存已清理", "✅ Translation cache cleared"));
+				new Notice(tr("翻译缓存已清理", "Translation cache cleared"));
 			} catch (error) {
 				this.logger.error('清理翻译缓存失败', error);
-				new Notice(tr("❌ 清理翻译缓存失败", "❌ Could not clear the translation cache"));
+				new Notice(tr("清理翻译缓存失败", "Could not clear the translation cache"));
 			}
 		}
 	}
@@ -1909,10 +1863,10 @@ Input text: "${inputText}"`,
 				}
 			}
 
-			new Notice(tr("✅ 音频缓存已清理", "✅ Audio cache cleared"));
+			new Notice(tr("音频缓存已清理", "Audio cache cleared"));
 		} catch (error) {
 			this.logger.error('清理音频缓存失败', error);
-			new Notice(tr("❌ 清理音频缓存失败", "❌ Could not clear the audio cache"));
+			new Notice(tr("清理音频缓存失败", "Could not clear the audio cache"));
 		}
 	}
 
@@ -1923,10 +1877,10 @@ Input text: "${inputText}"`,
 		try {
 			await this.clearTranslationCache();
 			await this.clearAudioCache();
-			new Notice(tr("✅ 所有缓存已清理", "✅ All caches cleared"));
+			new Notice(tr("所有缓存已清理", "All caches cleared"));
 		} catch (error) {
 			this.logger.error('清理所有缓存失败', error);
-			new Notice(tr("❌ 清理缓存失败", "❌ Could not clear the cache"));
+			new Notice(tr("清理缓存失败", "Could not clear the cache"));
 		}
 	}
 
@@ -2003,49 +1957,31 @@ Input text: "${inputText}"`,
 				}
 			}
 
-			new Notice(tr(`✅ 已清理 ${deletedCount} 个过期缓存文件`, `✅ Removed ${deletedCount} expired cache files`));
+			new Notice(tr(`已清理 ${deletedCount} 个过期缓存文件`, `Removed ${deletedCount} expired cache files`));
 		} catch {
-			new Notice(tr("❌ 清理过期缓存失败", "❌ Could not remove expired cache files"));
+			new Notice(tr("清理过期缓存失败", "Could not remove expired cache files"));
 		}
 	}
 
-	/**
-	 * 简化的词汇库管理 - 添加词汇项
-	 */
-	async addSimpleVocabularyItem(word: string, translation: string, notes?: string): Promise<void> {
-		// 初始化简化的词汇库
-		if (!this.settings.simpleVocabulary) {
-			this.settings.simpleVocabulary = {};
+	/** “添加到词汇库”命令：选中的词进正式词表，复习时能练到。有假名或汉字进日语表，其余进英语表。 */
+	async addLookedUpWord(word: string, translation: string): Promise<void> {
+		this.settings.enableLearningTracker = true;
+		if (/[\u3040-\u30ff\u3400-\u9fff]/.test(word)) await this.learningTracker.addJapaneseVocabularyItem(word, word, '', translation);
+		else await this.learningTracker.addEnglishVocabularyItem(word, translation);
+		this.app.workspace.trigger('polyglot-settings-change');
+	}
+
+	/** 旧版“词汇库”存在 simpleVocabulary 里，复习看不到；启动时搬进正式词表，搬完清空。 */
+	private async moveOldSimpleVocabulary(): Promise<void> {
+		const old = this.settings.simpleVocabulary;
+		if (!old || !Object.keys(old).length) return;
+		this.settings.enableLearningTracker = true;
+		for (const item of Object.values(old)) {
+			if (!item?.word) continue;
+			if (/[\u3040-\u30ff\u3400-\u9fff]/.test(item.word)) await this.learningTracker.addJapaneseVocabularyItem(item.word, item.word, '', item.translation || '', item.notes || '');
+			else await this.learningTracker.addEnglishVocabularyItem(item.word, item.translation || '', '', '', [], item.notes || '');
 		}
-
-		// 添加或更新词汇项
-		this.settings.simpleVocabulary[word] = {
-			word,
-			translation,
-			notes: notes || '',
-			createdAt: Date.now(),
-			lastReviewed: Date.now(),
-			reviewCount: 0,
-			isFavorite: false
-		};
-
+		this.settings.simpleVocabulary = {};
 		await this.saveSettings();
-	}
-
-	/**
-	 * 获取简化的词汇库
-	 */
-	getSimpleVocabulary(): Record<string, SimpleVocabularyItem> {
-		return this.settings.simpleVocabulary || {};
-	}
-
-	/**
-	 * 删除词汇项
-	 */
-	async removeSimpleVocabularyItem(word: string): Promise<void> {
-		if (this.settings.simpleVocabulary && this.settings.simpleVocabulary[word]) {
-			delete this.settings.simpleVocabulary[word];
-			await this.saveSettings();
-		}
 	}
 }

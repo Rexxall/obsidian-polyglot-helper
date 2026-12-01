@@ -1140,8 +1140,6 @@ button.polyglot-grade:hover { filter: brightness(0.96); }
 .polyglot-management-panel h3 { font: var(--font-semibold) var(--font-ui-medium) / 1.3 var(--pg-head); margin: 4px 0 12px; }
 .polyglot-management-panel h4 { font-size: var(--font-ui-small); color: var(--pg-ink-2); margin: 14px 0 6px; }
 
-.polyglot-tab-nav,
-.polyglot-vocab-tab-nav,
 .polyglot-tab-navigation {
     display: flex;
     gap: 16px;
@@ -1149,8 +1147,6 @@ button.polyglot-grade:hover { filter: brightness(0.96); }
     border-bottom: 1px solid var(--pg-line);
     margin-bottom: 14px;
 }
-.polyglot-tab-nav button,
-button.polyglot-vocab-tab-button,
 button.polyglot-tab-button {
     background: none;
     border: none;
@@ -1162,15 +1158,8 @@ button.polyglot-tab-button {
     font-size: var(--font-ui-small);
     cursor: pointer;
 }
-.polyglot-tab-nav button:hover,
-button.polyglot-vocab-tab-button:hover,
 button.polyglot-tab-button:hover { background: none; color: var(--pg-ink); }
-.polyglot-tab-nav button.active,
-button.polyglot-vocab-tab-button.active,
 button.polyglot-tab-button.active { color: var(--pg-ink); font-weight: var(--font-semibold); box-shadow: inset 0 -2px 0 var(--pg-accent); }
-
-.polyglot-stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-bottom: 14px; }
-.polyglot-stat-card,
 .polyglot-stat-item {
     border: 1px solid var(--pg-line);
     border-radius: var(--pg-radius-l);
@@ -1178,7 +1167,6 @@ button.polyglot-tab-button.active { color: var(--pg-ink); font-weight: var(--fon
     padding: 10px 12px;
 }
 .polyglot-stat-item.selected { border-color: var(--pg-accent); }
-.polyglot-stat-card .stat-icon { display: none; }
 .stat-number { font: var(--font-semibold) 1.5em / 1.2 var(--pg-head); color: var(--pg-ink); font-variant-numeric: tabular-nums; }
 .stat-label { font-size: var(--font-ui-smaller); color: var(--pg-mute); }
 .polyglot-stat-detail,
@@ -1186,10 +1174,7 @@ button.polyglot-tab-button.active { color: var(--pg-ink); font-weight: var(--fon
 .stat-item,
 .meta-item { font-size: var(--font-ui-smaller); color: var(--pg-mute); margin-right: 10px; }
 
-.polyglot-filter-container,
 .polyglot-filter-section,
-.polyglot-search-container,
-.polyglot-sort-container,
 .polyglot-filter-row {
     display: flex;
     gap: 8px;
@@ -1197,19 +1182,12 @@ button.polyglot-tab-button.active { color: var(--pg-ink); font-weight: var(--fon
     flex-wrap: wrap;
     margin-bottom: 10px;
 }
-.polyglot-search-input { flex: 1; min-width: 140px; }
-.polyglot-result-info { color: var(--pg-mute); font-size: var(--font-ui-smaller); margin-bottom: 6px; }
 
-.polyglot-vocab-list,
-.polyglot-vocab-items,
 .polyglot-list-container,
 .polyglot-cache-list,
 .polyglot-inline-list { display: flex; flex-direction: column; }
-.polyglot-vocab-item,
 .polyglot-cache-item,
-.polyglot-inline-item,
-.polyglot-category-item,
-.polyglot-time-item {
+.polyglot-inline-item {
     display: flex;
     gap: 10px;
     align-items: flex-start;
@@ -1217,23 +1195,12 @@ button.polyglot-tab-button.active { color: var(--pg-ink); font-weight: var(--fon
     padding: 9px 2px;
     border-bottom: 1px solid var(--pg-line);
 }
-.polyglot-vocab-item:hover,
 .polyglot-cache-item:hover,
 .polyglot-inline-item:hover { background: var(--pg-hover); }
-.polyglot-vocab-content,
 .polyglot-item-info { flex: 1; min-width: 0; }
-.polyglot-vocab-header { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
-.polyglot-vocab-word,
-.polyglot-vocab-text,
 .polyglot-item-name { font: var(--font-semibold) 1.05em / 1.3 var(--pg-word); color: var(--pg-ink); }
-.polyglot-vocab-translation { color: var(--pg-ink-2); }
-.polyglot-vocab-notes,
-.polyglot-vocab-meta,
 .polyglot-item-details,
 .polyglot-item-detail { color: var(--pg-mute); font-size: var(--font-ui-smaller); }
-.polyglot-vocab-status { font-size: var(--font-ui-smaller); color: var(--pg-ink-2); }
-.polyglot-vocab-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
-.polyglot-tag,
 .polyglot-type-tag,
 .polyglot-review-tag {
     font-size: var(--font-ui-smaller);
@@ -1242,52 +1209,10 @@ button.polyglot-tab-button.active { color: var(--pg-ink); font-weight: var(--fon
     border-radius: 3px;
     padding: 0 6px;
 }
-.polyglot-vocab-actions,
-.polyglot-vocab-item-actions,
 .polyglot-action-buttons,
-.polyglot-learning-actions,
-.polyglot-cache-actions,
 .polyglot-inline-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 
 /* 管理面板按钮：一主一次，危险用文字色 */
-button.polyglot-btn-primary,
-button.polyglot-btn-success { background: var(--pg-accent); color: var(--pg-accent-ink); border-radius: var(--pg-pill); }
-button.polyglot-btn-secondary,
-button.polyglot-btn-warning,
-button.polyglot-btn-danger,
-button.polyglot-btn-icon,
-button.polyglot-btn-small,
-button.polyglot-page-btn {
-    background: transparent;
-    border: 1px solid var(--pg-line);
-    box-shadow: none;
-    color: var(--pg-ink);
-    border-radius: var(--pg-pill);
-}
-button.polyglot-btn-danger { color: var(--pg-err); }
-button.polyglot-btn-warning { color: var(--pg-warn); }
-button.polyglot-btn-small,
-button.polyglot-btn-icon { height: 24px; padding: 0 8px; font-size: var(--font-ui-smaller); }
-button.polyglot-btn-secondary:hover,
-button.polyglot-btn-warning:hover,
-button.polyglot-btn-danger:hover,
-button.polyglot-btn-icon:hover,
-button.polyglot-btn-small:hover,
-button.polyglot-page-btn:hover { background: var(--pg-hover); }
-
-.polyglot-pagination { display: flex; gap: 8px; align-items: center; justify-content: center; margin-top: 12px; }
-.polyglot-page-info { color: var(--pg-mute); font-size: var(--font-ui-smaller); }
-
-.polyglot-progress-bar { height: 4px; border-radius: 2px; background: var(--pg-line); overflow: hidden; }
-.polyglot-progress-fill { height: 100%; background: var(--pg-accent); }
-.polyglot-progress-text { font-size: var(--font-ui-smaller); color: var(--pg-mute); }
-
-.polyglot-mastery-chart { display: flex; flex-direction: column; gap: 6px; }
-.polyglot-mastery-item { display: grid; grid-template-columns: 70px 1fr 40px; gap: 8px; align-items: center; }
-.polyglot-mastery-label,
-.polyglot-mastery-value { font-size: var(--font-ui-smaller); color: var(--pg-ink-2); }
-.polyglot-mastery-bar { height: 6px; border-radius: 3px; background: var(--pg-line); overflow: hidden; }
-.polyglot-mastery-fill { height: 100%; background: var(--pg-accent); }
 
 .polyglot-chart-container { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding-top: 6px; }
 .polyglot-chart-bar-container { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; height: 100%; }
@@ -1299,37 +1224,21 @@ button.polyglot-page-btn:hover { background: var(--pg-hover); }
 .polyglot-chart-legend-color { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
 .polyglot-chart-legend-review { background: var(--pg-accent); }
 .polyglot-chart-legend-new { background: var(--pg-accent-soft); }
-
-.polyglot-achievements-list,
-.polyglot-recommendations-list,
-.polyglot-category-list,
-.polyglot-time-list { display: flex; flex-direction: column; }
-.polyglot-achievement-item,
-.polyglot-recommendation-item { padding: 7px 0; border-bottom: 1px solid var(--pg-line); display: flex; gap: 8px; align-items: baseline; }
-.polyglot-achievement-name { font-weight: var(--font-semibold); }
-.polyglot-achievement-desc { color: var(--pg-mute); font-size: var(--font-ui-smaller); flex: 1; }
-.polyglot-achievement-status { font-size: var(--font-ui-smaller); color: var(--pg-ok); }
 .category-name { flex: 1; }
 .category-count,
 .category-size,
 .time-count,
 .time-period { color: var(--pg-mute); font-size: var(--font-ui-smaller); }
 
-.polyglot-empty-state,
 .polyglot-empty-message,
 .polyglot-limit-message { text-align: center; color: var(--pg-mute); padding: 28px 12px; }
-.polyglot-empty-state .empty-icon { display: none; }
 .empty-title { color: var(--pg-ink); font-weight: var(--font-semibold); margin-bottom: 4px; }
 .empty-subtitle { font-size: var(--font-ui-smaller); }
-.polyglot-error,
 .polyglot-warning-message { color: var(--pg-err); font-size: var(--font-ui-small); padding: 6px 0; }
 
 /* 统计弹窗与缓存分区 */
 .polyglot-stats-container,
 .polyglot-stats-section,
-.polyglot-cache-section,
-.polyglot-cache-overview,
-.polyglot-cache-settings,
 .polyglot-scan-section,
 .polyglot-preview-section,
 .polyglot-filter-preview-section,
@@ -1355,30 +1264,12 @@ button.polyglot-page-btn:hover { background: var(--pg-hover); }
 .form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
 
 /* 管理面板里的单词复习弹窗 */
-.polyglot-review-view .polyglot-review-word { font: var(--font-semibold) 1.6em / 1.3 var(--pg-word); text-align: center; margin: 10px 0; }
-.polyglot-review-view .polyglot-review-translation,
-.polyglot-review-view .polyglot-review-notes { color: var(--pg-ink-2); margin: 8px 0; }
-.polyglot-review-rating h4 { font-size: var(--font-ui-small); color: var(--pg-mute); font-weight: var(--font-normal); }
-.polyglot-rating-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 
 /* ── 简易词汇库 ───────────────────────────────── */
-.simple-vocab-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
-.simple-vocab-stats { color: var(--pg-mute); font-size: var(--font-ui-smaller); }
-.simple-vocab-search { width: 100%; margin-bottom: 8px; }
-.simple-vocab-list { display: flex; flex-direction: column; }
-.simple-vocab-card { padding: 9px 2px; border-bottom: 1px solid var(--pg-line); }
-.simple-vocab-empty { color: var(--pg-mute); padding: 20px 0; text-align: center; }
-.vocab-card-header,
-.vocab-card-footer { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.vocab-word { font: var(--font-semibold) 1.05em / 1.3 var(--pg-word); }
-.vocab-translation { color: var(--pg-ink-2); }
-.vocab-notes,
-.vocab-stats { color: var(--pg-mute); font-size: var(--font-ui-smaller); }
 
 /* ── 设置页 ───────────────────────────────────── */
 .polyglot-settings-content h3 { margin-top: 22px; }
 .polyglot-settings-content h4 { margin: 16px 0 4px; color: var(--pg-ink-2); font-size: var(--font-ui-small); }
-.polyglot-setting-item,
 .polyglot-setting-description { color: var(--pg-ink-2); font-size: var(--font-ui-smaller); }
 
 /* 移动端：浏览器拦下自动播放时，给一个手动播放按钮 */
@@ -1481,14 +1372,7 @@ button.polyglot-page-btn:hover { background: var(--pg-hover); }
 .ap button.polyglot-word-selection-toggle { border-radius: var(--ap-r-pill); }
 
 /* 结果卡、复习卡：实底卡片，发丝边加柔影 */
-.ap :is(.polyglot-card, .polyglot-flash, .polyglot-stat-card, .polyglot-vocab-item) {
-    border: 0;
-    border-radius: var(--ap-r-card);
-    background: var(--ap-page);
-    box-shadow: var(--ap-shadow-1);
-}
 .ap .polyglot-due-count { font: 600 46px/1 var(--ap-font-round); letter-spacing: -0.02em; }
-.ap .polyglot-stat-card .stat-number { font-family: var(--ap-font-round); font-variant-numeric: tabular-nums; }
 .ap .polyglot-flash-word { font-weight: 600; }
 .ap .polyglot-flash-answer.is-shown { border-top: 0.5px solid var(--ap-sep); }
 .ap button.polyglot-grade { border-radius: var(--ap-r-group); }
@@ -1642,7 +1526,6 @@ button.polyglot-page-btn:hover { background: var(--pg-hover); }
 
 /* 增强对比度：卡片和输入框改用实线描边，不靠柔影分层 */
 @media (prefers-contrast: more) {
-    .ap :is(.polyglot-word, .polyglot-today, .polyglot-flash, .polyglot-stat-card, .polyglot-vocab-item) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-normal) 40%, transparent); }
     .ap .polyglot-input-container textarea.polyglot-query-input { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text-normal) 40%, transparent); }
     .polyglot-word-sub, .polyglot-word-source, .polyglot-word-group-source { color: var(--ap-label-2); }
 }
@@ -2123,6 +2006,21 @@ button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accen
 .polyglot-book-body.is-tide .polyglot-book-detail { display: none; }
 .polyglot-book-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .polyglot-book-error { margin-top: 8px; font-size: var(--font-ui-small); color: var(--text-error); text-wrap-style: pretty; }
+
+/* Search, the more menu, and editing one entry in place */
+.polyglot-book .polyglot-book-tools input.polyglot-book-search { width: 180px; }
+.polyglot-book .polyglot-book-tools button.polyglot-book-more { flex: none; }
+.polyglot-book-detail-edit { display: flex; gap: 4px 14px; padding-top: 8px; border-top: 1px solid var(--pg-book-line); }
+.polyglot-book .polyglot-book-detail-edit button.is-danger:hover, .polyglot-book .polyglot-book-detail-edit button.is-danger:focus-visible { color: var(--text-error); }
+.polyglot-book-form { display: flex; flex-direction: column; gap: 10px; }
+.polyglot-book-form-title { font-weight: var(--font-semibold); color: var(--text-normal); }
+.polyglot-book-form-seg { align-self: flex-start; }
+.polyglot-book-form-row { display: grid; gap: 4px; }
+.polyglot-book-form-row input, .polyglot-book-form-row textarea { width: 100%; font-size: var(--font-ui-small); }
+.polyglot-book-form-row .is-foreign { font-family: var(--pg-word); font-size: var(--font-ui-medium); }
+.polyglot-book-form-row textarea { resize: vertical; min-height: 3.2em; }
+.polyglot-book-form-acts { display: flex; justify-content: flex-end; gap: 8px; }
+.polyglot-chip-more .polyglot-book-form { padding-top: 2px; }
 
 /* rex-ai-kit: start (generated by scripts/kit-styles.mjs) */
 /* rex-ai-kit: shared "AI service" settings group. Theme variables only. */

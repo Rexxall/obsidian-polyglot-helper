@@ -239,7 +239,7 @@ export async function handleSpecificOutput(
     // 对于新文件和固定文件模式，不需要当前文件路径
     if (!filePath && (destination === 'replace' || destination === 'appendCurrent')) {
         app.workspace.trigger('polyglot-query-success', finalResult);
-        new Notice(tr("当前没有打开的文件，结果已在语言助手侧栏显示。\n💡 提示：请打开一个文件，或在设置中更改输出位置。", "No file is open, so the result is shown in the side panel.\n💡 Open a file, or change the output location in settings."));
+        new Notice(tr("当前没有打开的文件，结果已在语言助手侧栏显示。\n提示：请打开一个文件，或在设置中更改输出位置。", "No file is open, so the result is shown in the side panel.\nOpen a file, or change the output location in settings."));
         return;
     }
 
@@ -348,7 +348,7 @@ export async function handlePriorityOutput(
     // 对于新文件和固定文件模式，不需要当前文件路径
     if (!filePath && (destination === 'replace' || destination === 'appendCurrent')) {
         app.workspace.trigger('polyglot-query-success', finalResult);
-        new Notice(tr("当前没有打开的文件，结果已在语言助手侧栏显示。\n💡 提示：请打开一个文件，或在设置中更改输出位置。", "No file is open, so the result is shown in the side panel.\n💡 Open a file, or change the output location in settings."));
+        new Notice(tr("当前没有打开的文件，结果已在语言助手侧栏显示。\n提示：请打开一个文件，或在设置中更改输出位置。", "No file is open, so the result is shown in the side panel.\nOpen a file, or change the output location in settings."));
         return { destination: 'sidebar' };
     }
 
@@ -463,7 +463,7 @@ export async function handleOutput(
     // 对于新文件和固定文件模式，不需要当前文件路径
     if (!filePath && (destination === 'replace' || destination === 'appendCurrent')) {
         app.workspace.trigger('polyglot-query-success', finalResult);
-        new Notice(tr("当前没有打开的文件，结果已在语言助手侧栏显示。\n💡 提示：请打开一个文件，或在设置中更改输出位置。", "No file is open, so the result is shown in the side panel.\n💡 Open a file, or change the output location in settings."));
+        new Notice(tr("当前没有打开的文件，结果已在语言助手侧栏显示。\n提示：请打开一个文件，或在设置中更改输出位置。", "No file is open, so the result is shown in the side panel.\nOpen a file, or change the output location in settings."));
         return;
     }
 

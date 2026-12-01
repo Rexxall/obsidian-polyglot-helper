@@ -242,7 +242,7 @@ export class PolyglotHelperView extends ItemView {
             wordSelectionToggle.toggleClass('active', this.plugin.settings.wordSelectionMode);
             wordSelectionToggle.setAttribute('title', this.plugin.settings.wordSelectionMode ? tr('选词模式：已开启', 'Word-selection mode: on') : tr('选词模式：已关闭', 'Word-selection mode: off'));
             await this.plugin.saveSettings();
-            new Notice(this.plugin.settings.wordSelectionMode ? tr('✅ 选词模式已开启', '✅ Word-selection mode on') : tr('❌ 选词模式已关闭', '❌ Word-selection mode off'));
+            new Notice(this.plugin.settings.wordSelectionMode ? tr('选词模式已开启', 'Word-selection mode on') : tr('选词模式已关闭', 'Word-selection mode off'));
         }));
 
         // 确认按钮（执行当前模式）
@@ -703,10 +703,10 @@ export class PolyglotHelperView extends ItemView {
 
                     try {
                         await this.plugin.playJapaneseVoice(item.translation!, this.plugin.settings.forceRefreshAudio);
-                        new Notice(tr(`🎵 播放: ${item.translation}`, `🎵 Playing: ${item.translation}`));
+                        new Notice(tr(`播放: ${item.translation}`, `Playing: ${item.translation}`));
                     } catch (error) {
                         console.error('History voice playback error:', error);
-                        new Notice(tr(`❌ 语音播放失败: ${errorMessage(error)}`, `❌ Could not play the audio: ${errorMessage(error)}`));
+                        new Notice(tr(`语音播放失败: ${errorMessage(error)}`, `Could not play the audio: ${errorMessage(error)}`));
                     }
                 }));
             }
@@ -874,9 +874,9 @@ export class PolyglotHelperView extends ItemView {
 
         // 如果输出模式需要文件但没有活动文件，提前提示
         if (!targetFile && (outputDestination === 'appendCurrent' || outputDestination === 'replace')) {
-            new Notice(tr("当前没有打开的文件，结果将在侧边栏显示。\n💡 提示：请打开一个文件，或更改输出位置。", "No file is open, so the result is shown in the side panel.\n💡 Open a file or change the output location."));
+            new Notice(tr("当前没有打开的文件，结果将在侧边栏显示。\n提示：请打开一个文件，或更改输出位置。", "No file is open, so the result is shown in the side panel.\nOpen a file or change the output location."));
         } else if (targetFile && (outputDestination === 'appendCurrent' || outputDestination === 'replace')) {
-            new Notice(tr(`🎯 目标文件已锁定：${targetFile.name}\n处理过程中可以自由切换文件。`, `🎯 Target file locked: ${targetFile.name}\nYou can switch files while it runs.`));
+            new Notice(tr(`目标文件已锁定：${targetFile.name}\n处理过程中可以自由切换文件。`, `Target file locked: ${targetFile.name}\nYou can switch files while it runs.`));
         }
 
         const force = this.plugin.settings.forceRefresh;
@@ -1047,14 +1047,14 @@ export class PolyglotHelperView extends ItemView {
         }
 
         // 创建一个持续的处理状态提示
-        const processingNotice = new Notice(tr("🔄 正在翻译并生成语音...", "🔄 Translating and generating speech..."), 0); // 0表示不自动关闭
+        const processingNotice = new Notice(tr("正在翻译并生成语音...", "Translating and generating speech..."), 0); // 0表示不自动关闭
 
         try {
             // 检查API配置
             const { ttsEngine } = this.plugin.settings;
             if (!isUsable(this.plugin.tryGetApiConfig('quickTranslation'))) {
                 processingNotice.hide();
-                new Notice(tr("❌ 请先在设置 → 翻译与模型里加一套 AI 配置并选好密钥", "❌ Add an AI configuration and pick its key in settings → Translation and models first"));
+                new Notice(tr("请先在设置 → 翻译与模型里加一套 AI 配置并选好密钥", "Add an AI configuration and pick its key in settings → Translation and models first"));
                 return;
             }
 
@@ -1164,7 +1164,7 @@ export class PolyglotHelperView extends ItemView {
                             if (ttsEngine === 'gemini' && (!this.plugin.settings.geminiTtsApiKey || !this.plugin.settings.geminiTtsBaseUrl)) return;
 
                             await this.plugin.playJapaneseVoice(japaneseTranslation ?? '', this.plugin.settings.forceRefreshAudio);
-                            new Notice(tr(`🎵 已播放: ${japaneseTranslation}`, `🎵 Played: ${japaneseTranslation}`));
+                            new Notice(tr(`已播放: ${japaneseTranslation}`, `Played: ${japaneseTranslation}`));
                         } catch (voiceError) {
                             console.error('Voice playback error:', voiceError);
                         }
@@ -1186,7 +1186,7 @@ export class PolyglotHelperView extends ItemView {
     private async displayQuickTranslationFromHistory(item: HistoryItem) {
         try {
             // 显示加载状态
-            const loadingNotice = new Notice(tr("🔄 正在加载历史翻译...", "🔄 Loading the earlier translation..."), 0);
+            const loadingNotice = new Notice(tr("正在加载历史翻译...", "Loading the earlier translation..."), 0);
 
             // 重新获取翻译结果
             let translation: string | null = null;
@@ -1207,11 +1207,11 @@ export class PolyglotHelperView extends ItemView {
                     translationType
                 );
             } else {
-                new Notice(tr("❌ 无法重新获取翻译结果，请检查API配置", "❌ Could not fetch the translation again; check the AI settings"));
+                new Notice(tr("无法重新获取翻译结果，请检查API配置", "Could not fetch the translation again; check the AI settings"));
             }
         } catch (error) {
             console.error('History translation display error:', error);
-            new Notice(tr(`❌ 显示历史翻译失败：${errorMessage(error) || '未知错误'}`, `❌ Could not show the earlier translation: ${errorMessage(error) || 'unknown error'}`));
+            new Notice(tr(`显示历史翻译失败：${errorMessage(error) || '未知错误'}`, `Could not show the earlier translation: ${errorMessage(error) || 'unknown error'}`));
         }
     }
 
@@ -1259,7 +1259,7 @@ export class PolyglotHelperView extends ItemView {
         );
         const bInsert = actions.createEl('button', { cls: 'polyglot-action-btn primary' }); setIcon(bInsert, 'file-plus-2'); bInsert.title = tr('插入到当前文档', 'Insert into the current note'); bInsert.addEventListener('click', () => this.insertToCurrentNote(compose()));
         const bCopy = actions.createEl('button', { cls: 'polyglot-action-btn' }); setIcon(bCopy, 'copy'); bCopy.title = tr('复制结果', 'Copy result'); bCopy.addEventListener('click', () => this.copyToClipboard(compose()));
-        const bPlay = actions.createEl('button', { cls: 'polyglot-action-btn' }); setIcon(bPlay, 'volume-2'); bPlay.title = tr('播放语音', 'Play speech'); bPlay.addEventListener('click', fire(async () => { try { await this.plugin.playJapaneseVoice(translation, this.plugin.settings.forceRefreshAudio); } catch (e) { new Notice(tr(`❌ 语音播放失败: ${errorMessage(e)}`, `❌ Could not play the audio: ${errorMessage(e)}`));} }));
+        const bPlay = actions.createEl('button', { cls: 'polyglot-action-btn' }); setIcon(bPlay, 'volume-2'); bPlay.title = tr('播放语音', 'Play speech'); bPlay.addEventListener('click', fire(async () => { try { await this.plugin.playJapaneseVoice(translation, this.plugin.settings.forceRefreshAudio); } catch (e) { new Notice(tr(`语音播放失败: ${errorMessage(e)}`, `Could not play the audio: ${errorMessage(e)}`));} }));
         const bNew = actions.createEl('button', { cls: 'polyglot-action-btn secondary' }); setIcon(bNew, 'file-plus'); bNew.title = tr('输出到新笔记', 'Output to a new note'); bNew.addEventListener('click', fire(() => this.createNewNote(compose())));
         const bFixed = actions.createEl('button', { cls: 'polyglot-action-btn secondary' }); setIcon(bFixed, 'file-text'); bFixed.title = tr('输出到固定文件', 'Output to the fixed file'); bFixed.addEventListener('click', fire(() => this.outputToFixedFile(compose())));
         const bClear = actions.createEl('button', { cls: 'polyglot-action-btn danger' }); setIcon(bClear, 'trash-2'); bClear.title = tr('清空结果', 'Clear result'); bClear.addEventListener('click', () => this.clearResults());
@@ -1275,13 +1275,13 @@ export class PolyglotHelperView extends ItemView {
         }
 
         // 创建一个持续的处理状态提示
-        const processingNotice = new Notice(tr("🔄 正在翻译为中文...", "🔄 Translating into Chinese..."), 0); // 0表示不自动关闭
+        const processingNotice = new Notice(tr("正在翻译为中文...", "Translating into Chinese..."), 0); // 0表示不自动关闭
 
         try {
             // 检查API配置
             if (!isUsable(this.plugin.tryGetApiConfig('quickTranslation'))) {
                 processingNotice.hide();
-                new Notice(tr("❌ 请先在设置 → 翻译与模型里加一套 AI 配置并选好密钥", "❌ Add an AI configuration and pick its key in settings → Translation and models first"));
+                new Notice(tr("请先在设置 → 翻译与模型里加一套 AI 配置并选好密钥", "Add an AI configuration and pick its key in settings → Translation and models first"));
                 return;
             }
 
@@ -1318,7 +1318,7 @@ export class PolyglotHelperView extends ItemView {
 
                 // 处理完成，关闭处理提示，显示成功提示
                 processingNotice.hide();
-                new Notice(tr(`✅ 翻译完成：${chineseTranslation}`, `✅ Translated: ${chineseTranslation}`));
+                new Notice(tr(`翻译完成：${chineseTranslation}`, `Translated: ${chineseTranslation}`));
 
                 // 在显示区域显示翻译结果
                 this.displayQuickTranslationResult(query, chineseTranslation, false, "→汉");
@@ -1443,10 +1443,10 @@ export class PolyglotHelperView extends ItemView {
 
         if (targetEditor) {
             targetEditor.replaceSelection(result);
-            new Notice(tr(`✅ 结果已插入到 ${targetFileName}`, `✅ Inserted into ${targetFileName}`));
+            new Notice(tr(`结果已插入到 ${targetFileName}`, `Inserted into ${targetFileName}`));
             this.clearResults();
         } else {
-            new Notice(tr('❌ 无法插入结果，请先点击您想操作的笔记', '❌ Could not insert; click the note you want first'));
+            new Notice(tr('无法插入结果，请先点击您想操作的笔记', 'Could not insert; click the note you want first'));
         }
     }
 
@@ -1456,8 +1456,8 @@ export class PolyglotHelperView extends ItemView {
     private copyToClipboard(result: string): void {
         // Obsidian 桌面端和手机端都提供 Clipboard API
         navigator.clipboard.writeText(result)
-            .then(() => new Notice(tr('✅ 结果已复制到剪贴板', '✅ Copied to the clipboard')))
-            .catch(() => new Notice(tr('❌ 复制失败，请手动复制', '❌ Could not copy; copy it by hand')));
+            .then(() => new Notice(tr('结果已复制到剪贴板', 'Copied to the clipboard')))
+            .catch(() => new Notice(tr('复制失败，请手动复制', 'Could not copy; copy it by hand')));
     }
 
     /**
@@ -1471,7 +1471,7 @@ export class PolyglotHelperView extends ItemView {
             // 移动端兼容性：尝试播放，如果失败则提示用户
             try {
                 await audio.play();
-                new Notice(tr('🔊 开始播放音频', '🔊 Playing audio'));
+                new Notice(tr('开始播放音频', 'Playing audio'));
             } catch (playError) {
                 console.warn('Audio play failed, might need user interaction:', playError);
                 if ('ontouchstart' in window) {
@@ -1479,11 +1479,11 @@ export class PolyglotHelperView extends ItemView {
                     // 显示音频控件
                     audio.controls = true;
                 } else {
-                    new Notice(tr('❌ 音频播放失败', '❌ Could not play the audio'));
+                    new Notice(tr('音频播放失败', 'Could not play the audio'));
                 }
             }
         } else {
-            new Notice(tr('❌ 未找到音频内容', '❌ No audio found'));
+            new Notice(tr('未找到音频内容', 'No audio found'));
         }
     }
 
@@ -1494,7 +1494,7 @@ export class PolyglotHelperView extends ItemView {
     private async addToVocabulary(result: string, historyItem?: HistoryItem, card?: WordCard, senseEvent?: MouseEvent): Promise<void> {
         const word = (historyItem?.query || this.lastQuery?.text || this.queryInput.getValue()).trim();
         if (!word) {
-            new Notice(tr('❌ 无法确定要添加的词汇', '❌ Cannot tell which word to add'));
+            new Notice(tr('无法确定要添加的词汇', 'Cannot tell which word to add'));
             return;
         }
         const japanese = historyItem
@@ -1581,9 +1581,9 @@ export class PolyglotHelperView extends ItemView {
         try {
             const file = await this.app.vault.create(fullPath, result);
             await this.app.workspace.getLeaf().openFile(file);
-            new Notice(tr(`✅ 已创建新笔记: ${fileName}`, `✅ Created a new note: ${fileName}`));
+            new Notice(tr(`已创建新笔记: ${fileName}`, `Created a new note: ${fileName}`));
         } catch {
-            new Notice(tr('❌ 创建笔记失败', '❌ Could not create the note'));
+            new Notice(tr('创建笔记失败', 'Could not create the note'));
         }
     }
 
@@ -1878,7 +1878,7 @@ export class PolyglotHelperView extends ItemView {
         }
 
         try {
-            new Notice(tr("🎵 正在生成语音...", "🎵 Generating speech..."));
+            new Notice(tr("正在生成语音...", "Generating speech..."));
             // 使用TTS API直接播放
             await this.plugin.playJapaneseVoice(query, this.plugin.settings.forceRefreshAudio);
         } catch (error) {
@@ -1908,7 +1908,7 @@ export class PolyglotHelperView extends ItemView {
         const ttsSection = panel.createDiv({ cls: 'polyglot-settings-section' });
         ttsSection.createEl('label', { text: tr('引擎', 'Engine'), cls: 'polyglot-settings-label' });
         const ttsSelect = ttsSection.createEl('select', { cls: 'polyglot-settings-select' });
-        for (const [value, label] of [['openai', '🤖 OpenAI'], ['youdao', '📚 有道'], ['gemini', '💎 Gemini']]) {
+        for (const [value, label] of [['openai', 'OpenAI'], ['youdao', '有道'], ['gemini', 'Gemini']]) {
             ttsSelect.createEl('option', { value, text: label });
         }
         ttsSelect.value = this.plugin.settings.ttsEngine;
@@ -1951,8 +1951,8 @@ export class PolyglotHelperView extends ItemView {
             voiceSection.createEl('label', { text: tr('声音', 'Voice'), cls: 'polyglot-settings-label' });
             const voiceSelect = voiceSection.createEl('select', { cls: 'polyglot-settings-select' });
             for (const [value, label] of [
-                ['alloy', '🎭 Alloy'], ['echo', '🔊 Echo'], ['fable', '📖 Fable'],
-                ['onyx', '💎 Onyx'], ['nova', '⭐ Nova'], ['shimmer', '✨ Shimmer'],
+                ['alloy', 'Alloy'], ['echo', 'Echo'], ['fable', 'Fable'],
+                ['onyx', 'Onyx'], ['nova', 'Nova'], ['shimmer', 'Shimmer'],
             ]) {
                 voiceSelect.createEl('option', { value, text: label });
             }
@@ -2024,7 +2024,7 @@ export class PolyglotHelperView extends ItemView {
 
         const refreshLabel = refreshContainer.createEl('label');
         refreshLabel.setAttribute('for', 'polyglot-force-refresh-audio');
-        refreshLabel.textContent = tr('🔄 强制刷新音频', '🔄 Regenerate audio');
+        refreshLabel.textContent = tr('强制刷新音频', 'Regenerate audio');
 
         refreshCheckbox.addEventListener('change', fire(async () => {
             this.plugin.settings.forceRefreshAudio = refreshCheckbox.checked;
@@ -2072,14 +2072,14 @@ export class PolyglotHelperView extends ItemView {
             const activeEditor = this.app.workspace.activeEditor;
             targetFile = activeEditor?.file || null;
             if (!targetFile) {
-                new Notice(tr("❌ 当前无打开文件", "❌ No file is open"));
+                new Notice(tr("当前无打开文件", "No file is open"));
                 return;
             }
         } else if (outputDestination === 'appendCurrent') {
             const activeEditor = this.app.workspace.activeEditor;
             targetFile = activeEditor?.file || null;
             if (!targetFile) {
-                new Notice(tr("❌ 当前无打开文件", "❌ No file is open"));
+                new Notice(tr("当前无打开文件", "No file is open"));
                 return;
             }
         } else if (outputDestination === 'newFile') {
@@ -2114,9 +2114,9 @@ export class PolyglotHelperView extends ItemView {
                 const file = await this.app.vault.create(fullPath, '');
                 targetFile = file;
                 await this.app.workspace.getLeaf().openFile(file);
-                new Notice(tr('✅ 已创建新文件', '✅ Created a new file'));
+                new Notice(tr('已创建新文件', 'Created a new file'));
             } catch {
-                new Notice(tr('❌ 创建失败', '❌ Could not create it'));
+                new Notice(tr('创建失败', 'Could not create it'));
                 return;
             }
         } else if (outputDestination === 'fixedFile') {
@@ -2136,7 +2136,7 @@ export class PolyglotHelperView extends ItemView {
             }
             
             if (!fixedOutputFile) {
-                new Notice(tr('❌ 未设置固定文件', '❌ No fixed file is set'));
+                new Notice(tr('未设置固定文件', 'No fixed file is set'));
                 return;
             }
             
@@ -2144,16 +2144,16 @@ export class PolyglotHelperView extends ItemView {
             if (abstractFile instanceof TFile) {
                 targetFile = abstractFile;
                 await this.app.workspace.getLeaf().openFile(targetFile);
-                new Notice(tr('✅ 已跳转', '✅ Opened'));
+                new Notice(tr('已跳转', 'Opened'));
             } else {
-                new Notice(tr('❌ 找不到固定文件', '❌ Fixed file not found'));
+                new Notice(tr('找不到固定文件', 'Fixed file not found'));
             }
             return;
         }
 
         if (targetFile) {
             await this.app.workspace.getLeaf().openFile(targetFile);
-            new Notice(tr('✅ 已跳转', '✅ Opened'));
+            new Notice(tr('已跳转', 'Opened'));
         }
     }
 
@@ -2172,7 +2172,7 @@ export class PolyglotHelperView extends ItemView {
      */
     private async jumpToHistoryItemLocation(item: HistoryItem): Promise<void> {
         if (!item.outputLocation) {
-            new Notice(tr('❌ 无输出位置信息', '❌ No output location'));
+            new Notice(tr('无输出位置信息', 'No output location'));
             return;
         }
 
@@ -2186,33 +2186,33 @@ export class PolyglotHelperView extends ItemView {
             if (filePath) {
                 targetFile = asTFile(this.app.vault.getAbstractFileByPath(filePath));
                 if (!targetFile) {
-                    new Notice(tr('❌ 找不到文件', '❌ File not found'));
+                    new Notice(tr('找不到文件', 'File not found'));
                     return;
                 }
             } else {
-                new Notice(tr('❌ 记录无文件路径', '❌ The record has no file path'));
+                new Notice(tr('记录无文件路径', 'The record has no file path'));
                 return;
             }
         } else if (destination === 'newFile') {
             if (filePath) {
                 targetFile = asTFile(this.app.vault.getAbstractFileByPath(filePath));
                 if (!targetFile) {
-                    new Notice(tr('❌ 找不到新文件', '❌ New file not found'));
+                    new Notice(tr('找不到新文件', 'New file not found'));
                     return;
                 }
             } else {
-                new Notice(tr('❌ 记录无新文件路径', '❌ The record has no new file path'));
+                new Notice(tr('记录无新文件路径', 'The record has no new file path'));
                 return;
             }
         } else if (destination === 'fixedFile') {
             if (filePath) {
                 targetFile = asTFile(this.app.vault.getAbstractFileByPath(filePath));
                 if (!targetFile) {
-                    new Notice(tr('❌ 找不到固定文件', '❌ Fixed file not found'));
+                    new Notice(tr('找不到固定文件', 'Fixed file not found'));
                     return;
                 }
             } else {
-                new Notice(tr('❌ 记录无固定文件路径', '❌ The record has no fixed file path'));
+                new Notice(tr('记录无固定文件路径', 'The record has no fixed file path'));
                 return;
             }
         }
@@ -2255,7 +2255,7 @@ export class PolyglotHelperView extends ItemView {
                             if (editor) {
                                 editor.setCursor({ line: targetLine, ch: 0 });
                                 editor.scrollIntoView({ from: { line: targetLine, ch: 0 }, to: { line: targetLine, ch: 0 } }, true);
-                                new Notice(tr('✅ 已定位', '✅ Found it'));
+                                new Notice(tr('已定位', 'Found it'));
                                 return;
                             }
                         }
@@ -2266,7 +2266,7 @@ export class PolyglotHelperView extends ItemView {
             }
             
             // 如果没有标题信息或定位失败，只跳转到文件
-            new Notice(tr('✅ 已跳转', '✅ Opened'));
+            new Notice(tr('已跳转', 'Opened'));
         }
     }
 

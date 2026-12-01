@@ -80,7 +80,7 @@ export class ReviewSession {
             const menu = new Menu();
             if (due.english > 0) menu.addItem(item => item.setTitle(tr('只复习英语', 'English only')).setIcon('languages').onClick(() => this.start('english')));
             if (due.japanese > 0) menu.addItem(item => item.setTitle(tr('只复习日语', 'Japanese only')).setIcon('languages').onClick(() => this.start('japanese')));
-            menu.addItem(item => item.setTitle(tr(`打开生词本（${total}）`, `Open word list (${total})`)).setIcon('book-open').onClick(() => this.plugin.activateManagementPanel()));
+            menu.addItem(item => item.setTitle(tr(`打开说法本（${total}）`, `Open the phrasebook (${total})`)).setIcon('library-big').onClick(() => this.plugin.activatePhrasebook()));
             menu.showAtMouseEvent(event);
         });
 

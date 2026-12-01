@@ -113,11 +113,11 @@ export class PolyglotSettingTab extends PluginSettingTab {
 		const tabNav = containerEl.createDiv({ cls: 'polyglot-tab-navigation' });
 
 		const tabs = [
-			{ id: 'general', name: tr('输出与保存', 'Output'), icon: '🔧' },
-			{ id: 'translation', name: tr('翻译与模型', 'Translation and models'), icon: '🌐' },
-			{ id: 'audio', name: tr('语音', 'Speech'), icon: '🎵' },
-			{ id: 'ui', name: tr('学习与界面', 'Learning and interface'), icon: '🎨' },
-			{ id: 'cache', name: tr('缓存', 'Cache'), icon: '🗑️' }
+			{ id: 'general', name: tr('输出与保存', 'Output') },
+			{ id: 'translation', name: tr('翻译与模型', 'Translation and models') },
+			{ id: 'audio', name: tr('语音', 'Speech') },
+			{ id: 'ui', name: tr('学习与界面', 'Learning and interface') },
+			{ id: 'cache', name: tr('缓存', 'Cache') }
 		];
 
 		tabs.forEach(tab => {
@@ -816,7 +816,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 			.setDesc(tr('清理所有翻译相关的缓存文件（保留音频文件）', 'Delete all cached translations (audio stays)'))
 			.addButton(button => {
 				button
-					.setButtonText(tr('📝 清理翻译缓存', '📝 Clear translation cache'))
+					.setButtonText(tr('清理翻译缓存', 'Clear translation cache'))
 					.onClick(async () => {
 						try {
 							await this.plugin.clearTranslationCache();
@@ -832,7 +832,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 			.setDesc(tr('清理所有音频文件缓存（保留翻译缓存）', 'Delete all cached audio (translations stay)'))
 			.addButton(button => {
 				button
-					.setButtonText(tr('🎵 清理音频缓存', '🎵 Clear audio cache'))
+					.setButtonText(tr('清理音频缓存', 'Clear audio cache'))
 					.onClick(async () => {
 						try {
 							await this.plugin.clearAudioCache();
@@ -845,10 +845,10 @@ export class PolyglotSettingTab extends PluginSettingTab {
 		// 全部清理
 		new Setting(quickCleanDiv)
 			.setName(tr('清理所有缓存', 'Clear all caches'))
-			.setDesc(tr('⚠️ 清理所有缓存数据，包括翻译和音频文件', '⚠️ Delete all cached data, translations and audio'))
+			.setDesc(tr('清理所有缓存数据，包括翻译和音频文件', 'Delete all cached data, translations and audio'))
 			.addButton(button => {
 				button
-					.setButtonText(tr('🗑️ 清理所有缓存', '🗑️ Clear all caches'))
+					.setButtonText(tr('清理所有缓存', 'Clear all caches'))
 					.setClass('mod-warning')
 					.onClick(async () => {
 						const confirmed = await confirmAction(this.app, tr('确定要清理所有缓存吗？此操作不可撤销！', 'Clear all caches? This cannot be undone.'));
@@ -1112,7 +1112,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 		// 扫描缓存按钮
 		const scanSection = smartCleanupDiv.createDiv({ cls: 'polyglot-scan-section' });
 		const scanButton = scanSection.createEl('button', {
-			text: tr('🔍 扫描缓存文件', '🔍 Scan cache files'),
+			text: tr('扫描缓存文件', 'Scan cache files'),
 			cls: 'mod-cta'
 		});
 
@@ -1129,8 +1129,8 @@ export class PolyglotSettingTab extends PluginSettingTab {
 				selectedItems.clear();
 
 				scanButton.disabled = false;
-				scanButton.textContent = tr('🔍 重新扫描', '🔍 Scan again');
-				scanStatus.textContent = tr(`✅ 扫描完成，找到 ${allItems.length} 个缓存文件`, `✅ Scan finished: ${allItems.length} cache files`);
+				scanButton.textContent = tr('重新扫描', 'Scan again');
+				scanStatus.textContent = tr(`扫描完成，找到 ${allItems.length} 个缓存文件`, `Scan finished: ${allItems.length} cache files`);
 
 				// 创建筛选和预览区域
 				this.createFilterAndPreviewSection(smartCleanupDiv, {
@@ -1143,8 +1143,8 @@ export class PolyglotSettingTab extends PluginSettingTab {
 
 			} catch (error) {
 				scanButton.disabled = false;
-				scanButton.textContent = tr('🔍 扫描缓存文件', '🔍 Scan cache files');
-				scanStatus.textContent = tr(`❌ 扫描失败: ${errorMessage(error)}`, `❌ Scan failed: ${errorMessage(error)}`);
+				scanButton.textContent = tr('扫描缓存文件', 'Scan cache files');
+				scanStatus.textContent = tr(`扫描失败: ${errorMessage(error)}`, `Scan failed: ${errorMessage(error)}`);
 			}
 		}));
 	}
@@ -1176,13 +1176,13 @@ export class PolyglotSettingTab extends PluginSettingTab {
 
 		// 类型筛选
 		const typeSelect = filterRow.createEl('select', { cls: 'polyglot-filter-select' });
-		typeSelect.createEl('option', { value: 'all', text: tr('🔄 所有类型', '🔄 All types') });
-		typeSelect.createEl('option', { value: 'translation', text: tr('📝 翻译缓存', '📝 Translation cache') });
-		typeSelect.createEl('option', { value: 'audio', text: tr('🎵 音频缓存', '🎵 Audio cache') });
+		typeSelect.createEl('option', { value: 'all', text: tr('所有类型', 'All types') });
+		typeSelect.createEl('option', { value: 'translation', text: tr('翻译缓存', 'Translation cache') });
+		typeSelect.createEl('option', { value: 'audio', text: tr('音频缓存', 'Audio cache') });
 
 		// 时间筛选
 		const timeSelect = filterRow.createEl('select', { cls: 'polyglot-filter-select' });
-		timeSelect.createEl('option', { value: '', text: tr('🕐 所有时间', '🕐 Any age') });
+		timeSelect.createEl('option', { value: '', text: tr('所有时间', 'Any age') });
 		timeSelect.createEl('option', { value: '1', text: tr('1天前', '1 day') });
 		timeSelect.createEl('option', { value: '7', text: tr('1周前', '1 week') });
 		timeSelect.createEl('option', { value: '30', text: tr('1个月前', '1 month') });
@@ -1190,7 +1190,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 
 		// 大小筛选
 		const sizeSelect = filterRow.createEl('select', { cls: 'polyglot-filter-select' });
-		sizeSelect.createEl('option', { value: '', text: tr('📦 所有大小', '📦 Any size') });
+		sizeSelect.createEl('option', { value: '', text: tr('所有大小', 'Any size') });
 		sizeSelect.createEl('option', { value: '1024', text: tr('大于 1 千字节', 'Over 1 KB') });
 		sizeSelect.createEl('option', { value: '10240', text: tr('大于 10 千字节', 'Over 10 KB') });
 		sizeSelect.createEl('option', { value: '102400', text: tr('大于 100 千字节', 'Over 100 KB') });
@@ -1248,7 +1248,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 
 		// 清理按钮
 		const cleanButton = buttonDiv.createEl('button', {
-			text: tr('🗑️ 清理选中项', '🗑️ Delete selected'),
+			text: tr('清理选中项', 'Delete selected'),
 			cls: 'mod-warning'
 		});
 
@@ -1275,12 +1275,12 @@ export class PolyglotSettingTab extends PluginSettingTab {
 				this.updateInlinePreview(data);
 
 				cleanButton.disabled = false;
-				cleanButton.textContent = tr('🗑️ 清理选中项', '🗑️ Delete selected');
+				cleanButton.textContent = tr('清理选中项', 'Delete selected');
 				new Notice(tr(`成功清理 ${selectedPaths.length} 个缓存文件`, `Deleted ${selectedPaths.length} cache files`));
 
 			} catch (error) {
 				cleanButton.disabled = false;
-				cleanButton.textContent = tr('🗑️ 清理选中项', '🗑️ Delete selected');
+				cleanButton.textContent = tr('清理选中项', 'Delete selected');
 				new Notice(tr(`清理失败: ${errorMessage(error)}`, `Cleanup failed: ${errorMessage(error)}`));
 			}
 		}));
@@ -1330,8 +1330,8 @@ export class PolyglotSettingTab extends PluginSettingTab {
 		};
 
 		statsDiv.empty();
-		statsDiv.createDiv({ cls: 'polyglot-stat-item', text: tr(`📊 筛选结果: ${filteredItems.length} 个文件 (${formatSize(totalSize)})`, `📊 Matches: ${filteredItems.length} files (${formatSize(totalSize)})`) });
-		statsDiv.createDiv({ cls: 'polyglot-stat-item selected', text: tr(`✅ 已选择: ${selectedItems.size} 个文件 (${formatSize(selectedSize)})`, `✅ Selected: ${selectedItems.size} files (${formatSize(selectedSize)})`) });
+		statsDiv.createDiv({ cls: 'polyglot-stat-item', text: tr(`筛选结果: ${filteredItems.length} 个文件 (${formatSize(totalSize)})`, `Matches: ${filteredItems.length} files (${formatSize(totalSize)})`) });
+		statsDiv.createDiv({ cls: 'polyglot-stat-item selected', text: tr(`已选择: ${selectedItems.size} 个文件 (${formatSize(selectedSize)})`, `Selected: ${selectedItems.size} files (${formatSize(selectedSize)})`) });
 
 		// 更新文件列表
 		listDiv.empty();
@@ -1367,7 +1367,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 			});
 
 			itemDiv.createSpan({
-				text: item.type === 'audio' ? '🎵 AUDIO' : '📝 TEXT',
+				text: item.type === 'audio' ? 'AUDIO' : 'TEXT',
 				cls: `polyglot-type-tag ${item.type}`
 			});
 
