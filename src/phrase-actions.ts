@@ -1,6 +1,7 @@
 import { MarkdownView, Notice, SuggestModal, TFile, type App, type Editor } from 'obsidian';
 import type PolyglotHelper from './main';
 import { collectEntries, dueState, entriesForNote, searchEntries, type SavedEntry } from './phrase-index';
+import { renderPhrase } from './phrase-row';
 import { tr } from './shared/i18n';
 
 /** Every saved entry, rebuilt only after the word list changes. */
@@ -148,10 +149,7 @@ export class PhraseSearchModal extends SuggestModal<SavedEntry> {
 	}
 	renderSuggestion(entry: SavedEntry, el: HTMLElement) {
 		el.addClass('polyglot-phrase-hit');
-		const main = el.createDiv({ cls: 'polyglot-phrase-hit-main' });
-		main.createSpan({ cls: 'polyglot-phrase-foreign', text: entry.foreign, attr: { lang: entry.kind } });
-		if (entry.reading && entry.reading !== entry.foreign) main.createSpan({ cls: 'polyglot-phrase-reading', text: entry.reading });
-		renderDetail(el, entry);
+		renderPhrase(el, entry, (host) => renderDetail(host, entry));
 	}
 	onChooseSuggestion(entry: SavedEntry) {
 		void useEntry(this.plugin, entry, this.editor);

@@ -8,6 +8,8 @@
 - **Gemini through Antigravity (agy) on this computer** joins Claude Code and Codex as an AI service that needs no key (desktop only). agy saves each conversation in `~/.gemini/antigravity-cli`; by default the plugin deletes each one when its request ends (only that one, by its id). *Delete agy conversations after use* turns this off.
 - **Phrases in this note**, a side panel next to the note you are in: the sayings and words you saved from it, with when each comes back. Point at one (or move to it with the arrow keys) and its sentence lights up in the note; Enter or a click goes there. It opens by itself after you save picks.
 - **How do I say…** Type in the panel's box, or run **Find a phrase I saved**, in your own words or the other language: it searches everything you saved, 告别过去 finds 完成与过去的告别, and Enter puts the phrase into the note. If it was due, the notice asks whether you recalled it yourself before counting a review. When nothing is saved, it offers to look up the Japanese. **Practise N from this note** reviews just that note's due cards.
+- **Phrasebook**, a tab with everything you saved, three ways in: **Shelf** (a book per note it came from; the thicker the spine, the more it gave you), **Tide** (lanes from due to learned) and **Topics** (the AI groups phrases by what you want to say, only when you press Group; the groups are kept). Pick one to see it in full with its sentence and source.
+- Readings now sit small over the kanji instead of a second line of kana.
 - Saying cards export to Spaced Repetition and Anki the right way round, with your words and the sentence on the front.
 - Adding words no longer fails on a word list saved without daily statistics.
 

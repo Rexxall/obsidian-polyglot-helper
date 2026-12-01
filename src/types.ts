@@ -74,6 +74,8 @@ export interface PolyglotHelperSettings {
 	pickConsent?: boolean; // 第一次运行时已经同意把笔记发给 AI 服务
 	pickConsentAgy?: boolean; // 用本机 Antigravity 时，已经知道它会存对话
 	agyCleanup?: boolean; // 用完删除 agy 对话记录，留空当作开
+	phrasebookMode?: 'shelf' | 'tide' | 'topics'; // 说法本上次用的看法
+	phraseGroups?: { at: number; groups: { name: string; keys: string[] }[] }; // 说法本“分类”：AI 分好的组（条目键），只在用户点“分组”时更新
 
 	// Audio Settings
 	enableTTS?: boolean;

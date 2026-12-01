@@ -2,6 +2,7 @@ import { ItemView, MarkdownView, setIcon, type WorkspaceLeaf } from 'obsidian';
 import type PolyglotHelper from './main';
 import { EntryCache, markSource, noteEntries, renderDetail, revealSource, useEntry, writingEditor, writingView } from './phrase-actions';
 import { dueState, searchEntries, type SavedEntry } from './phrase-index';
+import { renderPhrase } from './phrase-row';
 import { tr } from './shared/i18n';
 
 export const PHRASE_MARGIN_VIEW_TYPE = 'polyglot-phrase-margin';
@@ -135,6 +136,7 @@ export class PhraseMarginView extends ItemView {
 		const foot = this.body.createDiv({ cls: 'polyglot-margin-foot' });
 		if (due.length) this.footButton(foot, 'repeat', tr(`练这篇的 ${due.length} 句`, `Practise ${due.length} from this note`), () => void this.plugin.reviewThese(due.map((e) => e.item)));
 		this.footButton(foot, 'plus', tr('再从这篇挑几句', 'Pick more from this note'), () => void this.plugin.openPickModal());
+		this.footButton(foot, 'library-big', tr('说法本', 'Phrasebook'), () => void this.plugin.activatePhrasebook());
 	}
 
 	private renderSearch(query: string) {
@@ -173,10 +175,7 @@ export class PhraseMarginView extends ItemView {
 				attr: { role: 'option', id: `${LIST_ID}-${i}`, tabindex: '-1', 'data-index': String(i), 'data-key': `${entry.kind}:${entry.key}`, 'aria-selected': 'false' },
 			});
 			const main = row.createDiv({ cls: 'polyglot-margin-main' });
-			main.createDiv({ cls: 'polyglot-phrase-foreign', text: entry.foreign, attr: { lang: entry.kind } });
-			if (entry.reading && entry.reading !== entry.foreign) main.createDiv({ cls: 'polyglot-phrase-reading', text: entry.reading, attr: { lang: 'ja' } });
-			if (this.searching) renderDetail(main, entry);
-			else if (entry.native) main.createDiv({ cls: 'polyglot-phrase-detail', text: entry.native });
+			renderPhrase(main, entry, this.searching ? (host) => renderDetail(host, entry) : undefined);
 			const state = dueState(entry);
 			const stateText = state.kind === 'due' ? tr('该练了', 'Due') : dueText(entry);
 			if (!this.searching) {

@@ -107,3 +107,24 @@ test('search stays fast on a large word list', () => {
   }
   assert.ok(best < 50, `one search took ${best.toFixed(1)} ms`);
 });
+
+test('readings go over the kanji only, and phrases that do not line up get none', () => {
+  const { rubyParts } = load('src/phrase-index.ts');
+  const show = (p) => p && p.map((x) => (x.r ? `${x.t}(${x.r})` : x.t)).join('');
+  assert.equal(show(rubyParts('結論を先に話して、あとから詳しく説明する', 'けつろんをさきにはなして、あとからくわしくせつめいする')), '結論(けつろん)を先(さき)に話(はな)して、あとから詳(くわ)しく説明(せつめい)する');
+  assert.equal(show(rubyParts('その後の劇映画すべてのトーンを決定づけた', 'そのごのげきえいがすべてのトーンをけっていづけた')), 'その後(ご)の劇映画(げきえいが)すべてのトーンを決定(けってい)づけた');
+  assert.equal(show(rubyParts('社会の片隅に生きる人々に目を向ける', 'しゃかいのかたすみにいきるひとびとにめをむける')), '社会(しゃかい)の片隅(かたすみ)に生(い)きる人々(ひとびと)に目(め)を向(む)ける');
+  assert.equal(show(rubyParts('蔵書', 'ぞうしょ')), '蔵書(ぞうしょ)');
+  assert.equal(rubyParts('わりとスムーズに答えられた', ''), null);
+  assert.equal(rubyParts('ちょっと', 'ちょっと'), null); // no kanji, nothing to add
+  assert.equal(rubyParts('数ある会社の中から、なぜ', 'かずあるかいしゃのなかから'), null); // reading cut short
+});
+
+test('AI groups map back to entries; unknown numbers and repeats are dropped', () => {
+  const { parseGroups } = load('src/phrase-index.ts');
+  const keys = ['ja:a', 'ja:b', 'en:c'];
+  const got = parseGroups('```json\n{"groups":[{"name":"讲家庭","items":[1,2,9]},{"name":"其他","items":[2,3]},{"name":"空","items":[]}]}\n```', keys);
+  same(got, [{ name: '讲家庭', keys: ['ja:a', 'ja:b'] }, { name: '其他', keys: ['en:c'] }]);
+  assert.equal(parseGroups('not json', keys), null);
+  assert.equal(parseGroups('{"groups":[]}', keys), null);
+});

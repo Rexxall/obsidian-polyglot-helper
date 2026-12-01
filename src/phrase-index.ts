@@ -160,3 +160,63 @@ export function dueState(e: SavedEntry, now = Date.now()): { kind: 'due' } | { k
 	if (!e.nextReview || e.nextReview <= now) return { kind: 'due' };
 	return { kind: 'later', days: Math.max(1, Math.ceil((e.nextReview - now) / 86_400_000)) };
 }
+
+/** One piece of a phrase for display: text, with its reading when the text is kanji. */
+export interface RubyPart {
+	t: string;
+	r?: string;
+}
+
+const KANJI = /[㐀-鿿豈-﫿々〆ヶ]/;
+const toHiragana = (s: string) => s.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Put a whole-phrase reading over the kanji only: 結論を先に / けつろんをさきに → 結論(けつろん)を先(さき)に.
+ * Kana in the phrase must appear in the reading as written (katakana and hiragana count as the same);
+ * anything that will not line up returns null, and the caller shows the phrase without readings.
+ */
+export function rubyParts(text: string, reading: string): RubyPart[] | null {
+	if (!text || !reading || !KANJI.test(text)) return null;
+	const runs: { t: string; kanji: boolean }[] = [];
+	for (const ch of text) {
+		const kanji = KANJI.test(ch);
+		const last = runs[runs.length - 1];
+		if (last && last.kanji === kanji) last.t += ch;
+		else runs.push({ t: ch, kanji });
+	}
+	const pattern = runs.map((run) => (run.kanji ? '(.+?)' : escapeRe(toHiragana(run.t).replace(/\s+/g, '')))).join('');
+	const m = new RegExp(`^${pattern}$`, 'u').exec(toHiragana(reading).replace(/\s+/g, ''));
+	if (!m) return null;
+	let g = 1;
+	return runs.map((run) => (run.kanji ? { t: run.t, r: m[g++] } : { t: run.t }));
+}
+
+/** The AI's groups, as entry keys; numbers that do not exist are dropped, duplicates keep the first group. */
+export function parseGroups(raw: string, keys: string[]): { name: string; keys: string[] }[] | null {
+	let data: unknown;
+	try {
+		data = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+	} catch {
+		return null;
+	}
+	const groups = (data as { groups?: unknown }).groups;
+	if (!Array.isArray(groups)) return null;
+	const used = new Set<string>();
+	const out: { name: string; keys: string[] }[] = [];
+	for (const raw of groups as unknown[]) {
+		const g = (raw ?? {}) as { name?: unknown; items?: unknown };
+		const name = typeof g.name === 'string' ? g.name.trim().slice(0, 16) : '';
+		const nums: unknown[] = Array.isArray(g.items) ? (g.items as unknown[]) : [];
+		const ks: string[] = [];
+		for (const n of nums) {
+			const k = typeof n === 'number' ? keys[n - 1] : undefined;
+			if (k && !used.has(k)) {
+				used.add(k);
+				ks.push(k);
+			}
+		}
+		if (name && ks.length) out.push({ name, keys: ks });
+	}
+	return out.length ? out : null;
+}
