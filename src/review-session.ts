@@ -103,6 +103,8 @@ export class ReviewSession {
             start.addEventListener('click', () => this.start('all'));
         }
 
+        this.renderPickEntry();
+
         if (due.total === 0) {
             this.host.createDiv({ cls: 'polyglot-review-empty', text: tr('今天没有要复习的词。查词时点“加入生词本”，新词会出现在这里。', 'Nothing to review today. Press "Add to word list" while looking up and new words will show here.') });
             return;
@@ -117,6 +119,11 @@ export class ReviewSession {
             const kind = this.tracker.kindOf(item);
             const row = list.createDiv({ cls: 'ap-row' });
             const main = row.createDiv({ cls: 'ap-row-main' });
+            if (item.direction === 'produce') {
+                main.createDiv({ cls: 'ap-row-title', text: produceCue(item) });
+                row.createSpan({ cls: 'ap-pill is-accent', text: kind === 'japanese' ? tr('说日语', 'Say in JA') : tr('说英语', 'Say in EN') });
+                continue;
+            }
             const word = kind === 'japanese' ? (item as JapaneseVocabularyItem).japaneseText : (item as EnglishVocabularyItem).word;
             main.createDiv({ cls: 'ap-row-title', text: word });
             const reading = kind === 'japanese' ? (item as JapaneseVocabularyItem).reading : '';
@@ -127,6 +134,16 @@ export class ReviewSession {
             row.createSpan({ cls: 'ap-pill', text: kind === 'japanese' ? tr('日', 'JA') : tr('英', 'EN') });
         }
         if (due.total > SHOW) this.host.createDiv({ cls: 'polyglot-muted polyglot-due-rest', text: tr(`还有 ${due.total - SHOW} 个，开始复习后会一起出现`, `${due.total - SHOW} more appear once you start`) });
+    }
+
+    /** One row that starts “Learn to say it” on the note that was open before the panel. */
+    private renderPickEntry() {
+        const group = this.host.createDiv({ cls: 'ap-group polyglot-pick-entry' });
+        const row = group.createEl('button', { cls: 'ap-row is-link polyglot-pick-entry-row' });
+        setIcon(row.createDiv({ cls: 'ap-icon-tile' }), 'messages-square');
+        row.createDiv({ cls: 'ap-row-main' }).createDiv({ cls: 'ap-row-title', text: tr('从当前笔记学说法', 'Learn to say it from this note') });
+        setIcon(row.createSpan({ cls: 'polyglot-pick-entry-chevron' }), 'chevron-right');
+        row.addEventListener('click', () => void this.plugin.openPickModal());
     }
 
     private start(scope: Scope) {
@@ -161,6 +178,11 @@ export class ReviewSession {
 
         const card = this.host.createDiv({ cls: 'polyglot-flash' });
         const kind = this.tracker.kindOf(item);
+        if (isProduce(item) && kind !== 'legacy') {
+            this.renderProduceFront(card, item, kind);
+            this.renderFoot(item, kind);
+            return;
+        }
         const front = kind === 'japanese' ? (item as JapaneseVocabularyItem).japaneseText : (item as VocabularyItem).word;
         const reading = kind === 'japanese' ? (item as JapaneseVocabularyItem).reading : (item as EnglishVocabularyItem).phonetics;
 
@@ -180,6 +202,10 @@ export class ReviewSession {
         const reveal = answer.createEl('button', { text: tr('显示答案', 'Show answer'), cls: 'polyglot-secondary' });
         reveal.addEventListener('click', () => this.reveal(answer, item, kind));
 
+        this.renderFoot(item, kind);
+    }
+
+    private renderFoot(item: AnyItem, kind: 'japanese' | 'english' | 'legacy') {
         const foot = this.host.createDiv({ cls: 'polyglot-review-foot' });
         const left2 = foot.createDiv({ cls: 'polyglot-quiet-links' });
         if (kind !== 'legacy') {
@@ -193,11 +219,45 @@ export class ReviewSession {
         this.quietLink(foot, tr('结束', 'End'), () => this.renderHome());
     }
 
+    /**
+     * Saying card, front: the note's own words and the sentence they came from. The learner says it in
+     * the target language first (out loud or in their head), then flips.
+     */
+    private renderProduceFront(card: HTMLElement, item: JapaneseVocabularyItem | EnglishVocabularyItem, kind: 'japanese' | 'english') {
+        this.cueShown = false;
+        card.addClass('is-produce');
+        card.createDiv({ cls: 'polyglot-flash-word polyglot-flash-cue', text: produceCue(item) });
+        const context = item.examples?.[0];
+        if (context && context.trim() !== produceCue(item)) {
+            const line = card.createDiv({ cls: 'polyglot-flash-example polyglot-flash-context' });
+            appendMarked(line, context, produceCue(item));
+        }
+        const answer = card.createDiv({ cls: 'polyglot-flash-answer' });
+        const reveal = answer.createEl('button', { text: kind === 'japanese' ? tr('用日语说出来，再翻面', 'Say it in Japanese, then flip') : tr('用英语说出来，再翻面', 'Say it in English, then flip'), cls: 'polyglot-secondary' });
+        reveal.addEventListener('click', () => this.reveal(answer, item, kind));
+    }
+
     private reveal(answer: HTMLElement, item: AnyItem, kind: 'japanese' | 'english' | 'legacy') {
         if (this.showingAnswer) return;
         this.showingAnswer = true;
         answer.empty();
         answer.addClass('is-shown');
+        if (isProduce(item) && kind !== 'legacy') {
+            const say = answer.createDiv({ cls: 'polyglot-flash-say', attr: { lang: kind === 'japanese' ? 'ja' : 'en' } });
+            say.createSpan({ text: kind === 'japanese' ? (item as JapaneseVocabularyItem).japaneseText : (item as EnglishVocabularyItem).word });
+            const play = say.createEl('button', { cls: 'polyglot-play', attr: { 'aria-label': tr('朗读', 'Read aloud') } });
+            setIcon(play, 'play');
+            play.addEventListener('click', fire(() => this.play(item, kind)));
+            const reading = kind === 'japanese' ? (item as JapaneseVocabularyItem).reading : '';
+            if (reading) answer.createDiv({ cls: 'polyglot-flash-reading', text: reading });
+            for (const alt of item.alts ?? []) answer.createDiv({ cls: 'polyglot-flash-alt', text: tr(`也可以说：${alt}`, `Also: ${alt}`) });
+            if (item.why) answer.createDiv({ cls: 'polyglot-flash-why', text: item.why });
+            const source = sourceNote(item.notes);
+            if (source) answer.createDiv({ cls: 'polyglot-muted', text: source });
+            this.renderGrades(item);
+            this.host.querySelector('.polyglot-grades')?.setAttr('title', tr('意思对、说法自然就算“记得”，不必和答案一字不差', 'Right meaning and natural wording counts as “Knew it”; it need not match word for word'));
+            return;
+        }
         answer.createDiv({ cls: 'polyglot-flash-meaning', text: item.translation || tr('（没有记下释义）', '(no meaning saved)') });
         if (kind === 'japanese') {
             const original = (item as JapaneseVocabularyItem).originalText;
@@ -210,6 +270,10 @@ export class ReviewSession {
         const source = sourceNote(item.notes);
         if (source) answer.createDiv({ cls: 'polyglot-muted', text: source });
 
+        this.renderGrades(item);
+    }
+
+    private renderGrades(item: AnyItem) {
         const grades = this.host.createDiv({ cls: 'polyglot-grades' });
         // 放在卡片和底部链接之间
         this.host.insertBefore(grades, this.host.querySelector('.polyglot-review-foot'));
@@ -305,4 +369,25 @@ export function sourceNote(notes?: string): string {
     if (!notes) return '';
     const line = notes.split('\n').find(l => l.trim().startsWith('收自'));
     return line ? line.replace(/\s*EF:[\d.]+/, '').replace(/\[\[([^\]|]+)(?:\|[^\]]*)?\]\]/g, '《$1》').trim() : '';
+}
+
+/** Front of a saying card: the words from the note (Japanese cards keep them in originalText, English ones in translation). */
+function produceCue(item: JapaneseVocabularyItem | EnglishVocabularyItem): string {
+    return ('japaneseText' in item ? item.originalText : item.translation) || item.translation;
+}
+
+/** The sentence with the cue underlined, the same mark as saved words in reading view. */
+function appendMarked(parent: HTMLElement, text: string, mark: string) {
+    const at = mark ? text.indexOf(mark) : -1;
+    if (at < 0) {
+        parent.setText(text);
+        return;
+    }
+    parent.appendText(text.slice(0, at));
+    parent.createSpan({ cls: 'polyglot-flash-mark', text: mark });
+    parent.appendText(text.slice(at + mark.length));
+}
+
+function isProduce(item: AnyItem): item is JapaneseVocabularyItem | EnglishVocabularyItem {
+    return (item as JapaneseVocabularyItem).direction === 'produce';
 }

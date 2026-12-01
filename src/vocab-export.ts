@@ -43,17 +43,32 @@ function multiSense(keys: string[]): Set<string> {
 	return new Set([...count].filter(([, n]) => n > 1).map(([base]) => base));
 }
 
+/** A saying card the other way round: the note's own words on the front, the target language on the back. */
+function produceCard(key: string, item: EnglishVocabularyItem | JapaneseVocabularyItem, word: string, reading: string, kind: 'english' | 'japanese'): ExportCard {
+	const cue = oneLine(item.translation);
+	const context = oneLine(item.examples?.[0]);
+	return {
+		id: item.id || `${kind === 'english' ? 'en' : 'ja'}-${key}`,
+		front: context && context !== cue ? `${cue} · “${context}”` : cue,
+		back: [word, reading, ...(item.alts ?? []).map((alt) => `≈ ${oneLine(alt)}`), oneLine(item.why)].filter(Boolean).join(' · '),
+		source: sourceNote(item.notes),
+		tags: [kind, 'produce', ...(item.tags || [])],
+	};
+}
+
 export function collectCards(
 	english: Record<string, EnglishVocabularyItem>,
 	japanese: Record<string, JapaneseVocabularyItem>,
 ): ExportCard[] {
 	const cards: ExportCard[] = [];
-	const englishMulti = multiSense(Object.keys(english));
-	const japaneseMulti = multiSense(Object.keys(japanese));
+	const recall = <T extends { direction?: string }>(store: Record<string, T>) => Object.keys(store).filter((key) => store[key].direction !== 'produce');
+	const englishMulti = multiSense(recall(english));
+	const japaneseMulti = multiSense(recall(japanese));
 
 	for (const [key, item] of Object.entries(english)) {
 		const word = oneLine(item.word);
 		if (!word) continue;
+		if (item.direction === 'produce') { cards.push(produceCard(key, item, word, '', 'english')); continue; }
 		const cue = englishMulti.has(baseKey(key)) ? sentence(item) : '';
 		const lead = [item.phonetics, item.partOfSpeech].map(oneLine).filter(Boolean).join(' ');
 		cards.push({
@@ -67,6 +82,7 @@ export function collectCards(
 	for (const [key, item] of Object.entries(japanese)) {
 		const word = oneLine(item.japaneseText);
 		if (!word) continue;
+		if (item.direction === 'produce') { cards.push(produceCard(key, item, word, oneLine(item.reading), 'japanese')); continue; }
 		const cue = japaneseMulti.has(baseKey(key)) ? sentence(item) : '';
 		cards.push({
 			id: item.id || `ja-${key}`,

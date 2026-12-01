@@ -480,6 +480,18 @@ export class PolyglotSettingTab extends PluginSettingTab {
 					});
 			});
 
+		new Setting(containerEl)
+			.setName(tr('从笔记学说法：翻成', 'Learn to say it: into'))
+			.setDesc(tr('AI 从笔记里挑词句时默认翻成哪种语言；翻成日语用“日语分析”那套 AI，翻成英语用“英语分析”那套。', 'The language picked phrases are put into by default. Japanese uses the Japanese analysis configuration, English the English one.'))
+			.addDropdown(dropdown => dropdown
+				.addOption('ja', '日本語')
+				.addOption('en', 'English')
+				.setValue(this.plugin.settings.pickTarget ?? 'ja')
+				.onChange(async (value) => {
+					this.plugin.settings.pickTarget = value === 'en' ? 'en' : 'ja';
+					await this.plugin.saveSettings();
+				}));
+
 		// 语音转日语功能已移除
 
 		// --- 内容定制设置 ---

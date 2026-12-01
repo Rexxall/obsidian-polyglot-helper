@@ -1854,6 +1854,69 @@ button.polyglot-page-btn:hover { background: var(--pg-hover); }
 .polyglot-settings .api-config-container > .setting-item-heading { padding: var(--ap-s2, 8px) var(--ap-s4, 16px); }
 .polyglot-settings .api-config-container .rak-advanced { padding-inline: var(--ap-s4, 16px); }
 
+/* ---------- Learn to say it: picks from the note, and the saying card ----------
+   The note's own words carry the same underline as saved words in reading view: the plugin's mark. */
+.modal.polyglot-picks-modal { width: min(600px, calc(100vw - 32px)); }
+.polyglot-picks-modal .modal-content { display: grid; gap: var(--ap-s3); }
+.polyglot-picks-head { display: flex; align-items: center; justify-content: space-between; gap: var(--ap-s3); flex-wrap: wrap; }
+.polyglot-picks-meta { min-width: 0; flex: 1 1 200px; font: var(--ap-callout); color: var(--ap-label-2); overflow-wrap: anywhere; }
+.polyglot-picks-note { color: var(--ap-label); font-weight: 600; }
+.ap.ap-signed .polyglot-picks-count .ap-sig-num { font-size: 17px; line-height: 1; color: var(--ap-label); }
+.polyglot-picks-seg { flex: none; }
+.polyglot-picks-body { display: grid; gap: var(--ap-s2); }
+.polyglot-picks-list { max-height: min(56vh, 520px); overflow-y: auto; overscroll-behavior: contain; }
+.polyglot-pick { align-items: flex-start; cursor: pointer; padding-block: var(--ap-s3); }
+.polyglot-pick:hover { background: var(--ap-fill); }
+.polyglot-picks-list.is-loading .polyglot-pick { cursor: default; }
+.polyglot-picks-list.is-loading .polyglot-pick:hover { background: none; }
+.polyglot-pick-check { flex: none; margin: 3px 0 0; accent-color: var(--ap-accent); }
+.polyglot-pick .ap-row-main { gap: 3px; }
+.polyglot-pick-source {
+  font: var(--ap-callout); color: var(--ap-label-2); overflow-wrap: anywhere;
+  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--interactive-accent) 55%, transparent);
+  text-decoration-thickness: 1.5px; text-underline-offset: 0.24em; text-decoration-skip-ink: none;
+}
+.polyglot-pick-target { font: 600 16px/1.4 var(--pg-word); color: var(--ap-label); overflow-wrap: anywhere; }
+.polyglot-pick-reading { margin-top: -2px; font: var(--ap-callout); color: var(--ap-label-2); overflow-wrap: anywhere; }
+.polyglot-pick-why { font: var(--ap-subhead); color: var(--ap-label-2); overflow-wrap: anywhere; }
+.polyglot-pick-check:not(:checked) ~ .ap-row-main { opacity: 0.55; }
+.polyglot-pick-jump { flex: none; margin-top: -2px; color: var(--ap-label-3); }
+.polyglot-pick-jump:hover, .polyglot-pick-jump:focus-visible { color: var(--ap-accent); }
+.polyglot-picks-status { font: var(--ap-callout); color: var(--ap-label-2); padding-inline: var(--ap-s1); }
+.polyglot-skel { height: 12px; width: 78%; border-radius: var(--ap-r-pill); background: var(--ap-fill-strong); animation: polyglot-skel 1.4s ease-in-out infinite; }
+.polyglot-skel.is-short { width: 38%; margin-bottom: 4px; }
+@keyframes polyglot-skel { 50% { opacity: 0.45; } }
+.polyglot-picks-consent { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--ap-s3); align-items: start; padding: var(--ap-s2) var(--ap-s1); }
+.polyglot-picks-consent .ap-section-note { margin-top: var(--ap-s1); line-height: 1.55; padding: 0; }
+.polyglot-picks-modal .modal-content:focus { outline: none; }
+.polyglot-picks-foot { display: flex; justify-content: flex-end; gap: var(--ap-s2); padding-top: var(--ap-s1); align-items: center; flex-wrap: wrap; }
+.polyglot-picks-modal .polyglot-picks-foot button.polyglot-link { box-shadow: none; border: 0; background: none; padding: 4px 6px; color: var(--ap-accent); font-size: var(--font-ui-small); }
+.polyglot-picks-modal .polyglot-picks-foot button.polyglot-link:hover { background: var(--ap-fill); border-radius: 6px; }
+.polyglot-picks-all { margin-right: auto; }
+.polyglot-picks-foot button:disabled { opacity: 0.45; cursor: default; }
+.polyglot-picks-hint { padding: 0 var(--ap-s1); }
+.is-mobile .polyglot-picks-list { max-height: none; }
+
+/* Learn page: one row that starts it */
+.polyglot-pick-entry { margin-top: var(--ap-s3); }
+button.polyglot-pick-entry-row { width: 100%; height: auto; background: none; box-shadow: none; border-radius: 0; text-align: left; cursor: pointer; }
+button.polyglot-pick-entry-row:hover { background: var(--ap-fill); }
+button.polyglot-pick-entry-row:focus-visible { outline: 2px solid var(--ap-accent); outline-offset: -2px; }
+.polyglot-pick-entry-chevron { display: flex; color: var(--ap-label-3); }
+.polyglot-pick-entry-chevron svg { width: 16px; height: 16px; }
+
+/* Saying card: the question is small, the note's words are the face of the card */
+.polyglot-flash.is-produce .polyglot-flash-cue { font-size: 24px; display: block; overflow-wrap: anywhere; }
+.polyglot-flash-context { max-width: 36em; line-height: 1.6; }
+.polyglot-flash-mark {
+  color: var(--pg-ink); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+  text-decoration-thickness: 1.5px; text-underline-offset: 0.22em; text-decoration-skip-ink: none;
+}
+.polyglot-flash-say { display: flex; align-items: center; justify-content: center; gap: 10px; font: var(--font-semibold) 24px / 1.3 var(--pg-word); color: var(--pg-ink); user-select: text; overflow-wrap: anywhere; }
+.polyglot-flash-alt, .polyglot-flash-why { color: var(--pg-ink-2); font-size: var(--font-ui-small); max-width: 36em; }
+.polyglot-flash-alt { font-family: var(--pg-word); }
+.polyglot-flash.is-produce .polyglot-flash-answer.is-shown { text-align: center; gap: 4px; }
+
 /* rex-ai-kit: start (generated by scripts/kit-styles.mjs) */
 /* rex-ai-kit: shared "AI service" settings group. Theme variables only. */
 .rak-ai .rak-dot {

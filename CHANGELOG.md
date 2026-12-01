@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Learn to say it.** Run **Learn to say it from this note** (or press the row on the Learn page) and the AI reads the note and picks 5–8 phrases worth learning to say in Japanese or English, up to 12 in a long note. Each comes with the natural way to say it, the reading, one line on why (usually what a word-for-word translation gets wrong) and a link back to its sentence. Tick the ones you want and they become saying cards: in review you see your own words and the sentence first, say it, then flip. Phrases already in your word list are skipped; adding one again merges.
+- The note is sent to your AI service only when you press Start. The first run says what is sent: the selection, or the body up to 6,000 characters without frontmatter, code blocks and `%%` comments. A long note is read from the paragraph the cursor is in.
+- Saying cards export to Spaced Repetition and Anki the right way round, with your words and the sentence on the front.
+- Adding words no longer fails on a word list saved without daily statistics.
+
 ## 1.12.0
 
 - **Every AI configuration uses the shared AI service.** OpenAI, Anthropic and Gemini come first, then DeepSeek, OpenRouter, Qwen, Kimi, Zhipu, SiliconFlow, Ollama, LM Studio, Claude Code and Codex on this computer, and any OpenAI-compatible server. Keys are picked from Obsidian's Keychain under shared names, so a key saved once serves every plugin. **Check** lists the models the key can use and shows the balance where the provider offers one; the model menu puts recommended picks first. New configurations start on OpenAI `gpt-6-luna`.

@@ -69,6 +69,8 @@ export interface PolyglotHelperSettings {
 	highlightSavedWords?: boolean; // 阅读视图里给词库里的词加下划线，悬停看释义
 	ankiDeck?: string; // “发送到 Anki”放进的牌组
 	ankiConnectUrl?: string; // AnkiConnect 地址，默认 http://127.0.0.1:8765
+	pickTarget?: 'ja' | 'en'; // “从笔记学说法”默认翻成哪种语言
+	pickConsent?: boolean; // 第一次运行时已经同意把笔记发给 AI 服务
 
 	// Audio Settings
 	enableTTS?: boolean;
@@ -264,6 +266,12 @@ export interface JapaneseVocabularyItem {
 	lastReviewed?: number;
 	nextReview?: number;
 	isFavorite?: boolean;
+	/** 'produce'：反向卡（看中文，说外语）。没有这个字段的是普通的认读卡。 */
+	direction?: 'produce';
+	/** 反向卡：AI 给的一句“为什么值得学”。 */
+	why?: string;
+	/** 反向卡：0–2 个同样地道的别的说法，翻面时一起给。 */
+	alts?: string[];
 }
 
 // 英语词汇项
@@ -284,6 +292,12 @@ export interface EnglishVocabularyItem {
 	lastReviewed?: number;
 	nextReview?: number;
 	isFavorite?: boolean;
+	/** 'produce'：反向卡（看中文，说外语）。没有这个字段的是普通的认读卡。 */
+	direction?: 'produce';
+	/** 反向卡：AI 给的一句“为什么值得学”。 */
+	why?: string;
+	/** 反向卡：0–2 个同样地道的别的说法，翻面时一起给。 */
+	alts?: string[];
 }
 
 // 简化的词汇项（新的简化系统）

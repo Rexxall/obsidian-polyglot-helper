@@ -13,6 +13,7 @@ export interface ProcessOptions {
 	/** Checked before anything is written; a cancelled lookup leaves notes untouched. */
 	isCancelled?: () => boolean;
 }
+import { PickModal, currentPickSource } from './pick-modal';
 import { Editor, MarkdownView, Notice, Plugin, TFile, getLanguage, normalizePath, requestUrl } from 'obsidian';
 import { chat, initAi, isUsable } from './ai/kit';
 import { defaultConfigs, migrateAiSettings } from './ai/migrate';
@@ -90,6 +91,7 @@ const DEFAULT_SETTINGS: PolyglotHelperSettings = {
 	noteCssClass: '', // 公开版不带任何库的类名，用户自己填
 	serifNumbers: true,
 	ankiDeck: 'Polyglot',
+	pickTarget: 'ja',
 
 	// Audio Settings
 	enableTTS: true,
@@ -365,6 +367,13 @@ export default class PolyglotHelper extends Plugin {
 			}
 		});
 
+		// === 从笔记学说法：AI 挑词句，存成反向卡 ===
+		this.addCommand({
+			id: 'pick-phrases-from-note',
+			name: tr('从这篇笔记学说法（AI 挑词句）', 'Learn to say it from this note (AI picks phrases)'),
+			callback: () => void this.openPickModal(),
+		});
+
 		// === 界面工具 ===
 		this.addCommand({
 			id: 'open-polyglot-panel',
@@ -539,6 +548,16 @@ export default class PolyglotHelper extends Plugin {
 		await this.activateView();
 		if (japanese) await this.processJapanese(word, false, file, undefined, { forceSidebar: true });
 		else await this.processEnglish(word, false, file, undefined, { forceSidebar: true });
+	}
+
+	/** “从笔记学说法”：当前笔记（或侧栏打开前最后一篇）里 AI 挑词句。 */
+	async openPickModal() {
+		const source = await currentPickSource(this);
+		if (!source) {
+			new Notice(tr('先打开一篇笔记。', 'Open a note first.'));
+			return;
+		}
+		new PickModal(this, source).open();
 	}
 
 	/** 取某项功能的接口配置；没有可用配置时返回 null。 */

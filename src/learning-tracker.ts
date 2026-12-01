@@ -1,5 +1,6 @@
 import { mergeVocabEntry } from './vocab-merge';
 import { baseKey, keyOf, nextSenseKey, senseKeys, stableId } from './vocab-senses';
+import { produceKey } from './note-picks';
 import { App, Notice } from "obsidian";
 import { PolyglotHelperSettings, VocabularyItem, JapaneseVocabularyItem, EnglishVocabularyItem, ReviewRecord } from "./types";
 
@@ -292,6 +293,9 @@ export class LearningTracker {
      */
     private updateDailyStats(newWord: boolean, review: boolean, correct: boolean, incorrect: boolean): void {
         const today = new Date().toISOString().split('T')[0];
+        // 旧数据或手改过的 data.json 可能缺这两层，缺了就补上，不让收词半途失败
+        this.settings.learningStats ??= { dailyStats: {}, totalWords: 0, totalReviews: 0, streakDays: 0, lastStudyDate: '' };
+        this.settings.learningStats.dailyStats ??= {};
         
         // 确保今天的记录存在
         if (!this.settings.learningStats.dailyStats[today]) {
@@ -811,6 +815,73 @@ export class LearningTracker {
     }
 
     /**
+     * 存“说法卡”（反向卡：正面是笔记里的中文，背面是外语）。一次存一批，只保存一次。
+     * 和普通卡同在一个词库：同一个说法再加一次就合并（原句、来源累加），不重置复习进度。
+     */
+    async addProduceCards(
+        target: 'ja' | 'en',
+        cards: Array<{ source: string; target: string; reading?: string; why?: string; alts?: string[]; context?: string }>,
+        note: string,
+        tags: string[] = ['说法'],
+    ): Promise<{ added: number; merged: number }> {
+        this.settings.enableLearningTracker = true;
+        let added = 0;
+        let merged = 0;
+        for (const card of cards) {
+            const examples = card.context ? [card.context] : [];
+            if (target === 'ja') {
+                const store = this.settings.japaneseVocabItems;
+                const key = produceKey(store, `${card.source}_${card.target}`);
+                if (store[key]) {
+                    const item = mergeVocabEntry(store[key], { translation: card.source, notes: note, examples, tags });
+                    if (card.reading && !item.reading) item.reading = card.reading;
+                    if (card.why && !item.why) item.why = card.why;
+                    store[key] = item;
+                    merged++;
+                    continue;
+                }
+                const createdAt = Date.now();
+                store[key] = {
+                    id: stableId('ja', key, createdAt), originalText: card.source, japaneseText: card.target, reading: card.reading ?? '',
+                    translation: card.source, notes: note, examples, tags, createdAt, reviewCount: 0, difficulty: 2,
+                    reviewHistory: [], nextReview: createdAt, direction: 'produce', why: card.why, alts: card.alts,
+                };
+            } else {
+                const store = this.settings.englishVocabItems;
+                const key = produceKey(store, card.target.toLowerCase());
+                if (store[key]) {
+                    const item = mergeVocabEntry(store[key], { translation: card.source, notes: note, examples, tags });
+                    if (card.why && !item.why) item.why = card.why;
+                    store[key] = item;
+                    merged++;
+                    continue;
+                }
+                const createdAt = Date.now();
+                store[key] = {
+                    id: stableId('en', key, createdAt), word: card.target, translation: card.source, notes: note, examples, tags,
+                    createdAt, reviewCount: 0, difficulty: 2, reviewHistory: [], nextReview: createdAt, direction: 'produce', why: card.why, alts: card.alts,
+                };
+            }
+            added++;
+            this.settings.learningStats.totalWords++;
+            this.updateDailyStats(true, false, false, false);
+        }
+        await this.saveSettings();
+        return { added, merged };
+    }
+
+    /** 词库里已有的文字（外语和中文两面），用来让 AI 别再挑这些。 */
+    knownPhrases(): string[] {
+        const out: string[] = [];
+        for (const item of Object.values(this.settings.japaneseVocabItems || {})) out.push(item.japaneseText, item.originalText);
+        for (const item of Object.values(this.settings.englishVocabItems || {})) {
+            out.push(item.word);
+            if (item.direction === 'produce') out.push(item.translation);
+        }
+        return out.filter(Boolean);
+    }
+
+    /**
      * 获取日语词汇库
      */
     getJapaneseVocabulary(): JapaneseVocabularyItem[] {
@@ -882,7 +953,8 @@ export class LearningTracker {
         const store: Record<string, JapaneseVocabularyItem | EnglishVocabularyItem> =
             'japaneseText' in item ? this.settings.japaneseVocabItems : this.settings.englishVocabItems;
         const key = keyOf(store, item);
-        return !!key && senseKeys(store, baseKey(key)).length > 1;
+        // 说法卡和认读卡问的不是同一件事，不算“别的义项”
+        return !!key && senseKeys(store, baseKey(key)).filter(k => store[k].direction === item.direction).length > 1;
     }
 
     /**
