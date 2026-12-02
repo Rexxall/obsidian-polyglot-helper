@@ -5,6 +5,7 @@ import { getFromCache, saveToCache } from './cache';
 import { ReviewSession, sourceNote } from './review-session';
 import { parseWordCards, WordCard, CardLine } from './word-card';
 import { sentenceAround } from './lookup-popover';
+import { cleanLine } from './note-picks';
 import { getAudioUrl } from './utils';
 import { createObsidianPicker } from './ui/obsidian-picker';
 
@@ -394,7 +395,8 @@ export class PolyglotHelperView extends ItemView {
         const ctx = this.plugin.lookupContext;
         const query = (historyItem?.query ?? this.queryInput?.getValue() ?? '').trim();
         if (!compact && ctx && ctx.word === query) {
-            const line = el.createDiv({ cls: 'polyglot-word-context', attr: { lang: historyItem?.type === 'japanese' ? 'ja' : 'en' } });
+            const ja = historyItem ? historyItem.type === 'japanese' : /[\u3040-\u30ff]/.test(ctx.sentence);
+            const line = el.createDiv({ cls: 'polyglot-word-context', attr: { lang: ja ? 'ja' : 'en' } });
             const at = ctx.sentence.toLowerCase().indexOf(ctx.word.toLowerCase());
             if (at < 0) line.setText(ctx.sentence);
             else {
@@ -2332,7 +2334,7 @@ export class PolyglotHelperView extends ItemView {
             if (activeView) {
                 const editor = activeView.editor;
                 selection = editor.getSelection()?.trim() || null;
-                if (selection) line = editor.getLine(editor.getCursor('from').line);
+                if (selection) line = cleanLine(editor.getLine(editor.getCursor('from').line));
             }
 
             // 如果没有从编辑器获取到，尝试从全局选择获取（阅读模式）

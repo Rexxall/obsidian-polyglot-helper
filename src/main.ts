@@ -42,6 +42,7 @@ import { PhrasebookView, PHRASEBOOK_VIEW_TYPE } from './phrasebook-view';
 import { EntryCache, PhraseSearchModal } from './phrase-actions';
 import { CacheCleanupModal } from './cache-cleanup-modal';
 import { LookupPopover, sentenceAround } from './lookup-popover';
+import { cleanLine } from './note-picks';
 import { readLegacyPluginData } from './legacy-migration';
 import { collectCards, toAnkiText, toFlashcardNote } from './vocab-export';
 import { ankiConnectInvoke, syncToAnki } from './anki-connect';
@@ -540,7 +541,7 @@ export default class PolyglotHelper extends Plugin {
 			return;
 		}
 		const from = editor.getCursor('from');
-		const sentence = sentenceAround(editor.getLine(from.line), word);
+		const sentence = sentenceAround(cleanLine(editor.getLine(from.line)), word);
 		let rect: DOMRect | null = null;
 		const sel = window.getSelection();
 		if (sel && sel.rangeCount > 0) {

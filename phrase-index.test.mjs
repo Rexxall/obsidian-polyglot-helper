@@ -128,3 +128,9 @@ test('AI groups map back to entries; unknown numbers and repeats are dropped', (
   assert.equal(parseGroups('not json', keys), null);
   assert.equal(parseGroups('{"groups":[]}', keys), null);
 });
+
+test('a note line loses its markdown before it becomes the word card sentence', () => {
+  const { cleanLine } = load('src/note-picks.ts');
+  assert.equal(cleanLine('- [ ] 他们决定 **postpone** 发布，见 [[会议记录|周会]]'), '他们决定 postpone 发布，见 周会');
+  assert.equal(cleanLine('> 1. ==締め切り==を[延ばす](https://x.y)'), '締め切りを延ばす');
+});

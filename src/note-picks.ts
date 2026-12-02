@@ -130,7 +130,8 @@ export function prepareNoteText(note: string, opts: { selection?: string; cursor
 }
 
 /** Inline syntax that is not prose: embeds, link targets, URLs, tags, HTML, list and heading marks. */
-function cleanLine(line: string): string {
+/** A note line as you read it: list marks, links, bold and tags gone. */
+export function cleanLine(line: string): string {
 	return line
 		.replace(/!\[\[[^\]]*\]\]/g, '')
 		.replace(/!\[[^\]]*\]\([^)]*\)/g, '')
