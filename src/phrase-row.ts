@@ -12,17 +12,24 @@ export function renderForeign(parent: HTMLElement, entry: SavedEntry, cls = 'pol
 	const el = parent.createDiv({ cls, attr: { lang: entry.kind } });
 	const parts = entry.kind === 'ja' && entry.reading && entry.reading !== entry.foreign ? rubyParts(entry.foreign, entry.reading) : null;
 	if (!parts) {
-		el.setText(entry.foreign);
+		if (entry.kind === 'ja') appendKept(el, entry.foreign);
+		else el.setText(entry.foreign);
 		if (entry.reading && entry.reading !== entry.foreign) el.setAttr('title', entry.reading);
 		return el;
 	}
 	el.addClass('has-ruby');
+	// Keep the last few kana with what comes before them, so a line never ends on a lone 「る」 or 「いる」.
+	const last = parts[parts.length - 1];
+	const shortTail = !last.r && [...last.t].length <= 5 && !!parts[parts.length - 2]?.r;
+	let host: HTMLElement = el;
 	parts.forEach((part, i) => {
+		if (shortTail && i === parts.length - 2) host = el.createSpan({ cls: 'pg-keep' });
 		if (!part.r) {
-			el.appendText(part.t);
+			if (i === parts.length - 1 && !shortTail) appendKept(host, part.t);
+			else host.appendText(part.t);
 			return;
 		}
-		const base = el.createSpan({ cls: 'pg-ruby', text: part.t });
+		const base = host.createSpan({ cls: 'pg-ruby', text: part.t });
 		// Counts for the CSS, which turns them into room from the real sizes. Room is taken only on a side
 		// where the reading could hit something: the start of the phrase, or another reading next to it
 		// or only a kana or two away (two readings overhanging one の would meet over it).
@@ -44,6 +51,13 @@ export function renderPhrase(parent: HTMLElement, entry: SavedEntry, detail?: (h
 }
 
 /** Another reading on that side, right next to this one or past at most two plain characters. */
+function appendKept(el: HTMLElement, text: string) {
+	const chars = [...text];
+	if (chars.length <= 3) { el.createSpan({ cls: 'pg-keep', text }); return; }
+	el.appendText(chars.slice(0, -3).join(''));
+	el.createSpan({ cls: 'pg-keep', text: chars.slice(-3).join('') });
+}
+
 function near(parts: { t: string; r?: string }[], i: number, dir: 1 | -1): boolean {
 	const next = parts[i + dir];
 	if (!next) return false;
