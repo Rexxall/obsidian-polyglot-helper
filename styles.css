@@ -1826,7 +1826,8 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-pick-entry-row:focus-visib
   border-bottom: 2px solid var(--pg-ink);
 }
 .polyglot-cloze-gap.is-filled {
-  min-width: 0; height: auto; vertical-align: baseline; border-bottom: 0; padding: 0 0.1em;
+  /* Inline, not a box: a long answer wraps with the sentence instead of breaking it into three blocks. */
+  display: inline; min-width: 0; height: auto; vertical-align: baseline; border-bottom: 0; padding: 0 0.1em;
   font: var(--font-semibold) 1em / inherit var(--pg-word); color: var(--pg-ink);
   text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--interactive-accent) 60%, transparent);
   text-decoration-thickness: 1.5px; text-underline-offset: 0.3em;
@@ -1838,7 +1839,7 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-pick-entry-row:focus-visib
 @media (prefers-reduced-motion: no-preference) {
   .polyglot-cloze-gap.is-filled { animation: pg-fill 180ms ease-out; }
 }
-@keyframes pg-fill { from { opacity: 0; transform: translateY(2px); } }
+@keyframes pg-fill { from { opacity: 0; } }
 
 
 /* ---------- The margin: phrases in this note, and reverse search ----------
@@ -1884,12 +1885,14 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-pick-entry-row:focus-visib
 .pg-ruby {
   /* How much the reading is wider than its kanji, per side, at the reading's real size (9px floor). */
   --pg-over: max(0px, calc((var(--pg-r, 0) * max(9px, 0.52em) - var(--pg-t, 0) * 1em) / 2));
+  --pg-over-next: max(0px, calc((var(--pg-nr, 0) * max(9px, 0.52em) - var(--pg-nt, 0) * 1em) / 2));
   position: relative; display: inline-block; line-height: 1.25;
   /* As in Japanese typesetting, a reading may sit over plain kana beside it; it only takes room where
      another reading is next to it, or at the start of the phrase, so it never collides or leaves the card. */
 }
-.pg-ruby.is-room-before { margin-inline-start: var(--pg-over); }
-.pg-ruby.is-room-after { margin-inline-end: var(--pg-over); }
+.pg-ruby.is-room-after { margin-inline-end: max(0px, calc(var(--pg-over) + var(--pg-over-next) + 0.12em - var(--pg-k, 0) * 1em)); }
+.pg-ruby.is-head .pg-rt { left: 0; transform: none; }
+.pg-ruby.is-head.is-room-after { margin-inline-end: max(0px, calc(var(--pg-over) * 2 + var(--pg-over-next) + 0.12em - var(--pg-k, 0) * 1em)); }
 .pg-rt {
   position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); margin-bottom: -0.1em;
   font-size: max(9px, 0.52em); font-weight: var(--font-normal); line-height: 1; letter-spacing: 0; white-space: nowrap;
@@ -2057,6 +2060,7 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-pick-entry-row:focus-visib
 .polyglot-today-hero { display: flex; flex-direction: column; gap: 6px; padding-bottom: 18px; border-bottom: 1px solid var(--pg-book-line); }
 .polyglot-today-kicker { font-size: var(--font-ui-smaller); color: var(--pg-margin-2); }
 .polyglot-today-foreign { font: var(--font-semibold) 1.65em / 2 var(--pg-word, var(--font-text)); color: var(--text-normal); overflow-wrap: anywhere; text-wrap-style: pretty; }
+.polyglot-today-foreign.is-long { font-size: 1.3em; }
 .polyglot-today-hero.is-rest .polyglot-today-foreign { font-size: 1.35em; color: var(--pg-margin-2); }
 .polyglot-today-native { font-size: var(--font-ui-medium); color: var(--pg-margin-2); }
 .polyglot-today-context { font-size: var(--font-ui-small); line-height: 1.6; color: var(--pg-margin-3); text-wrap-style: pretty; }

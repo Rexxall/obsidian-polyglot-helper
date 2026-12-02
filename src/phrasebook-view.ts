@@ -272,7 +272,9 @@ export class PhrasebookView extends ItemView {
 		if (hero) {
 			const card = page.createDiv({ cls: due.length ? 'polyglot-today-hero' : 'polyglot-today-hero is-rest' });
 			if (!due.length) card.createDiv({ cls: 'polyglot-today-kicker', text: tr(`下一句 · ${whenText(hero)}`, `Next · ${whenText(hero)}`) });
-			renderForeign(card, hero, 'polyglot-today-foreign');
+			const big = renderForeign(card, hero, 'polyglot-today-foreign');
+			// A whole sentence at the big size runs to three lines; one step down keeps it a heading.
+			if ([...hero.foreign].length > (hero.kind === 'ja' ? 24 : 56)) big.addClass('is-long');
 			const meta = [hero.native, hero.note].filter(Boolean).join(' · ');
 			if (meta) card.createDiv({ cls: 'polyglot-today-native', text: meta });
 			if (hero.context && !same(hero.context, hero.native)) card.createDiv({ cls: 'polyglot-today-context', text: `“${hero.context}”` });

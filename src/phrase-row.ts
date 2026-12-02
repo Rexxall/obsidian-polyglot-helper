@@ -30,13 +30,22 @@ export function renderForeign(parent: HTMLElement, entry: SavedEntry, cls = 'pol
 			return;
 		}
 		const base = host.createSpan({ cls: 'pg-ruby', text: part.t });
-		// Counts for the CSS, which turns them into room from the real sizes. Room is taken only on a side
-		// where the reading could hit something: the start of the phrase, or another reading next to it
-		// or only a kana or two away (two readings overhanging one の would meet over it).
+		// Counts for the CSS, which turns them into room from the real sizes. Room is taken only after a reading
+		// whose next reading is close enough to meet it, and only as much as the two overhangs need beyond the
+		// plain kana between them, so 「対照群の設定」 keeps its の tight instead of opening a gap on each side.
 		base.style.setProperty('--pg-r', String(part.r.length));
 		base.style.setProperty('--pg-t', String(part.t.length));
-		if (i === 0 || near(parts, i, -1)) base.addClass('is-room-before');
-		if (near(parts, i, 1)) base.addClass('is-room-after');
+		// At the start of the phrase the reading sits flush left over its kanji, as Japanese typesetting does
+		// at a line head, so the phrase starts at the card's edge instead of one reading-overhang in.
+		if (i === 0) base.addClass('is-head');
+		const between = parts[i + 1] && !parts[i + 1].r ? [...parts[i + 1].t].length : 0;
+		const next = between ? parts[i + 2] : parts[i + 1];
+		if (next?.r && between <= 3) {
+			base.addClass('is-room-after');
+			base.style.setProperty('--pg-k', String(between));
+			base.style.setProperty('--pg-nr', String(next.r.length));
+			base.style.setProperty('--pg-nt', String(next.t.length));
+		}
 		base.createSpan({ cls: 'pg-rt', text: part.r, attr: { 'aria-hidden': 'true' } });
 	});
 	el.createSpan({ cls: 'polyglot-sr', text: tr(`，读作${entry.reading}`, `, read ${entry.reading}`) });
@@ -50,17 +59,10 @@ export function renderPhrase(parent: HTMLElement, entry: SavedEntry, detail?: (h
 	else if (entry.native) parent.createDiv({ cls: 'polyglot-phrase-detail', text: entry.native });
 }
 
-/** Another reading on that side, right next to this one or past at most two plain characters. */
+/** Glue the last three characters to what comes before, so a line never ends on one lone kana. */
 function appendKept(el: HTMLElement, text: string) {
 	const chars = [...text];
 	if (chars.length <= 3) { el.createSpan({ cls: 'pg-keep', text }); return; }
 	el.appendText(chars.slice(0, -3).join(''));
 	el.createSpan({ cls: 'pg-keep', text: chars.slice(-3).join('') });
-}
-
-function near(parts: { t: string; r?: string }[], i: number, dir: 1 | -1): boolean {
-	const next = parts[i + dir];
-	if (!next) return false;
-	if (next.r) return true;
-	return [...next.t].length <= 2 && !!parts[i + 2 * dir]?.r;
 }
