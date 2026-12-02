@@ -1810,6 +1810,27 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-pick-entry-row:focus-visib
 .polyglot-flash-alt, .polyglot-flash-why { color: var(--pg-ink-2); font-size: var(--font-ui-small); max-width: 36em; }
 .polyglot-flash-alt { font-family: var(--pg-word); }
 .polyglot-flash.is-produce .polyglot-flash-answer.is-shown { text-align: center; gap: 4px; }
+/* Cloze: the sentence is the face of the card; the gap is as wide as the words it hides, and takes them back on flip. */
+.polyglot-cloze { max-width: 32em; font-size: 1.25em; line-height: 2.1; color: var(--pg-ink); text-wrap-style: pretty; }
+.polyglot-cloze-gap {
+  display: inline-block; min-width: calc(var(--pg-gap, 6) * 0.9em); height: 1.1em; margin: 0 0.2em; vertical-align: -0.15em;
+  border-bottom: 2px solid var(--pg-ink);
+}
+.polyglot-cloze-gap.is-filled {
+  min-width: 0; height: auto; vertical-align: baseline; border-bottom: 0; padding: 0 0.1em;
+  font: var(--font-semibold) 1em / inherit var(--pg-word); color: var(--pg-ink);
+  text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--interactive-accent) 60%, transparent);
+  text-decoration-thickness: 1.5px; text-underline-offset: 0.3em;
+}
+.polyglot-cloze-hint { font-size: var(--font-ui-small); color: var(--pg-mute); }
+.polyglot-cloze-hint::before { content: "（"; }
+.polyglot-cloze-hint::after { content: "）"; }
+.polyglot-cloze-reading { display: flex; align-items: center; justify-content: center; gap: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .polyglot-cloze-gap.is-filled { animation: pg-fill 180ms ease-out; }
+}
+@keyframes pg-fill { from { opacity: 0; transform: translateY(2px); } }
+
 
 /* ---------- The margin: phrases in this note, and reverse search ----------
    Rows read like notes in a book's margin: a hairline on the left in the theme's accent, the phrase,

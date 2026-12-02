@@ -237,9 +237,22 @@ export class ReviewSession {
     private renderProduceFront(card: HTMLElement, item: JapaneseVocabularyItem | EnglishVocabularyItem, kind: 'japanese' | 'english') {
         this.cueShown = false;
         card.addClass('is-produce');
-        card.createDiv({ cls: 'polyglot-flash-word polyglot-flash-cue', text: produceCue(item) });
+        const cue = produceCue(item);
         const context = item.examples?.[0];
-        if (context && context.trim() !== produceCue(item)) {
+        const at = context && context.trim() !== cue ? context.indexOf(cue) : -1;
+        if (context && at >= 0) {
+            // The sentence you wrote, with your words cut out. Flipping fills the gap in place, so the eye never moves.
+            card.addClass('is-cloze');
+            const line = card.createDiv({ cls: 'polyglot-cloze', attr: { lang: 'zh' } });
+            line.appendText(context.slice(0, at));
+            const gap = line.createSpan({ cls: 'polyglot-cloze-gap', attr: { 'aria-label': tr('空着的地方', 'blank') } });
+            gap.style.setProperty('--pg-gap', String(Math.min(14, Math.max(4, [...cue].length))));
+            line.appendText(context.slice(at + cue.length));
+            card.createDiv({ cls: 'polyglot-cloze-hint', text: cue });
+        } else {
+            card.createDiv({ cls: 'polyglot-flash-word polyglot-flash-cue', text: cue });
+        }
+        if (context && at < 0 && context.trim() !== cue) {
             const line = card.createDiv({ cls: 'polyglot-flash-example polyglot-flash-context' });
             appendMarked(line, context, produceCue(item));
         }
@@ -253,6 +266,26 @@ export class ReviewSession {
         this.showingAnswer = true;
         answer.empty();
         answer.addClass('is-shown');
+        const gap = this.host.querySelector<HTMLElement>('.polyglot-cloze-gap');
+        if (isProduce(item) && kind !== 'legacy' && gap) {
+            const text = kind === 'japanese' ? (item as JapaneseVocabularyItem).japaneseText : (item as EnglishVocabularyItem).word;
+            gap.setText(text);
+            gap.setAttr('lang', kind === 'japanese' ? 'ja' : 'en');
+            gap.removeAttribute('aria-label');
+            gap.addClass('is-filled');
+            const reading = kind === 'japanese' ? (item as JapaneseVocabularyItem).reading : '';
+            const say = answer.createDiv({ cls: 'polyglot-flash-reading polyglot-cloze-reading' });
+            if (reading && reading !== text) say.createSpan({ text: reading });
+            const play = say.createEl('button', { cls: 'polyglot-play', attr: { 'aria-label': tr('朗读', 'Read aloud') } });
+            setIcon(play, 'play');
+            play.addEventListener('click', fire(() => this.play(item, kind)));
+            for (const alt of item.alts ?? []) answer.createDiv({ cls: 'polyglot-flash-alt', text: tr(`也可以说：${alt}`, `Also: ${alt}`) });
+            if (item.why) answer.createDiv({ cls: 'polyglot-flash-why', text: item.why });
+            const source = sourceNote(item.notes);
+            if (source) answer.createDiv({ cls: 'polyglot-muted', text: source });
+            this.renderGrades(item);
+            return;
+        }
         if (isProduce(item) && kind !== 'legacy') {
             const say = answer.createDiv({ cls: 'polyglot-flash-say', attr: { lang: kind === 'japanese' ? 'ja' : 'en' } });
             say.createSpan({ text: kind === 'japanese' ? (item as JapaneseVocabularyItem).japaneseText : (item as EnglishVocabularyItem).word });
