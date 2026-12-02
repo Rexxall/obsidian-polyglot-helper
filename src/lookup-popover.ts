@@ -83,7 +83,7 @@ export class LookupPopover {
         const full = acts.createEl('button', { cls: 'polyglot-link', text: tr('完整词条 →', 'Full entry →') });
         full.addEventListener('click', () => {
             this.close();
-            void this.plugin.openFullEntry(this.word, this.japanese, this.file);
+            void this.plugin.openFullEntry(this.word, this.japanese, this.file, this.sentence);
         });
         acts.createSpan({ cls: 'polyglot-pop-src' });
 

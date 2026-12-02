@@ -4,6 +4,7 @@ import { HistoryItem } from "./types";
 import { getFromCache, saveToCache } from './cache';
 import { ReviewSession, sourceNote } from './review-session';
 import { parseWordCards, WordCard, CardLine } from './word-card';
+import { sentenceAround } from './lookup-popover';
 import { getAudioUrl } from './utils';
 import { createObsidianPicker } from './ui/obsidian-picker';
 
@@ -389,6 +390,19 @@ export class PolyglotHelperView extends ItemView {
     private renderWordCard(card: WordCard, result: string, historyItem: HistoryItem | undefined, compact: boolean) {
         const el = this.displayContainer.createDiv({ cls: 'polyglot-word ap-card' });
         if (compact) el.addClass('is-compact');
+        // 例句在前：从笔记里选词查的，先放那一句，词标出来；你多半想知道的是“在这句里什么意思”
+        const ctx = this.plugin.lookupContext;
+        const query = (historyItem?.query ?? this.queryInput?.getValue() ?? '').trim();
+        if (!compact && ctx && ctx.word === query) {
+            const line = el.createDiv({ cls: 'polyglot-word-context', attr: { lang: historyItem?.type === 'japanese' ? 'ja' : 'en' } });
+            const at = ctx.sentence.toLowerCase().indexOf(ctx.word.toLowerCase());
+            if (at < 0) line.setText(ctx.sentence);
+            else {
+                line.appendText(ctx.sentence.slice(0, at));
+                line.createSpan({ cls: 'polyglot-word-context-mark', text: ctx.sentence.slice(at, at + ctx.word.length) });
+                line.appendText(ctx.sentence.slice(at + ctx.word.length));
+            }
+        }
 
         const top = el.createDiv({ cls: 'polyglot-word-top' });
         top.createDiv({ cls: 'polyglot-word-head', text: card.headword });
@@ -2311,12 +2325,14 @@ export class PolyglotHelperView extends ItemView {
             }
 
             let selection: string | null = null;
+            let line = '';
 
             // 首先尝试从编辑器获取选择（编辑模式）
             const activeView = this.app.workspace.getActiveViewOfType(MarkdownView);
             if (activeView) {
                 const editor = activeView.editor;
                 selection = editor.getSelection()?.trim() || null;
+                if (selection) line = editor.getLine(editor.getCursor('from').line);
             }
 
             // 如果没有从编辑器获取到，尝试从全局选择获取（阅读模式）
@@ -2324,7 +2340,13 @@ export class PolyglotHelperView extends ItemView {
                 const globalSelection = window.getSelection();
                 if (globalSelection && globalSelection.toString().trim().length > 0) {
                     selection = globalSelection.toString().trim();
+                    line = globalSelection.anchorNode?.parentElement?.closest('p, li, td, blockquote')?.textContent ?? '';
                 }
+            }
+            // 记下这个词所在的那一句，词卡用它打头
+            if (selection && line) {
+                const sentence = sentenceAround(line, selection);
+                this.plugin.lookupContext = sentence && sentence !== selection ? { word: selection, sentence } : null;
             }
 
             if (!selection || selection.length === 0) {

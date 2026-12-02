@@ -558,7 +558,8 @@ export default class PolyglotHelper extends Plugin {
 	}
 
 	/** 查词小卡的“完整词条”：结果固定送到侧栏，不按输出位置去改笔记。 */
-	async openFullEntry(word: string, japanese: boolean, file: TFile | null) {
+	async openFullEntry(word: string, japanese: boolean, file: TFile | null, sentence = '') {
+		this.lookupContext = sentence ? { word, sentence } : null;
 		await this.activateView();
 		if (japanese) await this.processJapanese(word, false, file, undefined, { forceSidebar: true });
 		else await this.processEnglish(word, false, file, undefined, { forceSidebar: true });
@@ -1664,6 +1665,8 @@ Input text: "${inputText}"`,
 	}
 
 	private dueStatusEl: HTMLElement | null = null;
+	/** The sentence the last looked-up word sat in, so the word card can lead with it. Never saved. */
+	lookupContext: { word: string; sentence: string } | null = null;
 
 	/** 状态栏的“待复习 N”：复习、加词都会经过 saveSettings，所以在那里刷新；另每 10 分钟刷新一次以跟上到期时间。 */
 	private setupDueStatus() {
