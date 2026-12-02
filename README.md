@@ -1,19 +1,15 @@
 <p align="right"><a href="README.zh-CN.md">中文</a> · <a href="README.ja.md">日本語</a></p>
 
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/icon-dark.svg"><img src="assets/readme/icon-light.svg" width="96" height="96" alt="Polyglot Helper icon"></picture></p>
-
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
-  <img src="assets/readme/hero-light.svg" width="100%" alt="Polyglot Helper: look up a word where you read, keep it, and meet it again. A word card for 蔵書 (ぞうしょ, collection of books) with Add to word list.">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.png">
+  <img src="assets/readme/hero-light.png" width="100%" alt="Polyglot Helper: a postage stamp with a word card for 駅前 printed on it, next to a blue postmark.">
 </picture>
 
 <p align="center"><a href="https://community.obsidian.md/plugins/polyglot-helper"><b>Install from Obsidian</b></a> · <a href="https://rexxall.github.io/polyglot-helper/">See how it works</a></p>
 
-<img src="assets/readme/demo.webp" width="100%" alt="An Ithaca diary page with a Japanese paragraph about Kaede Books. In editing view, 蔵書 is selected, Quick word card is chosen from the command palette, and the card shows ぞうしょ, collection of books; (personal) library. After Add to word list, reading view underlines 蔵書, and pointing at it shows the reading and meaning, saved from that day’s note.">
-
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/cards-dark.svg">
-  <img src="assets/readme/cards-light.svg" width="100%" alt="Look up in place: reading, meaning and an example. Japanese first: knows 食べた is 食べる. Review anywhere: due reviews here, or send to Anki.">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/demo-dark.svg">
+  <img src="assets/readme/demo-light.svg" width="100%" alt="Three steps in Polyglot Helper: selecting 駅前 in a Japanese note shows its reading and meaning; today's review with the words you saved; a review card with the answer shown.">
 </picture>
 
 ## Start in three steps
