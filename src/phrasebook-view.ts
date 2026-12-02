@@ -12,6 +12,7 @@ import { errorMessage } from './shared/errors';
 export const PHRASEBOOK_VIEW_TYPE = 'polyglot-phrasebook';
 
 type Mode = 'shelf' | 'tide' | 'topics';
+type Page = 'today' | 'all';
 const keyOf = (e: SavedEntry) => `${e.kind}:${e.key}`;
 const NO_NOTE = '';
 /** A lane shows this many chips before "N more", so one huge lane does not become a wall. */
@@ -46,13 +47,15 @@ export interface PhraseGroups {
 }
 
 /**
- * The phrasebook: everything saved, three ways in. Shelf: one book per note it came from.
+ * The phrasebook opens on today (what to practise now). Everything saved, three ways in: Shelf: one book per note it came from.
  * Tide: when each comes back. Topics: grouped by what you want to say (AI, on request, cached).
  * Picking an entry updates only that entry and its detail; the page re-renders when the view or
  * the word list changes. Nothing here runs on note open.
  */
 export class PhrasebookView extends ItemView {
 	private mode: Mode = 'shelf';
+	/** It always opens on today: what to practise comes first, the whole collection is one click away. */
+	private page: Page = 'today';
 	private book: string | null = null;
 	private selected: string | null = null;
 	private body!: HTMLElement;
@@ -141,16 +144,18 @@ export class PhrasebookView extends ItemView {
 			}
 		});
 		const due = all.filter((e) => dueState(e, now).kind === 'due');
-		if (due.length) {
+		const today = this.page === 'today' && !this.query.trim();
+		if (due.length && !today) {
 			const go = tools.createEl('button', { cls: 'mod-cta polyglot-book-go', text: tr(`练今天的 ${due.length} 句`, `Practise today's ${due.length}`) });
 			go.addEventListener('click', () => void this.plugin.reviewThese(due.map((e) => e.item)));
 		}
-		this.segmented(tools);
+		this.pageSwitch(tools);
+		if (this.page === 'all') this.segmented(tools);
 		const more = tools.createEl('button', { cls: 'clickable-icon polyglot-book-more', attr: { 'aria-label': tr('加一条、导出', 'Add, export') } });
 		setIcon(more, 'more-horizontal');
 		more.addEventListener('click', (e) => this.menu(e));
 
-		this.body = root.createDiv({ cls: `polyglot-book-body is-${this.query.trim() ? 'search' : this.mode}` });
+		this.body = root.createDiv({ cls: `polyglot-book-body is-${this.query.trim() ? 'search' : today ? 'today' : this.mode}` });
 		this.main = this.body.createDiv({ cls: 'polyglot-book-main' });
 		this.detail = this.body.createDiv({ cls: 'polyglot-book-detail', attr: { 'aria-live': 'polite', 'aria-label': tr('详情', 'Details') } });
 		if (!all.length) {
@@ -158,6 +163,7 @@ export class PhrasebookView extends ItemView {
 			return;
 		}
 		if (this.query.trim()) this.renderSearch(all);
+		else if (today) this.renderToday(all, now);
 		else if (this.mode === 'shelf') this.renderShelf(all);
 		else if (this.mode === 'tide') this.renderTide(all, now);
 		else this.renderTopics(all);
@@ -224,6 +230,77 @@ export class PhrasebookView extends ItemView {
 				go(items[(i + (e.key === 'ArrowRight' ? 1 : items.length - 1)) % items.length][0]);
 			});
 		});
+	}
+
+	/** Today or everything. The three ways of looking at everything sit next to it only when it is open. */
+	private pageSwitch(parent: HTMLElement) {
+		const seg = parent.createDiv({ cls: 'polyglot-book-seg', attr: { role: 'radiogroup', 'aria-label': tr('看什么', 'Show') } });
+		const items: [Page, string][] = [['today', tr('今天', 'Today')], ['all', tr('全部', 'All')]];
+		const go = (page: Page) => {
+			if (this.page === page) return;
+			this.page = page;
+			this.selected = null;
+			this.query = '';
+			this.render();
+			this.contentEl.querySelector<HTMLElement>('.polyglot-book-page-btn[aria-checked="true"]')?.focus();
+		};
+		items.forEach(([page, label], i) => {
+			const on = this.page === page;
+			const btn = seg.createEl('button', { cls: 'polyglot-book-seg-btn polyglot-book-page-btn', text: label, attr: { role: 'radio', 'aria-checked': String(on), tabindex: on ? '0' : '-1' } });
+			btn.addEventListener('click', () => go(page));
+			btn.addEventListener('keydown', (e) => {
+				if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+				e.preventDefault();
+				go(items[1 - i][0]);
+			});
+		});
+	}
+
+	/* ---------- Today: one page, what to practise now ---------- */
+
+	private renderToday(all: SavedEntry[], now: number) {
+		const due = all
+			.filter((e) => dueState(e, now).kind === 'due')
+			.sort((a, b) => Number(b.produce) - Number(a.produce) || (a.nextReview ?? 0) - (b.nextReview ?? 0));
+		const d = new Date(now);
+		const page = this.main.createDiv({ cls: 'polyglot-today' });
+		page.createDiv({
+			cls: 'polyglot-today-date',
+			text: [tr(`${d.getMonth() + 1} 月 ${d.getDate()} 日`, d.toLocaleDateString('en', { month: 'short', day: 'numeric' })), due.length ? tr(`今天 ${due.length} 句`, `${due.length} today`) : tr('今天练完了', 'All done today')].join(' · '),
+		});
+		const hero = due[0] ?? this.nextUp(all, now);
+		if (hero) {
+			const card = page.createDiv({ cls: due.length ? 'polyglot-today-hero' : 'polyglot-today-hero is-rest' });
+			if (!due.length) card.createDiv({ cls: 'polyglot-today-kicker', text: tr(`下一句 · ${whenText(hero)}`, `Next · ${whenText(hero)}`) });
+			renderForeign(card, hero, 'polyglot-today-foreign');
+			const meta = [hero.native, hero.note].filter(Boolean).join(' · ');
+			if (meta) card.createDiv({ cls: 'polyglot-today-native', text: meta });
+			if (hero.context && !same(hero.context, hero.native)) card.createDiv({ cls: 'polyglot-today-context', text: `“${hero.context}”` });
+			const acts = card.createDiv({ cls: 'polyglot-today-acts' });
+			if (due.length) {
+				const go = acts.createEl('button', { cls: 'mod-cta', text: tr(`练这 ${due.length} 句`, `Practise these ${due.length}`) });
+				go.addEventListener('click', () => void this.plugin.reviewThese(due.map((e) => e.item)));
+			}
+			const file = hero.note ? this.app.metadataCache.getFirstLinkpathDest(hero.note, '') : null;
+			if (file instanceof TFile) this.action(acts, 'file-text', tr('看原文', 'Open source'), () => void this.openAt(file, hero));
+		}
+		if (due.length > 1) this.rows(page, due.slice(1));
+		const later = all.filter((e) => dueState(e, now).kind === 'later').length;
+		const learned = all.filter((e) => e.mastered).length;
+		const rest = page.createEl('button', { cls: 'polyglot-today-rest' });
+		rest.createSpan({ text: [tr(`还有 ${later} 句没到期`, `${later} not due yet`), learned ? tr(`${learned} 句记住了`, `${learned} learned`) : ''].filter(Boolean).join(' · ') });
+		setIcon(rest.createSpan({ cls: 'polyglot-today-rest-icon', attr: { 'aria-hidden': 'true' } }), 'chevron-right');
+		rest.addEventListener('click', () => {
+			this.page = 'all';
+			this.mode = 'tide';
+			this.render();
+		});
+	}
+
+	/** Nothing due: the one that comes back soonest, so the page still shows something to read. */
+	private nextUp(all: SavedEntry[], now: number): SavedEntry | null {
+		const later = all.filter((e) => dueState(e, now).kind === 'later').sort((a, b) => (a.nextReview ?? 0) - (b.nextReview ?? 0));
+		return later[0] ?? null;
 	}
 
 	/* ---------- A. Shelf: a book per note ---------- */

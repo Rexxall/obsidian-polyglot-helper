@@ -2017,6 +2017,28 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-pick-entry-row:focus-visib
 .polyglot-chip-more { display: flex; flex-direction: column; gap: 8px; padding: 2px 9px 10px; border-top: 1px solid var(--pg-book-line); margin: 0 0 0; padding-top: 9px; }
 .polyglot-book .polyglot-lane-list button:not(.clickable-icon):not(.pg-outrank).polyglot-lane-more { height: auto; padding: 4px 0; border: 0; background: none; box-shadow: none; color: var(--pg-margin-2); font-size: var(--font-ui-smaller); cursor: pointer; }
 .polyglot-book .polyglot-lane-list button:not(.clickable-icon):not(.pg-outrank).polyglot-lane-more:hover { color: var(--text-normal); text-decoration: underline; }
+/* The call to action keeps its fill even under snippets that turn every button into an outline. */
+.polyglot-book button:not(.clickable-icon):not(.pg-outrank).mod-cta { background: var(--interactive-accent); color: var(--text-on-accent); box-shadow: none; }
+.polyglot-book button:not(.clickable-icon):not(.pg-outrank).mod-cta:hover { background: var(--interactive-accent-hover); }
+.polyglot-today .polyglot-book-rows { grid-template-columns: minmax(0, 1fr); }
+/* Today: a page to read, not a dashboard. The first due phrase large, the rest as rows, everything else one line away. */
+.polyglot-today { display: flex; flex-direction: column; gap: 14px; max-width: 680px; }
+.polyglot-today-date { font-size: var(--font-ui-smaller); color: var(--pg-margin-2); letter-spacing: 0.06em; font-variant-numeric: tabular-nums; }
+.polyglot-today-hero { display: flex; flex-direction: column; gap: 6px; padding-bottom: 18px; border-bottom: 1px solid var(--pg-book-line); }
+.polyglot-today-kicker { font-size: var(--font-ui-smaller); color: var(--pg-margin-2); }
+.polyglot-today-foreign { font: var(--font-semibold) 1.65em / 2 var(--pg-word, var(--font-text)); color: var(--text-normal); overflow-wrap: anywhere; text-wrap-style: pretty; }
+.polyglot-today-hero.is-rest .polyglot-today-foreign { font-size: 1.35em; color: var(--pg-margin-2); }
+.polyglot-today-native { font-size: var(--font-ui-medium); color: var(--pg-margin-2); }
+.polyglot-today-context { font-size: var(--font-ui-small); line-height: 1.6; color: var(--pg-margin-3); text-wrap-style: pretty; }
+.polyglot-today-acts { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 8px; }
+.polyglot-book button:not(.clickable-icon):not(.pg-outrank).polyglot-today-rest {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: auto; padding: 10px 2px;
+  border: 0; border-top: 1px solid var(--pg-book-line); border-radius: 0; background: none; box-shadow: none;
+  font-size: var(--font-ui-small); color: var(--pg-margin-2); cursor: pointer; text-align: start;
+}
+.polyglot-book button:not(.clickable-icon):not(.pg-outrank).polyglot-today-rest:hover { color: var(--text-normal); }
+.polyglot-today-rest-icon { display: inline-flex; color: var(--pg-margin-3); }
+.polyglot-today-rest-icon svg { width: 14px; height: 14px; }
 .polyglot-book-body.is-tide { grid-template-columns: minmax(0, 1fr); }
 .polyglot-book-body.is-tide .polyglot-book-detail { display: none; }
 .polyglot-book-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
