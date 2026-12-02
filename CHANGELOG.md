@@ -17,6 +17,7 @@
 - Settings, notices and the cache cleanup no longer start their text with emoji.
 - Readings now sit small over the kanji instead of a second line of kana. A reading at the start of a line starts flush with it, and neighbouring readings keep apart without a wide gap.
 - Plugin buttons keep their shape in themes that draw buttons as pills.
+- Dialogs set their own text colour, so a theme can no longer leave dark text on a dark background.
 - Saying cards export to Spaced Repetition and Anki the right way round, with your words and the sentence on the front.
 - Adding words no longer fails on a word list saved without daily statistics.
 
