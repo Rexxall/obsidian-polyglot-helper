@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.13.0
 
 - **Learn to say it.** Run **Learn to say it from this note** (or press the row on the Learn page) and the AI reads the note and picks 5–8 phrases worth learning to say in Japanese or English, up to 12 in a long note. Each comes with the natural way to say it, the reading, one line on why (usually what a word-for-word translation gets wrong) and a link back to its sentence. It runs in the **Phrases in this note** side panel, not over the note: keep reading and writing while the AI reads, jump to a sentence without losing the list, and switch notes without losing the picks. Tick the ones you want and they become saying cards: in review you see your own words and the sentence first, say it, then flip. Phrases already in your word list are skipped; adding one again merges.
 - The note is sent to your AI service only when you press Start. The first run says what is sent: the selection, or the body up to 6,000 characters without frontmatter, code blocks and `%%` comments. A long note is read from the paragraph the cursor is in.
@@ -9,10 +9,14 @@
 - **Phrases in this note**, a side panel next to the note you are in: the sayings and words you saved from it, with when each comes back. Point at one (or move to it with the arrow keys) and its sentence lights up in the note; Enter or a click goes there.
 - **How do I say…** Type in the panel's box, or run **Find a phrase I saved**, in your own words or the other language: it searches everything you saved, 告别过去 finds 完成与过去的告别, and Enter puts the phrase into the note. If it was due, the notice asks whether you recalled it yourself before counting a review. When nothing is saved, it offers to look up the Japanese. **Practise N from this note** reviews just that note's due cards.
 - **Phrasebook**, a tab with everything you saved, three ways in: **Shelf** (a book per note it came from; the thicker the spine, the more it gave you), **Tide** (lanes from due to learned) and **Topics** (the AI groups phrases by what you want to say, only when you press Group; the groups are kept). Pick one to see it in full with its sentence and source; in Tide a phrase opens in place. **Practise today's N** at the top starts review from any view. Keyboard: arrow keys switch views.
-- **The phrasebook is the one word list.** Search it, edit or delete an entry (from its detail, with a confirmation), add one by hand; exports to flashcard notes and Anki sit in its ⋯ menu. The old *management panel* and *word list* views are gone: the ribbon's book icon, *Open the phrasebook* and review's menu all open the phrasebook, and their tabs close on start.
+- **The phrasebook is the one word list.** Search it, edit or delete an entry (from its detail, with a confirmation), add one by hand; exports to flashcard notes and Anki sit in its ⋯ menu. The old *management panel* and *word list* views are gone: a new ribbon icon, *Open the phrasebook* and review's menu all open the phrasebook, and their tabs close on start.
 - **Add to word list** (command) now puts the word in the real word list, so it comes up in review. Words saved by the old command, which review never saw, move over on first start.
+- **Today** is where the phrasebook opens: the first due phrase large with its sentence, the rest below, each one click from review or its note. A very long phrase is set a size smaller.
+- Saying cards show your sentence with a gap where the phrase goes; flipping fills it in.
+- The word card leads with the sentence you were reading, the word marked in it. List dashes, bold and link brackets from the note are left out of that sentence, and a Japanese sentence is shown as Japanese.
 - Settings, notices and the cache cleanup no longer start their text with emoji.
-- Readings now sit small over the kanji instead of a second line of kana.
+- Readings now sit small over the kanji instead of a second line of kana. A reading at the start of a line starts flush with it, and neighbouring readings keep apart without a wide gap.
+- Plugin buttons keep their shape in themes that draw buttons as pills.
 - Saying cards export to Spaced Repetition and Anki the right way round, with your words and the sentence on the front.
 - Adding words no longer fails on a word list saved without daily statistics.
 

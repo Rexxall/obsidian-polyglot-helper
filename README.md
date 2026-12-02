@@ -46,6 +46,8 @@ Something not working? [Copy a fix-it prompt](docs/troubleshooting.md) for your 
 - **Japanese:** kana reading, meaning, examples from Jisho and Tatoeba, related words, and speech from OpenAI, Gemini or Youdao.
 - **Quick translation** of a selection into Chinese or Japanese.
 - **Learn to say it:** run it on a note in your own language and the AI picks 5–8 phrases worth learning to say in Japanese or English (up to 12 in a long note), each with the natural way to say it, the reading and a line on why, linked back to its sentence. Tick the ones you want; they become saying cards: in review you see your own words and the sentence first, say it, then flip.
+- **Phrasebook:** everything you saved, in one tab. It opens on **Today**, the first due phrase large with its sentence; **Shelf** groups phrases by the note they came from, **Tide** by how close they are to learned, **Topics** by what you want to say. Search, edit, delete or add entries there. Readings sit small over the kanji.
+- **Phrases in this note:** a side panel with what you saved from the note you are in; point at one and its sentence lights up. Type in its box, or run **Find a phrase I saved**, to find a saved phrase in either language and put it into the note.
 - **Where results go:** the side panel, the selection, the end of the note, a new note or a fixed file, with separate paths per language.
 - **Word list:** one click adds a word with the note and sentence it came from; adding it again merges. Review on a schedule you can change (default 1, 3, 7, 14, 30, 90, 180 days); the status bar shows how many are due.
 - **Several meanings:** adding a word you already saved lets you put this sentence under an existing meaning or keep it as a new one, reviewed on its own.
