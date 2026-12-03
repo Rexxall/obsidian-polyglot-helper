@@ -22,6 +22,12 @@
 
 Something not working? [Copy a fix-it prompt](docs/troubleshooting.md) for your AI assistant.
 
+## Use it from your AI agent
+
+[`skills/polyglot-helper/`](skills/polyglot-helper/) contains the commands and file formats your agent can use.
+Copy the folder into `~/.claude/skills/` for Claude Code or `~/.codex/skills/` for Codex.
+Enable **Settings → General → Command line interface** in Obsidian Desktop.
+
 ## Everything else
 
 <details>

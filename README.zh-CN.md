@@ -28,6 +28,12 @@
 
 遇到问题？[复制一段排查提示词](docs/troubleshooting.zh-CN.md) 给你的 AI 助手。
 
+## 让你的 AI agent 调用
+
+[`skills/polyglot-helper/`](skills/polyglot-helper/) 说明了 agent 可以调用的命令和读写的文件格式。
+把这个文件夹复制到 Claude Code 的 `~/.claude/skills/` 或 Codex 的 `~/.codex/skills/`。
+在 Obsidian 桌面版的「设置 → 通用」中启用命令行界面。
+
 ## 其余内容
 
 <details>
