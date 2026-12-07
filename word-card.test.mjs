@@ -83,3 +83,12 @@ test('Japanese result keeps ruby, labels and line audio; several words make seve
 test('text without a heading is left to the plain renderer', () => {
   assert.equal(parseWordCards('just some text').length, 0);
 });
+
+test('the review card asks about a saved sentence, taking turns and preferring ones with the word', () => {
+  const { cueSentence } = load('src/review-session.ts');
+  const examples = ['We deliberated for hours.', 'The committee will deliberate before announcing.', 'A slow day.'];
+  assert.equal(cueSentence(examples, 'deliberate', 0), 'We deliberated for hours.');
+  assert.equal(cueSentence(examples, 'deliberate', 1), 'The committee will deliberate before announcing.');
+  assert.equal(cueSentence(['A slow day.', 'Another one.'], 'deliberate', 3), 'Another one.');
+  assert.equal(cueSentence([], 'deliberate', 0), undefined);
+});

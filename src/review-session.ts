@@ -205,9 +205,23 @@ export class ReviewSession {
             play.addEventListener('click', fire(() => this.play(item, kind)));
         }
         if (reading) card.createDiv({ cls: 'polyglot-flash-reading', text: kind === 'japanese' ? reading : `/${reading.replace(/^\/|\/$/g, '')}/` });
-        // 同一个词存了几个义项：正面给出原句，问的是这句里的意思
-        this.cueShown = kind !== 'legacy' && !!item.examples?.[0] && this.tracker.hasOtherSenses(item);
-        if (this.cueShown) card.createDiv({ cls: 'polyglot-flash-example', text: item.examples?.[0] });
+        // 正面给出读到它的原句、标出这个词，问的是“它在这里什么意思”；存了几句就轮着用，不背住某一句
+        const sentence = kind !== 'legacy' ? cueSentence(item.examples ?? [], front, item.reviewCount || 0) : undefined;
+        this.cueShown = !!sentence;
+        if (sentence) {
+            card.addClass('has-sentence');
+            const line = card.createDiv({ cls: 'polyglot-flash-sentence', attr: { lang: kind === 'japanese' ? 'ja' : 'en' } });
+            const at = sentence.toLowerCase().indexOf(front.toLowerCase());
+            if (at < 0) line.setText(sentence);
+            else {
+                // The whole word as it stands in the sentence ("deliberated", not "deliberate" + "d").
+                let end = at + front.length;
+                while (end < sentence.length && /[\p{L}\p{M}'’-]/u.test(sentence[end]) && kind !== 'japanese') end++;
+                line.appendText(sentence.slice(0, at));
+                line.createEl('mark', { text: sentence.slice(at, end) });
+                line.appendText(sentence.slice(end));
+            }
+        }
 
         const answer = card.createDiv({ cls: 'polyglot-flash-answer' });
         const reveal = answer.createEl('button', { text: tr('显示答案', 'Show answer'), cls: 'polyglot-secondary' });
@@ -434,4 +448,16 @@ function appendMarked(parent: HTMLElement, text: string, mark: string) {
 
 function isProduce(item: AnyItem): item is JapaneseVocabularyItem | EnglishVocabularyItem {
     return (item as JapaneseVocabularyItem).direction === 'produce';
+}
+
+/**
+ * The sentence the card asks about: one of the saved examples, taking turns by how often the word has
+ * been reviewed, preferring sentences that contain the word itself.
+ */
+export function cueSentence(examples: readonly string[], word: string, turn: number): string | undefined {
+	const usable = examples.map((example) => example.trim()).filter(Boolean);
+	if (!usable.length) return undefined;
+	const containing = usable.filter((example) => example.toLowerCase().includes(word.toLowerCase()));
+	const pool = containing.length ? containing : usable;
+	return pool[((turn % pool.length) + pool.length) % pool.length];
 }
