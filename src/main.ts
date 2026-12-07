@@ -48,6 +48,7 @@ import { collectCards, toAnkiText, toFlashcardNote } from './vocab-export';
 import { ankiConnectInvoke, syncToAnki } from './anki-connect';
 import { WordHighlight } from './word-highlight';
 import { ensureIds } from './vocab-senses';
+import { moveOldVocabulary } from './old-vocab-migration';
 
 import { fire } from './shared/fire';
 import { errorMessage } from './shared/errors';
@@ -1975,17 +1976,24 @@ Input text: "${inputText}"`,
 		this.app.workspace.trigger('polyglot-settings-change');
 	}
 
-	/** 旧版“词汇库”存在 simpleVocabulary 里，复习看不到；启动时搬进正式词表，搬完清空。 */
+	/**
+	 * 旧版“词汇库”存在 simpleVocabulary 里，复习看不到；启动时搬进正式词表。收藏、添加日期、复习次数照搬，
+	 * 和正式词表释义不同的词另存一个义项。清空前把旧表原样备份到插件文件夹，搬完只保存一次，也不改学习追踪开关。
+	 */
 	private async moveOldSimpleVocabulary(): Promise<void> {
 		const old = this.settings.simpleVocabulary;
 		if (!old || !Object.keys(old).length) return;
-		this.settings.enableLearningTracker = true;
-		for (const item of Object.values(old)) {
-			if (!item?.word) continue;
-			if (/[\u3040-\u30ff\u3400-\u9fff]/.test(item.word)) await this.learningTracker.addJapaneseVocabularyItem(item.word, item.word, '', item.translation || '', item.notes || '');
-			else await this.learningTracker.addEnglishVocabularyItem(item.word, item.translation || '', '', '', [], item.notes || '');
-		}
+		const backup = `${this.manifest.dir}/old-word-list-backup-${new Date().toISOString().slice(0, 10)}.json`;
+		await this.app.vault.adapter.write(backup, JSON.stringify(old, null, 2));
+		const moved = moveOldVocabulary(old, this.settings.englishVocabItems, this.settings.japaneseVocabItems);
 		this.settings.simpleVocabulary = {};
 		await this.saveSettings();
+		new Notice(
+			tr(
+				`旧词汇库的 ${moved.moved} 个词已搬进说法本${moved.extraMeanings ? `，其中 ${moved.extraMeanings} 个和已有释义不同，另存为第二个义项` : ''}。原表备份在插件文件夹。`,
+				`Moved ${moved.moved} words from the old word list into the phrasebook${moved.extraMeanings ? `; ${moved.extraMeanings} with a different meaning were kept as a second meaning` : ''}. A backup of the old list is in the plugin folder.`,
+			),
+			10000,
+		);
 	}
 }
