@@ -35,11 +35,11 @@ export function moveOldVocabulary(
 		const translation = item.translation?.trim() || '';
 		const notes = item.notes?.trim() || '';
 		const same = senseKeys(store, base).find((key) => {
-			const existing = store[key]!.translation?.trim() || '';
+			const existing = store[key].translation?.trim() || '';
 			return !existing || !translation || existing === translation;
 		});
 		if (same) {
-			const entry = store[same]!;
+			const entry = store[same];
 			if (!entry.translation && translation) entry.translation = translation;
 			if (notes && !(entry.notes || '').includes(notes)) entry.notes = entry.notes ? `${entry.notes}\n${notes}` : notes;
 			entry.reviewCount = Math.max(entry.reviewCount || 0, item.reviewCount || 0);
@@ -68,8 +68,8 @@ export function moveOldVocabulary(
 			isFavorite: item.isFavorite || undefined,
 		};
 		store[key] = isJapanese
-			? ({ ...common, originalText: word, japaneseText: word, reading: '' } as JapaneseVocabularyItem)
-			: ({ ...common, word } as EnglishVocabularyItem);
+			? ({ ...common, originalText: word, japaneseText: word, reading: '' })
+			: ({ ...common, word });
 		result.moved++;
 	}
 	return result;
