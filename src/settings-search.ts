@@ -94,6 +94,8 @@ export const SETTINGS_SEARCH_TERMS: string[] = [
 	'Note CSS class',
 	'数字用衬线',
 	'Serif numbers',
+	'复习卡面',
+	'Review card face',
 	'Anki 牌组',
 	'Anki deck',
 	'启用学习进度追踪',

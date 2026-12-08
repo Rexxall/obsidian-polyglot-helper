@@ -65,6 +65,7 @@ export interface PolyglotHelperSettings {
 	showDueInStatusBar?: boolean; // 状态栏显示待复习数，点一下进复习
 	vocabExportFolder?: string; // 词库导出（闪卡笔记、Anki 文本）所在文件夹
 	serifNumbers?: boolean; // 复习卡上的“到期”数字用 Didot 斜体，默认开
+	reviewCardFace?: 'word' | 'sentence'; // 复习卡正面：单词（默认，和旧版一样）或读到它的原句
 	noteCssClass?: string; // 写进插件新建笔记（词条文件、固定记录文件）的 cssclasses，留空不加
 	highlightSavedWords?: boolean; // 阅读视图里给词库里的词加下划线，悬停看释义
 	ankiDeck?: string; // “发送到 Anki”放进的牌组

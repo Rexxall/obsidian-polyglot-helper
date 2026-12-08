@@ -71,3 +71,10 @@ test('replacing a multi-line selection keeps the text after it', () => {
   const single = utils.replaceSelectionInText('hello world', { from: { line: 0, ch: 6 }, to: { line: 0, ch: 11 } }, 'there');
   assert.equal(single, 'hello there');
 });
+
+test('the review card keeps the word face unless the sentence face is chosen; old settings get the word face', () => {
+  const main = load('src/main.ts', obsidianStub(async () => ({})));
+  assert.equal(main.freshDefaultSettings().reviewCardFace, 'word');
+  // A data.json saved before the setting existed loads as Object.assign(defaults, stored).
+  assert.equal(Object.assign(main.freshDefaultSettings(), { serifNumbers: false }).reviewCardFace, 'word');
+});

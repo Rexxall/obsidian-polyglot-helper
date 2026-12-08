@@ -92,3 +92,38 @@ test('the review card asks about a saved sentence, taking turns and preferring o
   assert.equal(cueSentence(['A slow day.', 'Another one.'], 'deliberate', 3), 'Another one.');
   assert.equal(cueSentence([], 'deliberate', 0), undefined);
 });
+
+test('the word face shows the word, with the first sentence only for a word with several meanings', () => {
+  const { reviewCue } = load('src/review-session.ts');
+  const examples = ['A slow day.', 'We deliberated for hours.'];
+  let asked = 0;
+  const oneMeaning = () => { asked++; return false; };
+  assert.equal(reviewCue('word', examples, 'deliberate', 1, oneMeaning), undefined);
+  assert.equal(reviewCue(undefined, examples, 'deliberate', 1, oneMeaning), undefined);
+  assert.deepEqual({ ...reviewCue('word', examples, 'deliberate', 1, () => true) }, { text: 'A slow day.', asSentence: false });
+  assert.equal(reviewCue('word', [], 'deliberate', 0, () => { asked++; return true; }), undefined);
+  assert.equal(asked, 2, 'senses are only looked up when there is a sentence to show');
+});
+
+test('the sentence face leads with a saved sentence, and falls back to the word when none is saved', () => {
+  const { reviewCue } = load('src/review-session.ts');
+  const examples = ['A slow day.', 'We deliberated for hours.'];
+  assert.deepEqual({ ...reviewCue('sentence', examples, 'deliberate', 0, () => false) }, { text: 'We deliberated for hours.', asSentence: true });
+  assert.equal(reviewCue('sentence', [], 'deliberate', 0, () => true), undefined);
+  assert.equal(reviewCue('sentence', ['  '], 'deliberate', 0, () => true), undefined);
+});
+
+test('the word is marked where it starts a word, to the end of that word, never inside another word', () => {
+  const { findWordIn, cueSentence } = load('src/review-session.ts');
+  const mark = (s, w, ja = false) => { const at = findWordIn(s, w, ja); return at && s.slice(at[0], at[1]); };
+  assert.equal(mark('We deliberated for hours.', 'deliberate'), 'deliberated');
+  assert.equal(mark('The exact figure. Then act.', 'act'), 'act');
+  assert.equal(mark('An exact figure.', 'act'), undefined);
+  assert.equal(mark('Deliberate, then decide.', 'deliberate'), 'Deliberate');
+  assert.equal(mark("the 'queue'", 'queue'), 'queue');
+  assert.equal(mark('a well-known fact', 'well'), 'well-known');
+  assert.equal(mark('C++ (and C) are old.', 'C++'), 'C++');
+  assert.equal(mark('会議で発表する予定です。', '発表', true), '発表');
+  // Preferring sentences with the word uses the same rule: "exact" does not count for "act".
+  assert.equal(cueSentence(['An exact figure.', 'Act now.'], 'act', 0), 'Act now.');
+});

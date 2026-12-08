@@ -205,21 +205,23 @@ export class ReviewSession {
             play.addEventListener('click', fire(() => this.play(item, kind)));
         }
         if (reading) card.createDiv({ cls: 'polyglot-flash-reading', text: kind === 'japanese' ? reading : `/${reading.replace(/^\/|\/$/g, '')}/` });
-        // 正面给出读到它的原句、标出这个词，问的是“它在这里什么意思”；存了几句就轮着用，不背住某一句
-        const sentence = kind !== 'legacy' ? cueSentence(item.examples ?? [], front, item.reviewCount || 0) : undefined;
-        this.cueShown = !!sentence;
+        // 卡面默认是单词（和以前一样，一词多义时下面给一句原句）；设置里选“原句”时，正面给出读到它的原句、标出这个词，
+        // 问的是“它在这里什么意思”，存了几句就轮着用，不背住某一句
+        const cue = kind !== 'legacy'
+            ? reviewCue(this.plugin.settings.reviewCardFace, item.examples ?? [], front, item.reviewCount || 0, () => this.tracker.hasOtherSenses(item))
+            : undefined;
+        this.cueShown = !!cue;
+        if (cue && !cue.asSentence) card.createDiv({ cls: 'polyglot-flash-example', text: cue.text });
+        const sentence = cue?.asSentence ? cue.text : undefined;
         if (sentence) {
             card.addClass('has-sentence');
             const line = card.createDiv({ cls: 'polyglot-flash-sentence', attr: { lang: kind === 'japanese' ? 'ja' : 'en' } });
-            const at = sentence.toLowerCase().indexOf(front.toLowerCase());
-            if (at < 0) line.setText(sentence);
+            const span = findWordIn(sentence, front, kind === 'japanese');
+            if (!span) line.setText(sentence);
             else {
-                // The whole word as it stands in the sentence ("deliberated", not "deliberate" + "d").
-                let end = at + front.length;
-                while (end < sentence.length && /[\p{L}\p{M}'’-]/u.test(sentence[end]) && kind !== 'japanese') end++;
-                line.appendText(sentence.slice(0, at));
-                line.createEl('mark', { text: sentence.slice(at, end) });
-                line.appendText(sentence.slice(end));
+                line.appendText(sentence.slice(0, span[0]));
+                line.createEl('mark', { text: sentence.slice(span[0], span[1]) });
+                line.appendText(sentence.slice(span[1]));
             }
         }
 
@@ -450,6 +452,28 @@ function isProduce(item: AnyItem): item is JapaneseVocabularyItem | EnglishVocab
     return (item as JapaneseVocabularyItem).direction === 'produce';
 }
 
+export type ReviewCardFace = 'word' | 'sentence';
+
+/**
+ * What the front of a word card shows under the word. On the default word face, as before 1.14: the first
+ * saved sentence, only when the word has more than one meaning, as a small hint. On the sentence face: a saved
+ * sentence (see cueSentence) that leads the card with the word marked in it. Undefined: the word alone.
+ */
+export function reviewCue(
+	face: ReviewCardFace | undefined,
+	examples: readonly string[],
+	word: string,
+	turn: number,
+	hasOtherSenses: () => boolean,
+): { text: string; asSentence: boolean } | undefined {
+	if (face === 'sentence') {
+		const text = cueSentence(examples, word, turn);
+		return text ? { text, asSentence: true } : undefined;
+	}
+	const first = examples[0];
+	return first && hasOtherSenses() ? { text: first, asSentence: false } : undefined;
+}
+
 /**
  * The sentence the card asks about: one of the saved examples, taking turns by how often the word has
  * been reviewed, preferring sentences that contain the word itself.
@@ -457,7 +481,31 @@ function isProduce(item: AnyItem): item is JapaneseVocabularyItem | EnglishVocab
 export function cueSentence(examples: readonly string[], word: string, turn: number): string | undefined {
 	const usable = examples.map((example) => example.trim()).filter(Boolean);
 	if (!usable.length) return undefined;
-	const containing = usable.filter((example) => example.toLowerCase().includes(word.toLowerCase()));
+	const japanese = JAPANESE_TEXT.test(word);
+	const containing = usable.filter((example) => findWordIn(example, word, japanese));
 	const pool = containing.length ? containing : usable;
 	return pool[((turn % pool.length) + pool.length) % pool.length];
+}
+
+const JAPANESE_TEXT = /[\u3040-\u30ff\u3400-\u9fff]/;
+const LETTER = /[\p{L}\p{M}]/u;
+
+/**
+ * Where the word stands in the sentence, as [start, end). English: starting at a word boundary, so "act" is
+ * not found inside "exact", and running to the end of that word ("deliberated", not "deliberate" + "d").
+ * Japanese has no spaces: the plain match.
+ */
+export function findWordIn(sentence: string, word: string, japanese: boolean): [number, number] | undefined {
+	if (!word) return undefined;
+	if (japanese) {
+		const at = sentence.indexOf(word);
+		return at < 0 ? undefined : [at, at + word.length];
+	}
+	const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	const match = new RegExp(`(?<![\\p{L}\\p{M}])${escaped}[\\p{L}\\p{M}'’-]*`, 'iu').exec(sentence);
+	if (!match) return undefined;
+	let end = match.index + match[0].length;
+	// A trailing apostrophe or dash closes a quote or a clause, not the word.
+	while (end > match.index + word.length && !LETTER.test(sentence[end - 1])) end--;
+	return [match.index, end];
 }

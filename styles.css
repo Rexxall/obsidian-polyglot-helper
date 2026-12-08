@@ -1097,6 +1097,7 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-action-btn.danger:hover { 
     text-align: center;
 }
 .polyglot-flash-word { display: flex; align-items: center; gap: 10px; font: var(--font-semibold) 28px / 1.25 var(--pg-word); color: var(--pg-ink); user-select: text; }
+.polyglot-flash-word > span { min-width: 0; overflow-wrap: anywhere; }
 .polyglot-flash-reading { color: var(--pg-mute); font-size: var(--font-ui-small); }
 .polyglot-flash-answer { margin-top: 12px; width: 100%; display: flex; flex-direction: column; align-items: center; }
 .polyglot-flash-answer.is-shown {
@@ -1111,8 +1112,12 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-action-btn.danger:hover { 
 .polyglot-flash-example { color: var(--pg-ink-2); font-size: var(--font-ui-small); font-family: var(--pg-word); }
 /* The sentence the word was read in leads the card; the word itself steps back to a label. */
 .polyglot-flash.has-sentence .polyglot-flash-word { font-size: var(--font-ui-medium); color: var(--pg-ink-2); }
-.polyglot-flash-sentence { display: block; margin: 6px 0 2px; color: var(--pg-ink); font: 17px / 1.6 var(--pg-word); text-align: center; text-wrap: pretty; overflow-wrap: anywhere; user-select: text; }
+.polyglot-flash-sentence { display: block; max-width: 36em; margin: 6px 0 2px; color: var(--pg-ink); font: 17px / 1.6 var(--pg-word); text-align: center; text-wrap-style: pretty; overflow-wrap: anywhere; user-select: text; }
+.polyglot-flash-sentence:lang(ja) { line-break: strict; }
 .polyglot-flash-sentence mark { padding: 0 2px; border-radius: 4px; background: color-mix(in srgb, var(--interactive-accent) 24%, transparent); color: inherit; }
+@media (forced-colors: active) {
+  .polyglot-flash-sentence mark { background: Mark; color: MarkText; }
+}
 .polyglot-grades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 button:not(.clickable-icon):not(.pg-outrank).polyglot-grade {
     height: auto;

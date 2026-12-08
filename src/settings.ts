@@ -689,6 +689,18 @@ export class PolyglotSettingTab extends PluginSettingTab {
 				}));
 
 		new Setting(containerEl)
+			.setName(tr('复习卡面', 'Review card face'))
+			.setDesc(tr('选“原句”时，把词放回读到它的句子里考；没存句子的词仍显示单词。', 'Sentence asks about the word in the sentence you read it in; words with no saved sentence show the word.'))
+			.addDropdown(dropdown => dropdown
+				.addOption('word', tr('单词', 'Word'))
+				.addOption('sentence', tr('原句', 'Sentence'))
+				.setValue(this.plugin.settings.reviewCardFace === 'sentence' ? 'sentence' : 'word')
+				.onChange(async (value) => {
+					this.plugin.settings.reviewCardFace = value === 'sentence' ? 'sentence' : 'word';
+					await this.plugin.saveSettings();
+				}));
+
+		new Setting(containerEl)
 			.setName(tr('Anki 牌组', 'Anki deck'))
 			.setDesc(tr('命令“发送词库到 Anki”把卡片放进这个牌组。要先打开 Anki 并装好 AnkiConnect 插件；再发一次只更新改过的卡，不会重复。', 'The "Send word list to Anki" command puts cards in this deck. Anki must be open with the AnkiConnect add-on; sending again updates changed cards without duplicates.'))
 			.addText(text => text
