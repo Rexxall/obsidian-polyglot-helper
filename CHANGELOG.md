@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Review a word in the sentence you read it in.** Set **Review card face** to *Sentence* and a word card leads with a sentence you saved it from, the word marked in it (the whole form, so *deliberated* for *deliberate*), and asks what it means there. With several sentences saved, each review takes the next one, preferring those that contain the word. Words with no saved sentence show the word. The default stays *Word*, the card as before.
+- Moving the old word list (1.12.0 and earlier) now keeps each word's star, date added, last review and review count, and keeps a different meaning of a word already in the word list as a second meaning instead of dropping it. The old list is backed up to `old-word-list-backup-<date>.json` in the plugin folder before it is cleared, a second backup on the same day gets its own name, and the move is saved once. It no longer turns on learning progress tracking by itself; a notice says how many words moved.
+- A very long word no longer runs off the review card in a narrow sidebar.
+
 ## 1.13.0
 
 - **Learn to say it.** Run **Learn to say it from this note** (or press the row on the Learn page) and the AI reads the note and picks 5–8 phrases worth learning to say in Japanese or English, up to 12 in a long note. Each comes with the natural way to say it, the reading, one line on why (usually what a word-for-word translation gets wrong) and a link back to its sentence. It runs in the **Phrases in this note** side panel, not over the note: keep reading and writing while the AI reads, jump to a sentence without losing the list, and switch notes without losing the picks. Tick the ones you want and they become saying cards: in review you see your own words and the sentence first, say it, then flip. Phrases already in your word list are skipped; adding one again merges.
