@@ -24,4 +24,5 @@ pnpm-debug.log*
 voice-cache
 # Personal runtime data (API keys, query log)
 data.json
+old-word-list-backup-*.json
 polyglot-helper.log

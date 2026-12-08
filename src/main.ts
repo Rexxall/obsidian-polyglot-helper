@@ -48,7 +48,7 @@ import { collectCards, toAnkiText, toFlashcardNote } from './vocab-export';
 import { ankiConnectInvoke, syncToAnki } from './anki-connect';
 import { WordHighlight } from './word-highlight';
 import { ensureIds } from './vocab-senses';
-import { moveOldVocabulary } from './old-vocab-migration';
+import { freeBackupPath, moveOldVocabulary } from './old-vocab-migration';
 
 import { fire } from './shared/fire';
 import { errorMessage } from './shared/errors';
@@ -1984,8 +1984,12 @@ Input text: "${inputText}"`,
 	private async moveOldSimpleVocabulary(): Promise<void> {
 		const old = this.settings.simpleVocabulary;
 		if (!old || !Object.keys(old).length) return;
-		const backup = `${this.manifest.dir}/old-word-list-backup-${new Date().toISOString().slice(0, 10)}.json`;
-		await this.app.vault.adapter.write(backup, JSON.stringify(old, null, 2));
+		// No plugin folder, no backup: leave the old list where it is rather than move it without one.
+		const dir = this.manifest.dir;
+		if (!dir) return;
+		const adapter = this.app.vault.adapter;
+		const backup = await freeBackupPath(dir, new Date().toISOString().slice(0, 10), (path) => adapter.exists(path));
+		await adapter.write(backup, JSON.stringify(old, null, 2));
 		const moved = moveOldVocabulary(old, this.settings.englishVocabItems, this.settings.japaneseVocabItems);
 		this.settings.simpleVocabulary = {};
 		await this.saveSettings();

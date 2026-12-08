@@ -74,3 +74,15 @@ export function moveOldVocabulary(
 	}
 	return result;
 }
+
+/**
+ * Where the backup of the old word list goes: `old-word-list-backup-<date>.json` in the plugin folder, or
+ * `-2`, `-3`… when that name is taken, so a second move on the same day (a synced device brought the old
+ * list back) never overwrites an earlier backup.
+ */
+export async function freeBackupPath(dir: string, date: string, taken: (path: string) => Promise<boolean>): Promise<string> {
+	const base = `${dir}/old-word-list-backup-${date}`;
+	let path = `${base}.json`;
+	for (let n = 2; await taken(path); n++) path = `${base}-${n}.json`;
+	return path;
+}
