@@ -2,14 +2,14 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.png">
-  <img src="assets/readme/hero-light.png" width="100%" alt="Polyglot Helper: a postage stamp with a word card for 駅前 printed on it, next to a blue postmark.">
+  <img src="assets/readme/hero-light.png" width="100%" alt="Polyglot Helper: a postage stamp printed with a Japanese note, 駅前 selected and its word card open with the reading えきまえ, in front of a station and Add to word list; a blue postmark on the corner.">
 </picture>
 
 <p align="center"><a href="https://community.obsidian.md/plugins/polyglot-helper"><b>Install from Obsidian</b></a> · <a href="https://rexxall.github.io/polyglot-helper/">See how it works</a></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/demo-dark.svg">
-  <img src="assets/readme/demo-light.svg" width="100%" alt="Three steps in Polyglot Helper: selecting 駅前 in a Japanese note shows its reading and meaning with Add to word list; the phrasebook opens on today's due phrases, the first one large with its reading and sentence; a review card with the answer shown.">
+  <img src="assets/readme/demo-light.svg" width="100%" alt="Three steps in Polyglot Helper: selecting 駅前 in a Japanese note shows its reading and meaning with Add to word list; the phrasebook opens on today's due phrases, the first one large with its reading and sentence; a review card for timetable with its pronunciation and meaning shown.">
 </picture>
 
 ## Start in three steps

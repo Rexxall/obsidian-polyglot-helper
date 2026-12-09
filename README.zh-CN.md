@@ -2,21 +2,21 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.png">
-  <img src="assets/readme/hero-light.png" width="100%" alt="Polyglot Helper：一枚邮票，票面印着 駅前 的词卡，旁边是蓝色邮戳。">
+  <img src="assets/readme/hero-light.png" width="100%" alt="Polyglot Helper：一枚邮票，票面是一篇日文笔记，选中了 駅前，旁边弹出词卡：读音 えきまえ、意思 in front of a station 和 Add to word list 按钮；邮票一角盖着蓝色邮戳。">
 </picture>
 
 <p align="center"><a href="https://community.obsidian.md/plugins/polyglot-helper"><b>在 Obsidian 里安装</b></a> · <a href="https://rexxall.github.io/polyglot-helper/">看它怎么用</a></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/demo-dark.svg">
-  <img src="assets/readme/demo-light.svg" width="100%" alt="Polyglot Helper 的三步：在日文笔记里选中 駅前，弹出读音、意思和“加入生词本”；说法本打开就是今天该复习的说法，第一条放大，带读音和原句；复习卡翻到答案。">
+  <img src="assets/readme/demo-light.svg" width="100%" alt="Polyglot Helper 的三步：在日文笔记里选中 駅前，弹出读音、意思和 Add to word list 按钮；说法本打开就是今天该复习的说法，第一条放大，带读音和原句；复习卡翻到答案，显示 timetable 的音标和意思。">
 </picture>
 
 ## 三步上手
 
 1. 在“设置 → 第三方插件 → 浏览”里搜索 **Polyglot Helper**，安装并启用。
 2. 在笔记里选中一个词，右键选 **查词小卡**。
-3. 点 **加入生词本**。它会按时回来让你复习，以后读到它也会加下划线。
+3. 点 **收进生词本**。它会按时回来让你复习，以后读到它也会加下划线。
 
 **需要** Obsidian <!-- DOCS-SYNC:START min -->1.11.4<!-- DOCS-SYNC:END --> 或更新，<!-- DOCS-SYNC:START platform -->电脑和手机都能用<!-- DOCS-SYNC:END -->。**费用** 插件和词典不要钱，不用注册。完整词条、“本句里的意思”和“从笔记学说法”要用你自己的 AI 服务：OpenAI、Anthropic、Gemini、DeepSeek 等服务商的密钥，由服务商按用量收费，查一个词是一次很短的请求；也可以直接用电脑上已登录的 Claude Code、Codex 或 Antigravity。
 
@@ -64,8 +64,8 @@
 <td width="50%"><img src="docs/screenshots/ai-settings.png" alt="一套 AI 配置：服务商 OpenAI，还没选密钥，旁边是 Link 和 Check 按钮，模型 gpt-6-luna"><br>选服务商、从钥匙串选密钥、选模型；<b>检查</b> 会试一下这把密钥。</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/learn.png" alt="学习页：今天的复习有 10 个到期，下面是“从当前笔记学说法”和今天要复习的词"><br>学习页：今天到期的词，和从当前笔记学说法的入口。</td>
-<td width="50%"><img src="docs/screenshots/review.jpg" alt="翻面后的说法卡：中文原句的空里填上了 転入届を出す，下面是读音、为什么这么说，以及“忘了”“模糊”“记得”"><br>说法卡：先看自己写的那句话，翻面时空里填上外语说法，再按记得的程度打分。</td>
+<td width="50%"><img src="docs/screenshots/learn.png" alt="学习页：今天的复习有 10 个到期，下面是 Learn to say it from this note 一栏和今天要复习的词"><br>学习页：今天到期的词，和从当前笔记学说法的入口。</td>
+<td width="50%"><img src="docs/screenshots/review.jpg" alt="翻面后的说法卡：中文原句的空里填上了 転入届を出す，下面是读音、为什么这么说，以及 Forgot、Unsure、Knew it 三个按钮"><br>说法卡：先看自己写的那句话，翻面时空里填上外语说法，再按记得的程度打分。</td>
 </tr>
 </table>
 

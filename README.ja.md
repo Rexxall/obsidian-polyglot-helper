@@ -2,14 +2,14 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.png">
-  <img src="assets/readme/hero-light.png" width="100%" alt="Polyglot Helper：「駅前」の単語カードが刷られた切手と、青い消印。">
+  <img src="assets/readme/hero-light.png" width="100%" alt="Polyglot Helper：日本語のノートが刷られた切手。「駅前」を選んで単語カードが開き、読みの「えきまえ」、意味の in front of a station、「Add to word list」ボタンが見えます。切手の角には青い消印。">
 </picture>
 
 <p align="center"><a href="https://community.obsidian.md/plugins/polyglot-helper"><b>Obsidian からインストール</b></a> · <a href="https://rexxall.github.io/polyglot-helper/">使い方を見る</a></p>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/demo-dark.svg">
-  <img src="assets/readme/demo-light.svg" width="100%" alt="Polyglot Helper の 3 ステップ。日本語のノートで「駅前」を選ぶと、読みと意味、「Add to word list」が出ます。フレーズ帳を開くと今日復習する表現が並び、先頭の一つが読みと元の文付きで大きく表示されます。最後は答えを表示した復習カードです。">
+  <img src="assets/readme/demo-light.svg" width="100%" alt="Polyglot Helper の 3 ステップ。日本語のノートで「駅前」を選ぶと、読みと意味、「Add to word list」が出ます。フレーズ帳を開くと今日復習する表現が並び、先頭の一つが読みと元の文付きで大きく表示されます。最後は timetable の発音記号と意味まで表示した復習カードです。">
 </picture>
 
 ## 3 ステップで始める
