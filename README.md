@@ -9,7 +9,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/demo-dark.svg">
-  <img src="assets/readme/demo-light.svg" width="100%" alt="Three steps in Polyglot Helper: selecting 駅前 in a Japanese note shows its reading and meaning; today's review with the words you saved; a review card with the answer shown.">
+  <img src="assets/readme/demo-light.svg" width="100%" alt="Three steps in Polyglot Helper: selecting 駅前 in a Japanese note shows its reading and meaning with Add to word list; the phrasebook opens on today's due phrases, the first one large with its reading and sentence; a review card with the answer shown.">
 </picture>
 
 ## Start in three steps
@@ -18,7 +18,7 @@
 2. Select a word in a note, right-click and choose **Quick word card**.
 3. Press **Add to word list**. It comes back for review, and is underlined wherever you read it.
 
-**Needs** Obsidian <!-- DOCS-SYNC:START min -->1.11.4<!-- DOCS-SYNC:END -->+, <!-- DOCS-SYNC:START platform -->desktop or mobile<!-- DOCS-SYNC:END -->. **Costs** nothing for the plugin and the dictionaries, no account. Full entries and the sentence meaning use one OpenAI-compatible key of your own (DeepSeek is preset), billed by that provider; one lookup is a short request.
+**Needs** Obsidian <!-- DOCS-SYNC:START min -->1.11.4<!-- DOCS-SYNC:END -->+, <!-- DOCS-SYNC:START platform -->desktop or mobile<!-- DOCS-SYNC:END -->. **Costs** nothing for the plugin and the dictionaries, no account. Full entries, the sentence meaning and Learn to say it use an AI service of your own: a key from OpenAI, Anthropic, Gemini, DeepSeek or another provider, billed by that provider (one lookup is a short request), or Claude Code, Codex or Antigravity already signed in on your computer.
 
 Something not working? [Copy a fix-it prompt](docs/troubleshooting.md) for your AI assistant.
 
@@ -34,8 +34,8 @@ Enable **Settings → General → Command line interface** in Obsidian Desktop.
 <summary><b>First run, step by step</b></summary>
 
 1. Install and enable Polyglot Helper, then click the book icon in the left ribbon to open the side panel.
-2. Press **Load example**. It writes a short note marked as a demo (delete it whenever you like) and puts “postpone” in the lookup box.
-3. Choose or create one AI key: **Settings → Polyglot Helper → Translation and models**. DeepSeek is preset; press **Test** to check it.
+2. Press **See an example**. It writes a short note marked as a demo (delete it whenever you like) and puts “postpone” in the lookup box.
+3. In **Settings → Polyglot Helper → Translation and models**, pick a provider and a key from Obsidian's Keychain, then press **Check**.
 4. Press **Look up**. Next time, select any word in a note and look it up the same way; **Add to word list** keeps it for review.
 
 </details>
@@ -43,7 +43,7 @@ Enable **Settings → General → Command line interface** in Obsidian Desktop.
 <details>
 <summary><b>Every feature</b></summary>
 
-- **Lookup card:** select a word and run "查词小卡" (or right-click). A card opens next to the word with the reading, a short meaning, what it means in this sentence and one example.
+- **Lookup card:** select a word and run **Quick word card** (or right-click). A card opens next to the word with the reading, a short meaning, what it means in this sentence and one example.
 - **English:** definitions, phonetics, examples, collocations, etymology, idioms, slang and, if you turn it on, medical usage. Free Dictionary, Cambridge, Merriam-Webster, Urban Dictionary, Etymonline, TheFreeDictionary idioms and Tatoeba are queried in parallel, and the model merges them into one entry, staying with what the dictionaries say.
 - **Japanese:** kana reading, meaning, examples from Jisho and Tatoeba, related words, and speech from OpenAI, Gemini or Youdao.
 - **Quick translation** of a selection into Chinese or Japanese.
@@ -53,6 +53,7 @@ Enable **Settings → General → Command line interface** in Obsidian Desktop.
 - **Where results go:** the side panel, the selection, the end of the note, a new note or a fixed file, with separate paths per language.
 - **Word list:** one click adds a word with the note and sentence it came from; adding it again merges. Review on a schedule you can change (default 1, 3, 7, 14, 30, 90, 180 days); the status bar shows how many are due.
 - **Several meanings:** adding a word you already saved lets you put this sentence under an existing meaning or keep it as a new one, reviewed on its own.
+- **Review in the sentence:** set **Review card face** to *Sentence* and a word card asks what the word means in a sentence you saved it from, the word marked. Each review takes the next saved sentence; words with none show the word.
 - **Saved words while reading:** in reading view, words from your list are underlined, Japanese verbs and adjectives in any conjugated form too (食べた for 食べる); point at one for its reading and meaning.
 - **Send to Anki** in one command through the AnkiConnect add-on: new words become cards in your deck, changed ones are updated, nothing is duplicated.
 - **Export** to a Spaced Repetition flashcard note or an Anki import file. Each card has a stable id and a link back to its note, so re-exporting keeps the schedule and re-importing into Anki updates the same cards.
@@ -61,11 +62,11 @@ Enable **Settings → General → Command line interface** in Obsidian Desktop.
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/first-open.png" alt="Side panel before any AI service is set up"><br>Before setup, the panel says what is missing and offers the AI settings or an example.</td>
-<td width="50%"><img src="docs/screenshots/ai-settings.png" alt="AI configuration with provider, key, endpoint, model and a successful connection test"><br>Provider, key, endpoint and model are separate fields; <b>Test</b> says exactly what is wrong.</td>
+<td width="50%"><img src="docs/screenshots/ai-settings.png" alt="An AI configuration: provider OpenAI, no key selected yet, Link and Check buttons, model gpt-6-luna"><br>Pick a provider, a key from Obsidian's Keychain and a model; <b>Check</b> tests the key.</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/learn.png" alt="Learn page with today's due words"><br>Words you add come back on the Learn page when they are due.</td>
-<td width="50%"><img src="docs/screenshots/review.jpg" alt="Review card"><br>Review one card at a time and grade how well you knew it.</td>
+<td width="50%"><img src="docs/screenshots/learn.png" alt="Learn page: today's review with 10 due, Learn to say it from this note, and the words due today"><br>The Learn page: what is due today, and Learn to say it for the note you have open.</td>
+<td width="50%"><img src="docs/screenshots/review.jpg" alt="A saying card after the flip: the Chinese sentence with 転入届を出す filled in, its reading, why it is said that way, and Forgot, Unsure and Knew it"><br>A saying card: your own sentence, the phrase filled in when you flip it. Grade how well you knew it.</td>
 </tr>
 </table>
 
@@ -77,7 +78,7 @@ Enable **Settings → General → Command line interface** in Obsidian Desktop.
 |                                |                                                                                                                                                                                                                                                                                                       |
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | The plugin                     | Free, no account. Works on desktop and mobile with Obsidian <!-- DOCS-SYNC:START min -->1.11.4<!-- DOCS-SYNC:END --> or later.                                                                                                                                                                                                                         |
-| An AI service                  | One OpenAI-compatible key. Presets: DeepSeek (default), Qwen (通义千问), SiliconFlow (硅基流动), Kimi, Zhipu GLM (智谱), OpenRouter, OpenAI, or any compatible endpoint. Billed by that provider per use; one word lookup is a short request. **Test** costs a tiny fraction of a cent. SiliconFlow refuses even its free models while the account balance is zero. |
+| An AI service                  | One key from OpenAI, Anthropic, Gemini, DeepSeek, OpenRouter, Qwen (通义千问), Kimi, Zhipu GLM (智谱), SiliconFlow (硅基流动) or any OpenAI-compatible server, billed by that provider per use; one word lookup is a short request. Or no key: Ollama and LM Studio, or Claude Code, Codex and Antigravity signed in on this computer (desktop only). SiliconFlow refuses even its free models while the account balance is zero. |
 | Dictionaries and pronunciation | Free public sources, no key. Optional keys: Merriam-Webster (thesaurus and medical sections) and OpenAI, Gemini or Youdao for Japanese speech.                                                                                                                                                       |
 
 </details>
@@ -85,20 +86,24 @@ Enable **Settings → General → Command line interface** in Obsidian Desktop.
 <details>
 <summary><b>AI services</b></summary>
 
-Pick a provider in **Settings → Translation and models**; the endpoint and model are filled in and you choose the key. A base URL ending in `/v1` is fine.
+Each AI configuration is a provider, a key from Obsidian's Keychain (**Settings → Keychain**) and a model. Keys are kept under shared names such as `openai-api-key`, so a key saved once serves every plugin that uses that name. New configurations start on OpenAI `gpt-6-luna`; **Translation and models** also sets which configuration quick translation, English analysis, Japanese analysis and Learn to say it each use.
 
-| Provider               | Default model                     | Key                                                             |
-| ---------------------- | --------------------------------- | --------------------------------------------------------------- |
-| DeepSeek (default)     | `deepseek-flash`                  | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
-| Qwen (通义千问)        | `qwen-plus`                       | [Bailian console](https://bailian.console.aliyun.com/?apiKey=1) |
+| Provider | Recommended models | Key |
+| --- | --- | --- |
+| OpenAI | `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.1-sol` | [platform.openai.com](https://platform.openai.com/api-keys) |
+| Anthropic (Claude) | `claude-haiku-5-5`, `claude-sonnet-5-5`, `claude-opus-5-5` | [platform.claude.com](https://platform.claude.com/settings/keys) |
+| Google Gemini | `gemini-3.5-flash-lite`, `gemini-3.8-flash` | [aistudio.google.com](https://aistudio.google.com/apikey) |
+| DeepSeek | `deepseek-flash` | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
+| OpenRouter | from the provider's list | [openrouter.ai](https://openrouter.ai/keys) |
+| Qwen (通义千问) | `qwen-plus` | [Bailian console](https://bailian.console.aliyun.com/?apiKey=1) |
+| Kimi (Moonshot) | from the provider's list | [platform.moonshot.cn](https://platform.moonshot.cn/console/api-keys) |
+| Zhipu GLM (智谱) | `glm-5.3-flash`, `glm-5.3` | [open.bigmodel.cn](https://open.bigmodel.cn/usercenter/apikeys) |
 | SiliconFlow (硅基流动) | `deepseek-ai/DeepSeek-V4.1-Flash` | [cloud.siliconflow.cn](https://cloud.siliconflow.cn/account/ak) |
-| Kimi                   | `kimi-k3`                         | [platform.kimi.com](https://platform.kimi.com/console/api-keys) |
-| Zhipu GLM (智谱)       | `glm-5.3`                         | [bigmodel.cn](https://bigmodel.cn/usercenter/proj-mgmt/apikeys) |
-| OpenRouter             | `google/gemini-2.5-flash`         | [openrouter.ai](https://openrouter.ai/keys)                     |
-| OpenAI                 | `gpt-4o-mini`                     | [platform.openai.com](https://platform.openai.com/api-keys)     |
-| Custom                 | Any OpenAI-compatible endpoint    |                                                                 |
+| Ollama, LM Studio | your local models | no key |
+| Claude Code, Codex, Antigravity (agy) on this computer | the program's own models | no key; desktop only, runs under your own sign-in |
+| Other (OpenAI compatible) | any | your server's |
 
-**Test** tells these apart, each with what to do: no key yet; key rejected (401/403); no balance or quota; unknown model name; no answer in time; endpoint unreachable.
+**Check** confirms the key and lists the models it can use, with the balance where the provider shows one. **Advanced** takes a server address for a proxy or a self-hosted server. When an analysis fails, the notice names the service and the cause: no key, key rejected, out of quota, model missing, timed out, offline. On phones, Learn to say it uses the analysis configuration instead of a program on this computer.
 
 </details>
 
@@ -111,7 +116,7 @@ Pick a provider in **Settings → Translation and models**; the endpoint and mod
 | **Learn to say it:** the note text | Your AI service (the one chosen for Learn to say it, otherwise the Japanese or English analysis configuration), only when you press Start. Only the selection if there is one, otherwise the body up to 6,000 characters; frontmatter, code blocks, `%%` comments and link targets are left out. Saved phrases that occur in that text are named so they are not picked again. The first run says so before anything is sent. | Nowhere; the list stays in memory until Obsidian closes. Phrases you add go into the word list |
 | Your API keys                      | Only to the service they belong to              | In Obsidian's Keychain on this device (**Settings → Keychain**). `data.json` keeps only each key's name, such as `deepseek-api-key`, so other plugins using the same name can pick the same key. Keys do not sync with the vault; on another device you choose them once more. |
 | A program on this computer (Claude Code, Codex, Antigravity) | The program's own service, under your sign-in | **Antigravity (agy)** saves every conversation, with the text sent, in `~/.gemini/antigravity-cli`. By default the plugin deletes each one as soon as the request ends, by the id agy printed for it, and never touches your other conversations; turn off *Delete agy conversations after use* to keep them. The plugin never reads any program's sign-in data |
-| Word list and review history       | Nowhere                                         | `data.json` in the plugin folder                                                                                                                                                   |
+| Word list and review history       | Nowhere                                         | `data.json` in the plugin folder. Moving a word list from 1.12.0 or earlier first saves it as `old-word-list-backup-<date>.json` there |
 | Debug log                          | Nowhere                                         | Written only when debug mode is on; keys and looked-up text are left out                                                                                                           |
 
 **Network use.** Depending on the sections you enable, lookups go to your AI service and to dictionaryapi.dev, Cambridge Dictionary, Etymonline, Merriam-Webster (with your key), Jisho, Tatoeba, YourDictionary, WordHippo, The Free Dictionary idioms and an unofficial Urban Dictionary API. Speech uses the OpenAI, Gemini or Youdao service you pick. **Send word list to Anki** talks only to AnkiConnect on your computer (`127.0.0.1:8765`). There is no account and no server of our own.

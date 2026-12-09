@@ -5,8 +5,8 @@ Copy the prompt for your problem into your AI coding assistant (Claude, Codex or
 ```text
 Polyglot Helper's AI key test fails, or a lookup returns nothing. Help me find and fix the cause.
 You may inspect and change only <vault>/.obsidian/plugins/polyglot-helper/. If needed, read only the note I name. Do not access other plugins or notes, or change any note. Stop and ask before deleting anything.
-Check the provider, endpoint, model and selected key name in the plugin's configuration. Ask me for the exact Test or lookup error. Distinguish a missing or rejected key, no balance or quota, an unknown model, a timeout and an unreachable endpoint. Keys live in this device's Obsidian Keychain; ask me to select the key in settings, without sharing its value. For an empty dictionary section, check whether its source is enabled and whether its parser still matches the response.
-To confirm the fix, have me press Test in Settings → Polyglot Helper → Translation and models; it should show “Works” and a response time. Then have me look up “postpone” with output set to Side panel; a word card with a meaning should appear. These requests use my provider's quota. If either check fails, report the remaining error.
+Check the provider, endpoint, model and selected key name in the plugin's configuration. Ask me for the exact Check or lookup error. Distinguish a missing or rejected key, no balance or quota, an unknown model, a timeout and an unreachable endpoint. Keys live in this device's Obsidian Keychain; ask me to select the key in settings, without sharing its value. For an empty dictionary section, check whether its source is enabled and whether its parser still matches the response.
+To confirm the fix, have me press Check in Settings → Polyglot Helper → Translation and models; it should show “Key works”. Then have me look up “postpone” with output set to Side panel; a word card with a meaning should appear. These requests use my provider's quota. If either check fails, report the remaining error.
 ```
 
 ## Saved words are not underlined

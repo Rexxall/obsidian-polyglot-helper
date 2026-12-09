@@ -1,19 +1,15 @@
-<p align="right"><a href="README.zh-CN.md">中文</a> · <a href="README.ja.md">日本語</a></p>
-
-<p align="center"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/readme/icon-dark.svg"><img src="assets/readme/icon-light.svg" width="96" height="96" alt="Polyglot Helper のアイコン"></picture></p>
+<p align="right"><a href="README.md">English</a> · <a href="README.zh-CN.md">中文</a></p>
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.svg">
-  <img src="assets/readme/hero-light.svg" width="100%" alt="Polyglot Helper：読んでいる場所で単語を調べ、保存して復習します。「蔵書」の単語カードに読みの「ぞうしょ」、本のコレクションという意味、「Add to word list」ボタンが表示されています。">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/hero-dark.png">
+  <img src="assets/readme/hero-light.png" width="100%" alt="Polyglot Helper：「駅前」の単語カードが刷られた切手と、青い消印。">
 </picture>
 
 <p align="center"><a href="https://community.obsidian.md/plugins/polyglot-helper"><b>Obsidian からインストール</b></a> · <a href="https://rexxall.github.io/polyglot-helper/">使い方を見る</a></p>
 
-<img src="assets/readme/demo.webp" width="100%" alt="Kaede Books についての日本語の段落がある Ithaca の日記。編集ビューで「蔵書」を選び、コマンドパレットから「Quick word card」を選ぶと、ぞうしょ、collection of books; (personal) library のカードが出ます。「Add to word list」を押すと、閲覧ビューで「蔵書」に下線が付き、ポインタを重ねると読みと意味、保存元の日記が表示されます。">
-
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/cards-dark.svg">
-  <img src="assets/readme/cards-light.svg" width="100%" alt="その場で読み・意味・例文を確認できます。日本語の活用形に対応し、「食べた」を「食べる」として認識します。復習日が来た単語をプラグイン内で復習するか、Anki に送れます。">
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/demo-dark.svg">
+  <img src="assets/readme/demo-light.svg" width="100%" alt="Polyglot Helper の 3 ステップ。日本語のノートで「駅前」を選ぶと、読みと意味、「Add to word list」が出ます。フレーズ帳を開くと今日復習する表現が並び、先頭の一つが読みと元の文付きで大きく表示されます。最後は答えを表示した復習カードです。">
 </picture>
 
 ## 3 ステップで始める
@@ -22,7 +18,7 @@
 2. ノート内の単語を選び、右クリックして **「Quick word card」** を選びます。
 3. **「Add to word list」** を押します。保存した単語は復習の対象になり、読むときにも下線で表示されます。
 
-**動作環境** Obsidian <!-- DOCS-SYNC:START min -->1.11.4<!-- DOCS-SYNC:END --> 以降。<!-- DOCS-SYNC:START platform -->デスクトップとモバイルに対応<!-- DOCS-SYNC:END -->しています。**費用** プラグインと辞書は無料で、アカウントは不要です。詳しい単語情報と文中での意味を調べるには、自分の OpenAI 互換 API キーが一つ必要です。初期設定は DeepSeek です。利用料金は選んだサービスから請求されます。単語の検索 1 回につき、短いリクエストを送ります。
+**動作環境** Obsidian <!-- DOCS-SYNC:START min -->1.11.4<!-- DOCS-SYNC:END --> 以降。<!-- DOCS-SYNC:START platform -->デスクトップとモバイルに対応<!-- DOCS-SYNC:END -->しています。**費用** プラグインと辞書は無料で、アカウントは不要です。詳しい単語情報、文中での意味、「Learn to say it」には自分の AI サービスを使います。OpenAI、Anthropic、Gemini、DeepSeek などの API キーなら、料金はそのサービスから従量で請求されます（単語の検索 1 回は短いリクエスト一つです）。パソコンでサインイン済みの Claude Code、Codex、Antigravity も使えます。
 
 うまく動かないときは、[AI アシスタントに貼る確認用プロンプト](docs/troubleshooting.ja.md)をどうぞ。
 
@@ -38,8 +34,8 @@ Obsidian デスクトップ版の「設定 → 一般」でコマンドライン
 <summary><b>初回の使い方</b></summary>
 
 1. Polyglot Helper をインストールして有効にします。左のリボンにある本のアイコンを押すと、サイドパネルが開きます。
-2. **「Load example」** を押します。デモと明記した短いノートが作られ、検索欄に「postpone」が入ります。このノートはいつでも削除できます。
-3. **「Settings → Polyglot Helper → Translation and models」** で AI のキーを一つ選ぶか、新しく作ります。初期設定は DeepSeek です。**「Test」** を押して接続を確認します。
+2. **「See an example」** を押します。デモと明記した短いノートが作られ、検索欄に「postpone」が入ります。このノートはいつでも削除できます。
+3. **「Settings → Polyglot Helper → Translation and models」** でプロバイダーを選び、Obsidian のキーチェーンからキーを選んで、**「Check」** を押します。
 4. **「Look up」** を押します。次からはノート内の単語を選び、同じように調べられます。**「Add to word list」** で保存すると、後で復習できます。
 
 </details>
@@ -47,7 +43,7 @@ Obsidian デスクトップ版の「設定 → 一般」でコマンドライン
 <details>
 <summary><b>機能一覧</b></summary>
 
-- **単語カード：** 単語を選び、「Quick word card (selected word)」を実行します。右クリックメニューからも開けます。単語のそばにカードが開き、読み、短い意味、文中での意味、例文を一つ表示します。
+- **単語カード：** 単語を選び、**「Quick word card」** を実行します。右クリックメニューからも開けます。単語のそばにカードが開き、読み、短い意味、文中での意味、例文を一つ表示します。
 - **英語：** 意味、発音記号、例文、コロケーション、語源、イディオム、スラングを調べられます。設定で有効にすると、医学用語の用法も表示します。Free Dictionary、Cambridge、Merriam-Webster、Urban Dictionary、Etymonline、TheFreeDictionary のイディオム辞典、Tatoeba を並行して検索します。モデルが辞書の記述に沿って、一つの項目にまとめます。
 - **日本語：** かなの読み、意味、Jisho と Tatoeba の例文、関連語を表示します。OpenAI、Gemini、Youdao の音声読み上げにも対応しています。
 - **クイック翻訳：** 選択した文章を中国語または日本語に翻訳します。
@@ -57,6 +53,7 @@ Obsidian デスクトップ版の「設定 → 一般」でコマンドライン
 - **出力先：** サイドパネル、選択範囲、ノートの末尾、新規ノート、指定ファイルから選べます。保存先のパスは言語ごとに設定できます。
 - **単語帳：** クリック一つで、単語と出典のノート・文を保存します。同じ単語を再度追加すると、既存の項目に統合します。復習間隔は変更できます。初期設定は 1、3、7、14、30、90、180 日です。ステータスバーに復習が必要な単語数を表示します。
 - **複数の意味：** 保存済みの単語を追加するときは、その文を既存の意味に追加するか、新しい意味として保存するかを選べます。新しい意味は個別に復習できます。
+- **文の中で復習：** **「Review card face」** を *Sentence* にすると、単語カードは保存した元の文の中で単語に印を付け、その文での意味を問います。文が複数あれば復習のたびに次の文を使い、文のない単語は単語のまま表示します。
 - **読んでいるときの表示：** リーディングビューでは、単語帳にある語に下線が付きます。日本語の動詞や形容詞は活用形にも対応しています。たとえば「食べる」を保存すると「食べた」にも下線が付きます。ポインターを合わせると、読みと意味が表示されます。
 - **Anki への送信：** AnkiConnect アドオンを通じて、コマンド一つで送れます。新しい単語はデッキにカードとして追加し、変更した単語は既存のカードを更新します。重複は作りません。
 - **エクスポート：** Spaced Repetition 用のフラッシュカードノート、または Anki のインポートファイルに書き出せます。各カードには固定の ID と元のノートへのリンクが付きます。再エクスポートしても復習予定を保持し、Anki に再インポートすると同じカードを更新します。
@@ -65,11 +62,11 @@ Obsidian デスクトップ版の「設定 → 一般」でコマンドライン
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/first-open.png" alt="AI サービスを設定する前のサイドパネル"><br>設定前のパネルには、不足している設定と、AI 設定やサンプルを開く操作が表示されます。</td>
-<td width="50%"><img src="docs/screenshots/ai-settings.png" alt="プロバイダー、キー、エンドポイント、モデルの設定欄と、接続テストの成功表示"><br>プロバイダー、キー、エンドポイント、モデルは別々の欄で設定します。<b>「Test」</b> で問題の内容を確認できます。</td>
+<td width="50%"><img src="docs/screenshots/ai-settings.png" alt="AI 設定の一つ。プロバイダーは OpenAI、キーは未選択で、Link と Check のボタン、モデルは gpt-6-luna"><br>プロバイダー、キーチェーンのキー、モデルを選びます。<b>「Check」</b> でキーを確かめられます。</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/learn.png" alt="今日復習する単語が並ぶ「Learn」ページ"><br>保存した単語は、復習日になると「Learn」ページに表示されます。</td>
-<td width="50%"><img src="docs/screenshots/review.jpg" alt="復習用のカード"><br>カードを 1 枚ずつ復習し、どのくらい覚えていたかを評価します。</td>
+<td width="50%"><img src="docs/screenshots/learn.png" alt="「Learn」ページ。今日の復習 10 件、「Learn to say it from this note」、今日復習する単語"><br>「Learn」ページには、今日復習する単語と、開いているノートから言い方を学ぶ入口があります。</td>
+<td width="50%"><img src="docs/screenshots/review.jpg" alt="めくった後の言い方カード。中国語の元の文の空欄に「転入届を出す」が入り、読み、そう言う理由、Forgot・Unsure・Knew it のボタン"><br>言い方カードは、自分で書いた文を先に見せ、めくると空欄に外国語の言い方が入ります。覚えていた程度を評価します。</td>
 </tr>
 </table>
 
@@ -81,7 +78,7 @@ Obsidian デスクトップ版の「設定 → 一般」でコマンドライン
 | 項目 | 内容 |
 | --- | --- |
 | プラグイン | 無料で、アカウントは不要です。Obsidian <!-- DOCS-SYNC:START min -->1.11.4<!-- DOCS-SYNC:END --> 以降のデスクトップとモバイルで使えます。 |
-| AI サービス | OpenAI 互換のキーが一つ必要です。DeepSeek（初期設定）、Qwen（通义千问）、SiliconFlow（硅基流动）、Kimi、Zhipu GLM（智谱）、OpenRouter、OpenAI のプリセットがあります。他の互換エンドポイントも使えます。料金は各サービスの従量課金です。単語の検索 1 回につき、短いリクエストを送ります。**「Test」** にも 1 セントを大きく下回る少額の費用がかかります。SiliconFlow は残高がゼロだと、無料モデルでもリクエストを受け付けません。 |
+| AI サービス | OpenAI、Anthropic、Gemini、DeepSeek、OpenRouter、Qwen（通义千问）、Kimi、Zhipu GLM（智谱）、SiliconFlow（硅基流动）、または OpenAI 互換サーバーのキーが一つ必要です。料金は各サービスの従量課金で、単語の検索 1 回は短いリクエスト一つです。キーなしなら、Ollama と LM Studio、またはこのパソコンでサインイン済みの Claude Code、Codex、Antigravity（デスクトップのみ）が使えます。SiliconFlow は残高がゼロだと、無料モデルでもリクエストを受け付けません。 |
 | 辞書と発音 | 無料の公開ソースはキーなしで使えます。任意で設定できるキーは、Merriam-Webster（類語辞典・医学用語）と、日本語の音声読み上げ用の OpenAI、Gemini、Youdao です。 |
 
 </details>
@@ -89,20 +86,24 @@ Obsidian デスクトップ版の「設定 → 一般」でコマンドライン
 <details>
 <summary><b>AI サービス</b></summary>
 
-**「Settings → Translation and models」** でプロバイダーを選ぶと、エンドポイントとモデルが自動で入力されます。キーは自分で選びます。ベース URL は `/v1` で終わる形式でも使えます。
+AI の設定一つは、プロバイダー、Obsidian のキーチェーン（**「Settings → Keychain」**）のキー、モデルの三つでできています。キーは `openai-api-key` のような共通の名前で保存するので、一度保存すれば同じ名前を使うプラグインすべてで使えます。新しい設定の初期値は OpenAI の `gpt-6-luna` です。**「Translation and models」** では、クイック翻訳、英語の分析、日本語の分析、「Learn to say it」がそれぞれどの設定を使うかも選べます。
 
-| プロバイダー | 既定のモデル | キー |
+| プロバイダー | おすすめのモデル | キー |
 | --- | --- | --- |
-| DeepSeek（初期設定） | `deepseek-flash` | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
+| OpenAI | `gpt-6-luna`、`gpt-6.1-terra`、`gpt-6.1-sol` | [platform.openai.com](https://platform.openai.com/api-keys) |
+| Anthropic（Claude） | `claude-haiku-5-5`、`claude-sonnet-5-5`、`claude-opus-5-5` | [platform.claude.com](https://platform.claude.com/settings/keys) |
+| Google Gemini | `gemini-3.5-flash-lite`、`gemini-3.8-flash` | [aistudio.google.com](https://aistudio.google.com/apikey) |
+| DeepSeek | `deepseek-flash` | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
+| OpenRouter | サービス側の一覧から選ぶ | [openrouter.ai](https://openrouter.ai/keys) |
 | Qwen（通义千问） | `qwen-plus` | [Bailian コンソール](https://bailian.console.aliyun.com/?apiKey=1) |
+| Kimi（Moonshot） | サービス側の一覧から選ぶ | [platform.moonshot.cn](https://platform.moonshot.cn/console/api-keys) |
+| Zhipu GLM（智谱） | `glm-5.3-flash`、`glm-5.3` | [open.bigmodel.cn](https://open.bigmodel.cn/usercenter/apikeys) |
 | SiliconFlow（硅基流动） | `deepseek-ai/DeepSeek-V4.1-Flash` | [cloud.siliconflow.cn](https://cloud.siliconflow.cn/account/ak) |
-| Kimi | `kimi-k3` | [platform.kimi.com](https://platform.kimi.com/console/api-keys) |
-| Zhipu GLM（智谱） | `glm-5.3` | [bigmodel.cn](https://bigmodel.cn/usercenter/proj-mgmt/apikeys) |
-| OpenRouter | `google/gemini-2.5-flash` | [openrouter.ai](https://openrouter.ai/keys) |
-| OpenAI | `gpt-4o-mini` | [platform.openai.com](https://platform.openai.com/api-keys) |
-| 「Custom」 | 任意の OpenAI 互換エンドポイント | |
+| Ollama、LM Studio | 手元のモデル | キー不要 |
+| このパソコンの Claude Code、Codex、Antigravity（agy） | 各プログラムのモデル | キー不要。デスクトップのみで、自分のサインインで動きます |
+| その他（OpenAI 互換） | 任意 | 自分のサーバーのキー |
 
-**「Test」** は、キーの未設定、キーの拒否（401/403）、残高や利用枠の不足、不明なモデル名、応答のタイムアウト、エンドポイントへの接続失敗を区別します。それぞれの対処方法も表示します。
+**「Check」** はキーが使えるかを確かめ、使えるモデルの一覧と、サービスが公開していれば残高も表示します。**「Advanced」** ではプロキシや自前のサーバーのアドレスを指定できます。分析に失敗したときは、どのサービスで何が起きたか（キー未選択、キーの拒否、利用枠の不足、モデルが見つからない、タイムアウト、オフライン）を通知で示します。スマートフォンでは、「Learn to say it」に選んだのがパソコンのプログラムなら、分析用の設定で代わりに動きます。
 
 </details>
 
@@ -115,7 +116,7 @@ Obsidian デスクトップ版の「設定 → 一般」でコマンドライン
 | **ノートから言い方を学ぶ：** ノートの本文 | AI サービス（「Learn to say it」に選んだ設定。未選択なら日本語は「Japanese analysis」、英語は「English analysis」の設定）。「Start」を押したときだけ送信します。選択範囲があればそこだけ、なければ本文を最大 6,000 字送ります。フロントマター、コードブロック、`%%` コメント、リンク先は送りません。本文に出てくる保存済みの表現も、重複を避けるために伝えます。初回は送信前に説明を表示します。 | 保存しません。結果は Obsidian を閉じるまでメモリにだけ残ります。追加した表現は単語帳に入ります。 |
 | API キー | そのキーに対応するサービスのみ | この端末の Obsidian のキーチェーン（**「Settings → Keychain」** ）に保存します。`data.json` に残るのは、`deepseek-api-key` などのキー名だけです。同じ名前を使う他のプラグインでも、そのキーを選べます。キーは保管庫と一緒には同期されません。別の端末では、もう一度選んでください。 |
 | このパソコンのプログラム（Claude Code、Codex、Antigravity） | サインインしたアカウントで、そのプログラムのサービスへ | **Antigravity（agy）** は、送った文章を含む会話をすべて `~/.gemini/antigravity-cli` に保存します。プラグインは初期設定で、リクエストが終わるたびに agy が出力したその回の ID の会話だけを削除し、ほかの会話には触れません。残したいときは*Delete agy conversations after use*（中国語表示では「用完删除 agy 对话记录」）をオフにしてください。プラグインがプログラムのサインイン情報を読むことはありません。 |
-| 単語帳と復習履歴 | 送信しません | プラグインフォルダー内の `data.json` です。 |
+| 単語帳と復習履歴 | 送信しません | プラグインフォルダー内の `data.json` です。1.12.0 以前の単語帳を移すときは、先に同じ場所へ `old-word-list-backup-<日付>.json` として控えを保存します。 |
 | デバッグログ | 送信しません | デバッグモードが有効なときだけ書き込みます。キーや検索した文章は含めません。 |
 
 **ネットワーク通信：** 有効にした項目に応じて、AI サービス、dictionaryapi.dev、Cambridge Dictionary、Etymonline、Merriam-Webster（自分のキーを使用）、Jisho、Tatoeba、YourDictionary、WordHippo、The Free Dictionary のイディオム辞典、非公式の Urban Dictionary API に検索リクエストを送ります。音声読み上げには、選んだ OpenAI、Gemini、Youdao のサービスを使います。**「Send word list to Anki」** は、このコンピューターの AnkiConnect（`127.0.0.1:8765`）にだけ接続します。プラグイン独自のアカウントやサーバーはありません。
