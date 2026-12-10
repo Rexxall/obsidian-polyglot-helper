@@ -17,6 +17,11 @@ import { watchSettingGroups } from './shared/setting-groups';
 import { SETTINGS_SEARCH_TERMS } from './settings-search';
 import { planLlImport, type LlWord } from './ll-import';
 import { readLanguageLearner } from './ll-source';
+/** "1 word", "2 words": English count with the noun. */
+function plural(count: number, noun: string): string {
+	return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
 /** 智能缓存清理面板在几个方法之间共用的状态。 */
 interface CleanupState {
 	allItems: CacheItem[];
@@ -819,7 +824,9 @@ export class PolyglotSettingTab extends PluginSettingTab {
 	/** "Import from Language Learner": look first (count, sample, different meanings), import on a second click. */
 	private renderLanguageLearnerImport(containerEl: HTMLElement) {
 		const row = new Setting(containerEl).setName(tr('从 Language Learner 导入', 'Import from Language Learner'));
-		const preview = containerEl.createDiv({ cls: 'polyglot-ll-preview' });
+		// The preview sits inside the row, so the settings group keeps its corners and separators.
+		row.settingEl.addClass('polyglot-ll-row');
+		const preview = row.settingEl.createDiv({ cls: 'polyglot-ll-preview' });
 		preview.hide();
 		row.addButton((button) => button
 			.setButtonText(tr('查找', 'Find words'))
@@ -851,14 +858,14 @@ export class PolyglotSettingTab extends PluginSettingTab {
 		const incoming = plan.added + plan.merged + plan.senses;
 		const extra = [
 			plan.same ? tr(`已在词库里 ${plan.same}`, `${plan.same} already in the word list`) : '',
-			plan.skipped ? tr(`忽略词 ${plan.skipped} 个不导入`, `${plan.skipped} ignored words left out`) : '',
+			plan.skipped ? tr(`忽略词 ${plan.skipped} 个不导入`, `${plural(plan.skipped, 'ignored word')} left out`) : '',
 		].filter(Boolean).join(tr('；', '; '));
 		preview.createDiv({
 			cls: 'polyglot-ll-line',
 			text: incoming
 				? tr(
 					`${incoming} 个词：新增 ${plan.added}，并入已有 ${plan.merged}，另存为新义项 ${plan.senses}${extra ? `；${extra}` : ''}。Language Learner 的数据不会改动。`,
-					`${incoming} words: ${plan.added} new, ${plan.merged} merged, ${plan.senses} as a new meaning${extra ? `; ${extra}` : ''}. Language Learner's data is not changed.`,
+					`${plural(incoming, 'word')}: ${plan.added} new, ${plan.merged} merged, ${plural(plan.senses, 'new meaning')}${extra ? `; ${extra}` : ''}. Language Learner's data is not changed.`,
 				)
 				: tr(`没有要导入的：${extra || 'Language Learner 里还没有词'}。`, `Nothing to import: ${extra || 'Language Learner has no words yet'}.`),
 		});
@@ -872,13 +879,13 @@ export class PolyglotSettingTab extends PluginSettingTab {
 			li.createSpan({ cls: 'polyglot-ll-meaning', text: item.action === 'sense' ? `${item.existing || '—'} → ${item.meaning}` : item.meaning || '—' });
 		}
 		const actions = preview.createDiv({ cls: 'polyglot-ll-actions' });
-		const button = actions.createEl('button', { cls: 'mod-cta', text: tr(`导入 ${incoming} 个词`, `Import ${incoming} words`) });
+		const button = actions.createEl('button', { cls: 'mod-cta', text: tr(`导入 ${incoming} 个词`, `Import ${plural(incoming, 'word')}`) });
 		button.addEventListener('click', () => {
 			button.disabled = true;
 			void this.plugin.importLanguageLearnerWords(words).then((result) => {
 				new Notice(tr(
 					`已导入：新增 ${result.added}，并入 ${result.merged}，新义项 ${result.senses}。导入前的词库备份在插件文件夹。`,
-					`Imported: ${result.added} new, ${result.merged} merged, ${result.senses} new meanings. A backup of the word list from before is in the plugin folder.`,
+					`Imported: ${result.added} new, ${result.merged} merged, ${plural(result.senses, 'new meaning')}. A backup of the word list from before is in the plugin folder.`,
 				));
 				this.redraw();
 			}, (error: unknown) => {
