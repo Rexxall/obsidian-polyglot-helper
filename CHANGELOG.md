@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.0
 
 - **Full entries in English.** In an English Obsidian a full entry explains the word in English: meanings, example translations, related words and the practice sentence. *Settings → Translation and models → Explain full entries in* chooses the interface language, Chinese or English. If you used the plugin before, entries stay in Chinese until you change it.
 - **No AI service yet?** The lookup card keeps its reading and meaning and offers *Full entries need AI*, which opens the settings where AI services are; settings also open there while no service is set up. Before, *Full entry* replaced the card with one line of error.
