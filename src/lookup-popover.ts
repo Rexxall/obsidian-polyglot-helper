@@ -80,11 +80,20 @@ export class LookupPopover {
         const acts = this.el.createDiv({ cls: 'polyglot-pop-actions' });
         const save = acts.createEl('button', { cls: 'mod-cta polyglot-primary', text: tr('收进生词本', 'Add to word list') });
         save.addEventListener('click', fire((event: MouseEvent) => this.save(save, event)));
-        const full = acts.createEl('button', { cls: 'polyglot-link', text: tr('完整词条 →', 'Full entry →') });
-        full.addEventListener('click', () => {
-            this.close();
-            void this.plugin.openFullEntry(this.word, this.japanese, this.file, this.sentence);
-        });
+        // A full entry needs an AI service; without one the card keeps what it found and leads to the AI settings.
+        if (this.plugin.hasUsableAi()) {
+            const full = acts.createEl('button', { cls: 'polyglot-link', text: tr('完整词条 →', 'Full entry →') });
+            full.addEventListener('click', () => {
+                this.close();
+                void this.plugin.openFullEntry(this.word, this.japanese, this.file, this.sentence);
+            });
+        } else {
+            const connect = acts.createEl('button', { cls: 'polyglot-link', text: tr('完整词条要先接 AI →', 'Connect an AI service for full entries →') });
+            connect.addEventListener('click', () => {
+                this.close();
+                this.plugin.openAiSettings();
+            });
+        }
         acts.createSpan({ cls: 'polyglot-pop-src' });
 
         this.position();
@@ -155,7 +164,7 @@ export class LookupPopover {
         this.body.empty();
         const r = this.result;
         if (!r || (!r.meaning && !r.inContext && r.definitions.length === 0)) {
-            this.body.createDiv({ cls: 'polyglot-muted', text: tr('没有查到。可以点“完整词条”用模型分析。', 'Nothing found. Press "Full entry" to ask the model.') });
+            this.body.createDiv({ cls: 'polyglot-muted', text: this.plugin.hasUsableAi() ? tr('没有查到。可以点“完整词条”用模型分析。', 'Nothing found. Press "Full entry" to ask the model.') : tr('没有查到。接上 AI 后可以看完整词条。', 'Nothing found. Connect an AI service to get a full entry.') });
             this.position();
             return;
         }

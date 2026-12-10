@@ -37,6 +37,14 @@ interface CleanupState {
 export class PolyglotSettingTab extends PluginSettingTab {
 	plugin: PolyglotHelper;
 	private currentTab: string = 'general';
+	/** Set once the person picks a tab; until then a vault with no AI service opens on the AI tab. */
+	private tabChosen = false;
+
+	/** Open on this tab next time the page is drawn. */
+	showTab(id: string) {
+		this.currentTab = id;
+		this.tabChosen = true;
+	}
 
 	constructor(app: App, plugin: PolyglotHelper) {
 		super(app, plugin);
@@ -99,6 +107,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 
 	private renderPage(containerEl: HTMLElement): void {
 		this.host = containerEl;
+		if (!this.tabChosen && !this.plugin.hasUsableAi()) this.currentTab = 'translation';
 		this.clearAiGroups();
 		containerEl.empty();
 		containerEl.addClass('ap', 'ap-settings', 'polyglot-settings');
@@ -142,6 +151,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 				// 设置当前按钮为活动状态
 				tabButton.addClass('active');
 				this.currentTab = tab.id;
+				this.tabChosen = true;
 
 				// 重新显示内容
 				const contentContainer = containerEl.querySelector('.polyglot-settings-content') as HTMLElement;
@@ -529,6 +539,19 @@ export class PolyglotSettingTab extends PluginSettingTab {
 
 		// --- 内容定制设置 ---
 		new Setting(containerEl).setName(tr('内容定制', 'Content')).setHeading();
+
+		new Setting(containerEl)
+			.setName(tr('完整词条的解释语言', 'Explain full entries in'))
+			.setDesc(tr('释义、例句翻译和辨析用哪种语言写。已经存下的词条不变。', 'The language of meanings, example translations and notes in a full entry. Entries already saved stay as they are.'))
+			.addDropdown(dropdown => dropdown
+				.addOption('auto', tr('跟界面语言', 'Same as the interface'))
+				.addOption('zh', '中文')
+				.addOption('en', 'English')
+				.setValue(this.plugin.settings.entryLanguage ?? 'auto')
+				.onChange(async (value) => {
+					this.plugin.settings.entryLanguage = value as 'auto' | 'zh' | 'en';
+					await this.plugin.saveSettings();
+				}));
 
 		// 日语内容定制
 		new Setting(containerEl).setName(tr('日语内容定制', 'Japanese sections')).setHeading();

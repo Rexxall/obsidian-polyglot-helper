@@ -17,3 +17,17 @@ export function isChinese(): boolean {
 export function tr(zh: string, en: string): string {
 	return chinese ? zh : en;
 }
+
+/** The language full entries explain in: the saved choice, or the interface language. */
+export function entryLanguage(settings: { entryLanguage?: 'auto' | 'zh' | 'en' }): 'zh' | 'en' {
+	if (settings.entryLanguage === 'zh' || settings.entryLanguage === 'en') return settings.entryLanguage;
+	return chinese ? 'zh' : 'en';
+}
+
+/** Settings saved before the choice existed explained in Chinese; they keep doing so. */
+export function entryLanguageFromSaved(stored: unknown): 'auto' | 'zh' | 'en' | undefined {
+	if (!stored || typeof stored !== 'object') return undefined;
+	const saved = (stored as { entryLanguage?: unknown }).entryLanguage;
+	if (saved === 'auto' || saved === 'zh' || saved === 'en') return saved;
+	return 'zh';
+}

@@ -18,7 +18,7 @@ import { Editor, MarkdownView, Notice, Plugin, TFile, getLanguage, normalizePath
 import { chat, initAi, isUsable, setAgyCleanup } from './ai/kit';
 import { defaultConfigs, migrateAiSettings } from './ai/migrate';
 import type { AiClient } from './vendor/rex-ai-kit/index';
-import { setInterfaceLanguage } from './shared/i18n';
+import { entryLanguageFromSaved, setInterfaceLanguage } from './shared/i18n';
 import { PolyglotHelperSettings, HistoryItem, type EnglishVocabularyItem, type JapaneseVocabularyItem } from './types';
 import { runEnglishProcess } from './english-processor';
 import { getChineseTranslationTS } from './apis/llm';
@@ -531,7 +531,8 @@ export default class PolyglotHelper extends Plugin {
 			}
 		});
 
-		this.addSettingTab(new PolyglotSettingTab(this.app, this));
+		this.settingTab = new PolyglotSettingTab(this.app, this);
+		this.addSettingTab(this.settingTab);
 	}
 
 	/**
@@ -559,6 +560,19 @@ export default class PolyglotHelper extends Plugin {
 		}
 		if (!rect) rect = new DOMRect(window.innerWidth / 2 - 190, window.innerHeight / 3, 1, 1);
 		new LookupPopover(this, word, sentence, rect, file).open();
+	}
+
+	/** Whether any AI configuration can be used: full entries and phrase picking need one. */
+	hasUsableAi(): boolean {
+		return this.settings.apiConfigs.some(config => isUsable(config));
+	}
+
+	/** Settings opened where the AI services are. */
+	openAiSettings() {
+		const settings = (this.app as typeof this.app & { setting?: { open(): void; openTabById(id: string): void } }).setting;
+		this.settingTab?.showTab('translation');
+		settings?.open();
+		settings?.openTabById(this.manifest.id);
 	}
 
 	/** 查词小卡的“完整词条”：结果固定送到侧栏，不按输出位置去改笔记。 */
@@ -740,7 +754,7 @@ export default class PolyglotHelper extends Plugin {
 				// 单行处理的情况
 				// --- NEW LOGIC TO GET TITLE ---
 				// 1. Try to get "基本形" (basic form) from the markdown.
-				const kihonkeiMatch = markdown.match(/> - \*\*基本形:\*\* (.*)/);
+				const kihonkeiMatch = markdown.match(/> - \*\*(?:基本形|Dictionary form):\*\* (.*)/);
 				let titlePart = kihonkeiMatch ? kihonkeiMatch[1].trim() : null;
 
 				// 2. If no basic form, try to get the **bolded** part from the colloquial sentence.
@@ -1542,7 +1556,7 @@ Input text: "${inputText}"`,
 			const cachedResult = await getFromCache<{ original?: string; markdown?: string; colloquial?: string }>(this.app, this.manifest.dir, subfolder, cacheKey);
 			if (cachedResult && cachedResult.original && cachedResult.markdown) {
 				// 重新构建完整的结果格式
-				const kihonkeiMatch = cachedResult.markdown.match(/> - \*\*基本形:\*\* (.*)/);
+				const kihonkeiMatch = cachedResult.markdown.match(/> - \*\*(?:基本形|Dictionary form):\*\* (.*)/);
 				let titlePart = kihonkeiMatch ? kihonkeiMatch[1].trim() : null;
 				if (!titlePart) {
 					const colloquialBoldMatch = cachedResult.colloquial?.match(/\*\*(.*?)\*\*/);
@@ -1562,6 +1576,8 @@ Input text: "${inputText}"`,
 	/** Shared AI layer: providers, Keychain keys, model lists. */
 	ai: AiClient;
 
+	settingTab?: PolyglotSettingTab;
+
 	async loadSettings() {
 		let stored: unknown = await this.loadData();
 		if (!stored) {
@@ -1573,6 +1589,9 @@ Input text: "${inputText}"`,
 			}
 		}
 		this.settings = Object.assign(freshDefaultSettings(), stored);
+		// Entries explained in Chinese before the choice existed; a new install follows the interface language.
+		const entryLang = entryLanguageFromSaved(stored);
+		if (entryLang) this.settings.entryLanguage = entryLang;
 
 		// 1.10: keys move from the settings into Obsidian's secret storage
 		await this.decryptLegacyKeys();

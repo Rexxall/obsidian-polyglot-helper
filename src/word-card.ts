@@ -61,6 +61,9 @@ const POS_NAMES: Record<string, string> = {
 	'phrasal verb': '短语动词',
 };
 
+/** Longer than this is a sentence, not a part of speech. */
+const POS_MAX = 16;
+
 const FOLDED = /医学|俚语|习语|词源|Medical|Slang|Idiom/i;
 const AUDIO = /<audio\b[^>]*\bsrc="([^"]+)"[^>]*>\s*<\/audio>/i;
 
@@ -149,9 +152,15 @@ function parseEntry(entry: string): WordCard | null {
 				card.phonetic = value.replace(/\s*\|\s*/g, ' · ');
 				continue;
 			}
-			if (label === '词性') {
-				for (const p of value.split(/[,，/、]/)) if (p.trim()) card.pos.push(posName(p));
-				continue;
+			if (label === '词性' || label === 'Part of speech') {
+				// A part of speech is a word or two. Markup is removed before splitting, so `</rt>` is never
+				// cut into pills; a long explanation the model put here is kept as a line instead.
+				const plain = value.replace(/<rt>.*?<\/rt>/g, '').replace(/<[^>]+>/g, '');
+				const parts = plain.split(/[,，/、]/).map(p => p.trim()).filter(Boolean);
+				if (parts.length && parts.every(p => p.length <= POS_MAX)) {
+					for (const p of parts) card.pos.push(posName(p));
+					continue;
+				}
 			}
 			if (label === '视觉助记') {
 				card.image = value.match(/\]\(([^)]+)\)/)?.[1];

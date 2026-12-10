@@ -8,6 +8,7 @@ import { getRelatedIdiomsTS } from './apis/idioms';
 import { getEtymologyInfoTS } from './apis/etymology';
 import { getTatoebaExamplesTS } from './apis/tatoeba';
 import { getLlmInfoTS, getChineseTranslationTS, LlmWordInfo } from './apis/llm';
+import { entryLanguage } from './shared/i18n';
 import { extractRootWord, ENGLISH_STOP_WORDS, getAudioUrl, getImageUrl } from './utils';
 import { getCambridgeInfoTS } from './apis/cambridge';
 import { getFromCache, saveToCache } from './cache';
@@ -32,7 +33,7 @@ async function _processSingleWordOrPhrase(
             .filter(([, isActive]) => isActive)
             .map(([key]) => key)
             .join(',');
-        const cacheKey = `${word}-${activeSections}`;
+        const cacheKey = `${word}-${activeSections}${entryLanguage(settings) === 'en' ? '-en' : ''}`;
 
         if (!forceRefresh) {
             const cachedResult = await getFromCache<string>(app, pluginDir, 'english', cacheKey);
@@ -43,7 +44,9 @@ async function _processSingleWordOrPhrase(
         }
 
         // 获取核心中文翻译用于标题
-        const shortMeaning = await getChineseTranslationTS(word, settings, logger, apiConfig);
+        // The title gloss is a Chinese translation; an English entry needs none (the definitions follow).
+        const english = entryLanguage(settings) === 'en';
+        const shortMeaning = english ? null : await getChineseTranslationTS(word, settings, logger, apiConfig);
 
         const sections = settings.englishSections;
         const rootWord = extractRootWord(word);

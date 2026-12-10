@@ -101,3 +101,28 @@ test('the split-phrase row is marked experimental and greyed out while saved wor
   const search = fs.readFileSync(path.join(import.meta.dirname, 'src/settings-search.ts'), 'utf8');
   assert.match(search, /'也认拆开的短语（实验）',\s*'Also find split phrases \(experimental\)'/);
 });
+
+test('full entries: an existing data.json keeps Chinese, a new install follows the interface, a saved choice wins', () => {
+  const i18n = load('src/shared/i18n.ts', obsidianStub(async () => ({})));
+  assert.equal(i18n.entryLanguageFromSaved(null), undefined);
+  assert.equal(i18n.entryLanguageFromSaved({ highlightSavedWords: true }), 'zh');
+  assert.equal(i18n.entryLanguageFromSaved({ entryLanguage: 'en' }), 'en');
+  assert.equal(i18n.entryLanguageFromSaved({ entryLanguage: 'auto' }), 'auto');
+  i18n.setInterfaceLanguage('en');
+  assert.equal(i18n.entryLanguage({}), 'en');
+  assert.equal(i18n.entryLanguage({ entryLanguage: 'zh' }), 'zh');
+  i18n.setInterfaceLanguage('zh');
+  assert.equal(i18n.entryLanguage({}), 'zh');
+  assert.equal(i18n.entryLanguage({ entryLanguage: 'en' }), 'en');
+});
+
+test('a Japanese full entry asks for English explanations when set to English, and the Chinese prompt is unchanged', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(path.join(import.meta.dirname, 'src/apis/japanese-translation.ts'), 'utf8');
+  assert.match(src, /const english = entryLanguage\(settings\) === 'en';/);
+  assert.match(src, /Write every explanation in English\./);
+  assert.match(src, /请将以下中文句子翻译成自然的日语，并提供详细的解析和相关内容。/);
+  const proc = fs.readFileSync(path.join(import.meta.dirname, 'src/japanese-processor.ts'), 'utf8');
+  assert.match(proc, /\(\?:日文\|Japanese\)/, 'English example lines still get audio');
+  assert.doesNotMatch(proc, /adapter\.mkdir\(audioSubdir\)/, 'no empty audio folder before any audio exists');
+});

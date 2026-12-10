@@ -127,3 +127,19 @@ test('the word is marked where it starts a word, to the end of that word, never 
   // Preferring sentences with the word uses the same rule: "exact" does not count for "act".
   assert.equal(cueSentence(['An exact figure.', 'Act now.'], 'act', 0), 'Act now.');
 });
+
+test('a part of speech never shows markup, and a long explanation put there stays a line instead of pills', () => {
+  const md = `## 喫茶店 - 咖啡馆
+
+> [!info] 词汇分析
+> - **词性:** 普通名词/指场所。礼貌说法是「ここは<ruby>喫茶店<rt>きっさてん</rt></ruby>です」
+> - **基本形:** <ruby>喫茶店<rt>きっさてん</rt></ruby>`;
+  const [card] = parseWordCards(md);
+  assert.equal(JSON.stringify(card.pos), '[]');
+  for (const section of card.sections) for (const group of section.groups) for (const line of group.lines) assert.doesNotMatch(line.label ?? '', /<|>/);
+  const line = card.sections[0].groups[0].lines.find((l) => l.label === '词性');
+  assert.ok(line, 'the explanation is kept as a labelled line');
+
+  const short = parseWordCards(`## 駅前 - station front\n\n> [!info] Word analysis\n> - **Part of speech:** noun / <ruby>名詞<rt>めいし</rt></ruby>`)[0];
+  assert.equal(JSON.stringify(short.pos), JSON.stringify(['名词', '名詞']));
+});

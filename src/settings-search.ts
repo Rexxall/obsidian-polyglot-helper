@@ -71,6 +71,8 @@ export const SETTINGS_SEARCH_TERMS: string[] = [
 	'Delete agy conversations after use',
 	'内容定制',
 	'Content',
+	'完整词条的解释语言',
+	'Explain full entries in',
 	'日语内容定制',
 	'Japanese sections',
 	'英语内容定制',

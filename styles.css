@@ -1488,6 +1488,11 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-tab-button.active { color:
 
 /* 词卡 */
 .polyglot-word { display: grid; gap: var(--ap-s3); margin-bottom: var(--ap-s3); padding: var(--ap-s4) var(--ap-s4) var(--ap-s3); }
+/* A long word, label or pill wraps inside the card instead of pushing it past the panel's right edge. */
+.polyglot-word { grid-template-columns: minmax(0, 1fr); }
+.polyglot-word-gloss .ap-pill { flex: 0 1 auto; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.polyglot-word-meta .polyglot-word-add { flex: none; }
+.polyglot-vocab-foot-label { white-space: nowrap; flex: none; }
 .polyglot-word-top { display: flex; align-items: flex-start; gap: var(--ap-s2); }
 .polyglot-word-head { flex: 1; min-width: 0; font: 700 28px/34px var(--ap-font); letter-spacing: -0.02em; color: var(--ap-label); overflow-wrap: anywhere; }
 .polyglot-word.is-compact .polyglot-word-head { font-size: 22px; line-height: 28px; }

@@ -10,7 +10,7 @@ import { cleanFileName } from './file-utils';
 import { AudioCacheManager } from './audio-cache';
 
 import { errorMessage } from './shared/errors';
-import { tr } from './shared/i18n';
+import { entryLanguage, tr } from './shared/i18n';
 export class JapaneseProcessor {
     constructor(
         private app: App,
@@ -24,10 +24,8 @@ export class JapaneseProcessor {
         const queryFolderName = cleanFileName(query, 30);
         const audioBaseSubdirVault = this.settings.japaneseAudioPath || 'Polyglot/Audio/Japanese';
         const audioSubdir = `${audioBaseSubdirVault}/${queryFolderName}`;
-        
-        // Use mkdir to create directory if it doesn't exist. It's idempotent.
-        await this.app.vault.adapter.mkdir(audioSubdir);
-        
+        // The folder is made when the first audio file is written (AudioCacheManager), so a lookup
+        // that ends without audio leaves no empty folder behind.
         return audioSubdir;
     }
 
@@ -127,7 +125,8 @@ export class JapaneseProcessor {
                 .filter(([, isActive]) => isActive)
                 .map(([key]) => key)
                 .join(',');
-            const cacheKey = `${sentence}-${activeJapaneseSections}`;
+            // Entries explained in English are cached apart; Chinese keys stay as before.
+            const cacheKey = `${sentence}-${activeJapaneseSections}${entryLanguage(this.settings) === 'en' ? '-en' : ''}`;
 
             // 检查缓存（除非强制刷新）
             if (!force) {
@@ -150,7 +149,7 @@ export class JapaneseProcessor {
             const audioSubdir = await this._createAudioDirectory(sentence);
             const finalResult = await this._processMarkdownAndAudio(markdownResult, audioSubdir, force);
 
-            const colloquialMatch = finalResult.match(/- \*\*口语型:\*\* (.*)/);
+            const colloquialMatch = finalResult.match(/- \*\*(?:口语型|Casual):\*\* (.*)/);
             const colloquialForm = colloquialMatch ? colloquialMatch[1].trim() : '';
 
             const result = { original: sentence, colloquial: colloquialForm, markdown: finalResult };
@@ -242,7 +241,7 @@ export class JapaneseProcessor {
                 .filter(([, isActive]) => isActive)
                 .map(([key]) => key)
                 .join(',');
-            const cacheKey = `${line}-${activeJapaneseSections}`;
+            const cacheKey = `${line}-${activeJapaneseSections}${entryLanguage(this.settings) === 'en' ? '-en' : ''}`;
 
             // 检查缓存（除非强制刷新）
             if (!force) {
@@ -263,7 +262,7 @@ export class JapaneseProcessor {
             const audioSubdir = await this._createAudioDirectory(line);
             const finalResult = await this._processMarkdownAndAudio(markdownResult, audioSubdir, force);
 
-            const colloquialMatch = finalResult.match(/- \*\*口语型:\*\* (.*)/);
+            const colloquialMatch = finalResult.match(/- \*\*(?:口语型|Casual):\*\* (.*)/);
             const colloquialForm = colloquialMatch ? colloquialMatch[1].trim() : '';
 
             const result = { original: line, colloquial: colloquialForm, markdown: finalResult };
@@ -338,16 +337,16 @@ export class JapaneseProcessor {
         
         switch(section) {
             case 'translation':
-                pattern = /^\s*>\s*[-・]\s*\*\*(?:敬语型|口语型):\*\*\s*(.*)/;
+                pattern = /^\s*>\s*[-・]\s*\*\*(?:敬语型|口语型|Polite|Casual):\*\*\s*(.*)/;
                 break;
             case 'parsing':
                 pattern = /^\s*>\s*[-・]\s*\*\*\[.*?\]\s*\*\((<ruby>.*?<\/ruby>)\):/;
                 break;
             case 'sentences':
-                pattern = /^\s*>\s*[-・]\s*日文:\s*(.*)/;
+                pattern = /^\s*>\s*[-・]\s*(?:日文|Japanese):\s*(.*)/;
                 break;
             case 'exercise':
-                pattern = /^\s*>\s*[-・]\s*参考答案:\s*(.*)/;
+                pattern = /^\s*>\s*[-・]\s*(?:参考答案|Answer):\s*(.*)/;
                 break;
             case 'jisho':
                 pattern = /^\s*>\s*[-・]\s*\[\*\*.*?\*\*\]\(.*?\)\s*\((<ruby>.*?<\/ruby>)\):/;

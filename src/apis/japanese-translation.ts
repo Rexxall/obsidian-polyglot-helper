@@ -3,7 +3,7 @@ import { ApiConfig, PolyglotHelperSettings } from '../types';
 import { Logger } from '../logger';
 
 import { errorMessage } from '../shared/errors';
-import { tr } from '../shared/i18n';
+import { entryLanguage, tr } from '../shared/i18n';
 import { chat, describeAiError, isUsable } from '../ai/kit';
 
 /** A full analysis is long; the strongest models take most of a minute. */
@@ -20,19 +20,36 @@ export async function getJapaneseTranslationTS(
     if (!isUsable(apiConfig)) return NO_CONFIG();
 
     const sections = settings.japaneseSections;
+    const english = entryLanguage(settings) === 'en';
 
-    const vocabAnalysisSection = `> [!info] 词汇分析
+    const vocabAnalysisSection = english ? `> [!info] Word analysis
+> - **Part of speech:** [the part of speech, in English]
+> - **Dictionary form:** [the dictionary form]
+> - **Reading:** [the full reading, in kana and romaji]
+> - **Notes:** [origin and usage, explained in English]` : `> [!info] 词汇分析
 > - **词性:** [请用中文说明词性]
 > - **基本形:** [请填写基本形]
 > - **读音:** [请填写完整读音（假名和拉丁字母读音）]
 > - **解说:** [请用中文详细解说词源、用法等]`;
 
-    const relatedVocabSection = `> [!abstract] 相关词汇辨析
+    const relatedVocabSection = english ? `> [!abstract] Related words
+> - **[related word 1] (<ruby>日文<rt>よみ</rt></ruby>)**: [how it differs from the word, in English]
+> - **[related word 2] (<ruby>日文<rt>よみ</rt></ruby>)**: [how it differs from the word, in English]
+> (Give 3-4 related words, all inside this callout)` : `> [!abstract] 相关词汇辨析
 > - **[相关词1] (<ruby>日文<rt>读音</rt></ruby>)**: [中文解释与原词的细微差别]
 > - **[相关词2] (<ruby>日文<rt>读音</rt></ruby>)**: [中文解释与原词的细微差别]
 > (请提供3-4个相关词汇辨析，确保所有内容都在callout块内)`;
 
-    const sentencesSection = `> [!example] 日语例句 (3个不同场景)
+    const sentencesSection = english ? `> [!example] Example sentences (3 situations)
+> 1.  **Situation: describe situation 1 in English**
+>     - Japanese: [example 1, every kanji with a ruby tag]
+>     - *English: [translation of example 1]*
+> 2.  **Situation: describe situation 2 in English**
+>     - Japanese: [example 2, every kanji with a ruby tag]
+>     - *English: [translation of example 2]*
+> 3.  **Situation: describe situation 3 in English**
+>     - Japanese: [example 3, every kanji with a ruby tag]
+>     - *English: [translation of example 3]*` : `> [!example] 日语例句 (3个不同场景)
 > 1.  **场景: 请用中文描述场景1**
 >     - 日文: [请填写例句1，所有汉字必须带ruby标签]
 >     - *中文: [请填写例句1的中文翻译]*
@@ -43,11 +60,16 @@ export async function getJapaneseTranslationTS(
 >     - 日文: [请填写例句3，所有汉字必须带ruby标签]
 >     - *中文: [请填写例句3的中文翻译]*`;
     
-    const exerciseSection = `> [!question] 翻译练习
+    const exerciseSection = english ? `> [!question] Translation practice
+> - English sentence: [a related English sentence or question]
+> - Answer: [the Japanese answer, every kanji with <ruby>readings</ruby>]` : `> [!question] 翻译练习
 > - 中文句子: [提供一个相关的中文句子或问题]
 > - 参考答案: [日语答案，所有汉字带<ruby>注音</ruby>]`;
 
-    const jishoSection = `> [!quote] Jisho 词典
+    const jishoSection = english ? `> [!quote] Jisho
+> - [**word 1**](https://jisho.org/search/word1) (<ruby>読み<rt>よみ</rt></ruby>): [short English meaning]
+> - [**word 2**](https://jisho.org/search/word2) (<ruby>読み<rt>よみ</rt></ruby>): [short English meaning]
+> (Give a Jisho.org link, the reading in a ruby tag and an English meaning for every important or difficult Japanese word in the text)` : `> [!quote] Jisho 词典
 > - [**单词1**](https://jisho.org/search/单词1) (<ruby>读音<rt>よみ</rt></ruby>): [中文简明释义]
 > - [**单词2**](https://jisho.org/search/单词2) (<ruby>读音<rt>よみ</rt></ruby>): [中文简明释义]
 > (请为文本中所有重要或困难的日语单词提供 Jisho.org 查词链接、ruby标签包裹的读音和中文定义)`;
@@ -59,7 +81,24 @@ export async function getJapaneseTranslationTS(
     if (sections.exercise) requestedSections.push(exerciseSection);
     if (sections.jisho) requestedSections.push(jishoSection);
 
-    const prompt = `
+    const prompt = english ? `
+        Translate the following text into natural Japanese (if it is already Japanese, analyse it as it is), and give a detailed analysis. Write every explanation in English.
+        **Requirements:**
+        1.  For the translation and every later piece of Japanese (words in the analysis, other patterns, practice answers), give hiragana readings for **all** kanji, **strictly** as HTML \`<ruby>\` tags. For example "日本語" must be written "<ruby>日本語<rt>にほんご</rt></ruby>".
+        2.  Kana (hiragana or katakana) needs no reading.
+        3.  If the "Jisho" section is requested, make lookup links for the key Japanese words in the text.
+        4.  **Do not** add introductions, closing remarks, notes or any audio or media.
+        5.  Reply **strictly** in the Markdown below, with headings and numbering exactly as shown. **Each section stays in its own callout; never put one section inside another.**
+
+        > [!success] Translation
+        > - **Polite:** [the Japanese translation in polite form, every kanji with <ruby>readings</ruby>, with the part that matches "${text}" in **bold**]
+        > - **Casual:** [the Japanese translation in casual form, every kanji with <ruby>readings</ruby>, with the part that matches "${text}" in **bold**]
+
+        ${requestedSections.join('\n\n')}
+        
+        ---
+        Text: "${text}"
+    ` : `
         请将以下中文句子翻译成自然的日语，并提供详细的解析和相关内容。
         **要求：**
         1.  对于翻译结果和所有后续日语文本（包括解析中的词汇、其他句型、练习答案），**必须**为所有汉字 (Kanji) 提供平假名注音，并**严格使用** HTML \`<ruby>标签格式\`。例如，"日本語" 必须写成 "<ruby>日本語<rt>にほんご</rt></ruby>"。

@@ -3,6 +3,7 @@ import { Logger } from '../shared/Logger';
 
 import { errorMessage } from '../shared/errors';
 import { chat, isUsable } from '../ai/kit';
+import { entryLanguage } from '../shared/i18n';
 
 export const LLM_TIMEOUT_MS = 60_000;
 
@@ -40,24 +41,27 @@ function safeJsonParse(text: string, logger: Logger): unknown {
     }
 }
 
-export async function getLlmInfoTS(word: string, _settings: PolyglotHelperSettings, existingData: unknown, logger: Logger, apiConfig?: ApiConfig | null): Promise<LlmWordInfo | null> {
+export async function getLlmInfoTS(word: string, settings: PolyglotHelperSettings, existingData: unknown, logger: Logger, apiConfig?: ApiConfig | null): Promise<LlmWordInfo | null> {
     if (!isUsable(apiConfig)) return null;
 
     const contextStr = JSON.stringify(existingData, null, 2);
+    // Chinese as before unless full entries are set to English (or follow an English interface).
+    const lang = entryLanguage(settings) === 'en' ? 'English' : 'Chinese';
+    const collocationFormat = lang === 'English' ? "['phrase1 (meaning 1)', 'phrase2 (meaning 2)']" : "['phrase1 (翻译1)', 'phrase2 (翻译2)']";
 
     const prompt_content = `
 You are a professional dictionary assistant, responsible for integrating and supplementing information.
 Based on the dictionary API context provided below, please enrich and complete the following fields to generate a unified JSON entry.
 
 **Instructions:**
-1.  \`meaning\`: Provide a concise and accurate **Chinese meaning**. Prioritize translating and summarizing the English definitions from the context.
+1.  \`meaning\`: Provide a concise and accurate **${lang} meaning**. Prioritize translating and summarizing the English definitions from the context.
 2.  \`pos\`: Determine the most dominant **part of speech** based on the context.
 3.  \`example\`: Provide a clear **English example sentence**. If medical definitions are present in the context, prefer a medically relevant example.
-4.  \`translation\`: Provide the **Chinese translation** for the example sentence above.
+4.  \`translation\`: Provide the **${lang} translation** for the example sentence above.
 5.  \`etymology\`: If the dictionary context provides etymology, include it. Otherwise, supplement it if you can reliably infer it; otherwise, leave it empty.
 6.  \`synonyms\`: List **synonyms** based on the context.
 7.  \`antonyms\`: List **antonyms** based on the context.
-8.  \`collocations\`: Provide 2-3 **common collocations**, which **must include Chinese translations** in the format: \`['phrase1 (翻译1)', 'phrase2 (翻译2)']\`.
+8.  \`collocations\`: Provide 2-3 **common collocations**, which **must include ${lang} translations** in the format: \`${collocationFormat}\`.
 9.  \`mnemonic\`: Provide a concise and effective **memory aid**.
 10. \`medical_usage\`: If the context includes medical information (\`medical\`), **summarize** its main medical uses based on the medical definitions.
 11. \`medical_field\`: If it's a medical term, specify the relevant **medical field**.

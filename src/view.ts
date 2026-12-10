@@ -615,9 +615,10 @@ export class PolyglotHelperView extends ItemView {
 
         const foot = container.createDiv({ cls: 'polyglot-vocab-foot' });
         const source = sourceNote(item.notes);
-        if (source) foot.createDiv({ cls: 'polyglot-muted', text: source });
+        // The saved line starts with 收自 (the word list matches on it); English shows it as From.
+        if (source) foot.createDiv({ cls: 'polyglot-muted', text: tr(source, source.replace(/^收自\s*/, 'From ')) });
         const row = foot.createDiv({ cls: 'polyglot-vocab-foot-row' });
-        row.createSpan({ text: tr('掌握程度', 'Mastery') });
+        row.createSpan({ cls: 'polyglot-vocab-foot-label', text: tr('掌握程度', 'Mastery') });
         const level = row.createSpan({ cls: 'polyglot-level' });
         const filled = 4 - Math.min(4, Math.max(0, item.difficulty));
         for (let i = 0; i < 4; i++) level.createEl('i', { cls: i < filled ? 'is-on' : '' });

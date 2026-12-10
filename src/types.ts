@@ -68,6 +68,8 @@ export interface PolyglotHelperSettings {
 	reviewCardFace?: 'word' | 'sentence'; // 复习卡正面：单词（默认，和旧版一样）或读到它的原句
 	noteCssClass?: string; // 写进插件新建笔记（词条文件、固定记录文件）的 cssclasses，留空不加
 	highlightSavedWords?: boolean; // 阅读视图里给词库里的词加下划线，悬停看释义
+	/** Language of full entries: follows the interface (auto), or always Chinese / English. A data.json from before 1.14 loads as 'zh'. */
+	entryLanguage?: 'auto' | 'zh' | 'en';
 	highlightSplitPhrases?: boolean; // 带 sb／sth／〜 的条目，拆开出现在同一句里也标出；默认关
 	ankiDeck?: string; // “发送到 Anki”放进的牌组
 	ankiConnectUrl?: string; // AnkiConnect 地址，默认 http://127.0.0.1:8765
