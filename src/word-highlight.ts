@@ -20,6 +20,8 @@ export class WordHighlight {
 	private signature = '';
 	private card: HTMLElement | null = null;
 	private hoverTimer = 0;
+	/** Both parts of a split phrase stay lit while its card is open. */
+	private paired: HTMLElement[] = [];
 
 	constructor(private plugin: PolyglotHelper) {}
 
@@ -50,7 +52,8 @@ export class WordHighlight {
 	private currentSignature(): string {
 		const { settings } = this.plugin;
 		if (!this.enabled()) return 'off';
-		const parts: string[] = [];
+		// Off: the same signature as before the option existed.
+		const parts: string[] = settings.highlightSplitPhrases === true ? ['split'] : [];
 		for (const [key, item] of Object.entries(settings.englishVocabItems || {})) parts.push(`${key}:${item.difficulty === 0 ? 0 : 1}:${item.translation}`);
 		for (const [key, item] of Object.entries(settings.japaneseVocabItems || {})) parts.push(`${key}:${item.difficulty === 0 ? 0 : 1}:${item.translation}:${item.reading ?? ''}`);
 		return parts.join('|');
@@ -59,7 +62,8 @@ export class WordHighlight {
 	private getMatcher(): WordMatcher | null {
 		if (!this.matcher) {
 			this.signature = this.currentSignature();
-			this.matcher = new WordMatcher(this.plugin.settings.englishVocabItems || {}, this.plugin.settings.japaneseVocabItems || {});
+			const { settings } = this.plugin;
+			this.matcher = new WordMatcher(settings.englishVocabItems || {}, settings.japaneseVocabItems || {}, { splitPhrases: settings.highlightSplitPhrases === true });
 		}
 		return this.matcher.size > 0 ? this.matcher : null;
 	}
@@ -120,6 +124,8 @@ export class WordHighlight {
 			if (word.source) card.createDiv({ cls: 'polyglot-pop-src', text: tr(`收自 ${word.source}`, `Saved from ${word.source}`) });
 		}
 		this.card = card;
+		this.paired = partsOf.get(target) ?? [];
+		for (const part of this.paired) part.addClass('is-paired');
 		place(card, target.getBoundingClientRect());
 	}
 
@@ -127,11 +133,15 @@ export class WordHighlight {
 		window.clearTimeout(this.hoverTimer);
 		this.card?.remove();
 		this.card = null;
+		for (const part of this.paired) part.removeClass('is-paired');
+		this.paired = [];
 	}
 }
 
 /** The saved words behind each mark, kept off the DOM so they never show up in copied text. */
 const wordsOf = new WeakMap<HTMLElement, SavedWord[]>();
+/** Every mark of the same split phrase, keyed by each of its marks. */
+const partsOf = new WeakMap<HTMLElement, HTMLElement[]>();
 
 export function highlight(root: HTMLElement, matcher: WordMatcher) {
 	const doc = root.ownerDocument;
@@ -150,10 +160,18 @@ export function highlight(root: HTMLElement, matcher: WordMatcher) {
 		const matches = matcher.match(text);
 		if (matches.length === 0) continue;
 		const fragment = createFragment();
+		const pairs = new Map<number, HTMLElement[]>();
 		let last = 0;
 		for (const match of matches) {
 			if (match.from > last) fragment.appendChild(doc.createTextNode(text.slice(last, match.from)));
-			wordsOf.set(fragment.createSpan({ cls: 'pg-word', text: text.slice(match.from, match.to) }), match.words);
+			const mark = fragment.createSpan({ cls: 'pg-word', text: text.slice(match.from, match.to) });
+			wordsOf.set(mark, match.words);
+			if (match.pair !== undefined) {
+				const group = pairs.get(match.pair) ?? [];
+				group.push(mark);
+				pairs.set(match.pair, group);
+				partsOf.set(mark, group);
+			}
 			last = match.to;
 		}
 		if (last < text.length) fragment.appendChild(doc.createTextNode(text.slice(last)));

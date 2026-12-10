@@ -88,6 +88,8 @@ export const SETTINGS_SEARCH_TERMS: string[] = [
 	'Show due reviews in the status bar',
 	'阅读时标出生词',
 	'Mark saved words while reading',
+	'也认拆开的短语',
+	'Also find split phrases',
 	'词库导出文件夹',
 	'Word list export folder',
 	'笔记样式类',

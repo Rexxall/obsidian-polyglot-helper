@@ -1652,7 +1652,8 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-tab-button.active { color:
     transition: background-color 120ms ease-out;
     border-radius: 3px;
 }
-.pg-word:hover { background-color: color-mix(in srgb, var(--interactive-accent) 12%, transparent); }
+.pg-word:hover,
+.pg-word.is-paired { background-color: color-mix(in srgb, var(--interactive-accent) 12%, transparent); }
 .polyglot-popover.pg-word-card {
     pointer-events: none;
     padding: 10px 12px;

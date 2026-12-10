@@ -78,3 +78,13 @@ test('the review card keeps the word face unless the sentence face is chosen; ol
   // A data.json saved before the setting existed loads as Object.assign(defaults, stored).
   assert.equal(Object.assign(main.freshDefaultSettings(), { serifNumbers: false }).reviewCardFace, 'word');
 });
+
+test('the split-phrase option is not in the defaults, so an existing data.json gains no key until the toggle is used', () => {
+  const main = load('src/main.ts', obsidianStub(async () => ({})));
+  assert.equal('highlightSplitPhrases' in main.freshDefaultSettings(), false);
+  // A data.json saved before the option existed loads as Object.assign(defaults, stored) and saves back unchanged.
+  const stored = { highlightSavedWords: true, englishVocabItems: {} };
+  const loaded = Object.assign(main.freshDefaultSettings(), stored);
+  assert.equal('highlightSplitPhrases' in loaded, false);
+  assert.equal(loaded.highlightSplitPhrases === true, false);
+});
