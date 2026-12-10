@@ -161,15 +161,27 @@ export function llItemId(word: Pick<LlWord, 'expression' | 'meaning'>): string {
 	return `${langOf(word.expression)}|${headKey(word.expression)}|${meaningKey(word.meaning)}`;
 }
 
+/** The headword an entry is matched by. */
+function entryHead(store: Record<string, Entry>, lang: 'en' | 'ja', key: string): string {
+	return lang === 'en' ? headKey(baseKey(key)) : headKey((store[key] as JapaneseVocabularyItem).japaneseText);
+}
+
+/** Entry keys by headword, built once per import so a big word list is not scanned for every word. */
+function headIndex(store: Record<string, Entry>, lang: 'en' | 'ja'): Map<string, string[]> {
+	const index = new Map<string, string[]>();
+	for (const key of Object.keys(store)) {
+		const head = entryHead(store, lang, key);
+		const keys = index.get(head);
+		if (keys) keys.push(key);
+		else index.set(head, [key]);
+	}
+	return index;
+}
+
 /** Existing reading (not "produce") entries for this word, first sense first. */
-function candidates(store: Record<string, Entry>, lang: 'en' | 'ja', expression: string): string[] {
-	const want = headKey(expression);
-	return Object.keys(store)
-		.filter((key) => {
-			const item = store[key];
-			if (item.direction === 'produce') return false;
-			return lang === 'en' ? headKey(baseKey(key)) === want : headKey((item as JapaneseVocabularyItem).japaneseText) === want;
-		})
+function candidates(store: Record<string, Entry>, index: Map<string, string[]>, expression: string): string[] {
+	return (index.get(headKey(expression)) ?? [])
+		.filter((key) => key in store && store[key].direction !== 'produce')
 		.sort((a, b) => senseNumber(a) - senseNumber(b) || Number(baseKey(b) === expression) - Number(baseKey(a) === expression));
 }
 
@@ -211,6 +223,7 @@ export function importLlWords(
 		items: [], added: 0, merged: 0, senses: 0, skipped: 0, same: 0,
 		touched: { en: { added: [], changed: [] }, ja: { added: [], changed: [] } },
 	};
+	const indexes: { en?: Map<string, string[]>; ja?: Map<string, string[]> } = {};
 	for (const word of words) {
 		const lang = langOf(word.expression);
 		const id = llItemId(word);
@@ -222,7 +235,8 @@ export function importLlWords(
 		const store = (lang === 'ja' ? japanese : english) as Record<string, Entry>;
 		const touched = result.touched[lang];
 		const examples = word.sentences.map((sen) => sen.text);
-		const found = candidates(store, lang, word.expression);
+		const index = (indexes[lang] ??= headIndex(store, lang));
+		const found = candidates(store, index, word.expression);
 		const incoming = meaningKey(word.meaning);
 		// An entry this meaning was imported into before (even if the user edited it since), then one with the same meaning.
 		const target =
@@ -275,6 +289,8 @@ export function importLlWords(
 			? ({ ...common, originalText: word.expression, japaneseText: word.expression, reading: '' })
 			: ({ ...common, word: word.expression });
 		touched.added.push(key);
+		const head = entryHead(store, lang, key);
+		index.set(head, [...(index.get(head) ?? []), key]);
 		if (found.length) {
 			result.items.push({ id, expression: word.expression, meaning: word.meaning, lang, action: 'sense', key, conflict: true, existing: store[found[0]].translation });
 			result.senses++;

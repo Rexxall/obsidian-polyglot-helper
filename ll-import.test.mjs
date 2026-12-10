@@ -259,6 +259,23 @@ test('undo keeps reviews done since the import and does not bring back a word de
   assert.equal(en.river, undefined, 'a word deleted after the import stays deleted');
 });
 
+test('a big word list is not scanned once per word (5000 entries, 3000 words, 2000 different meanings)', () => {
+  const en = {};
+  for (let i = 0; i < 5000; i++) en[`w${i}`] = entry(`w${i}`, `义${i}`, { examples: [`ex ${i}`] });
+  const list = Array.from({ length: 3000 }, (_, i) => ({ expression: `w${i}`, meaning: `${i < 2000 ? '别' : '义'}${i}`, status: 2, phrase: false, date: 0, notes: [], tags: [], sentences: [] }));
+  const start = performance.now();
+  const plan = planLlImport(list, en, {}, NOW);
+  assert.ok(performance.now() - start < 2000, `preview took ${Math.round(performance.now() - start)} ms`);
+  assert.equal(plan.items.filter((item) => item.conflict).length, 2000);
+});
+
+test('the same word twice in one import finds the entry the first one added', () => {
+  const en = {}, ja = {};
+  const w = (expression, meaning) => ({ expression, meaning, status: 2, phrase: false, date: 0, notes: [], tags: [], sentences: [] });
+  const plan = importLlWords([w('river', '河'), w('River', '河流'), w('待つ', '等'), w('待つ', '等待')], en, ja, NOW, { conflict: 'sense' });
+  assert.deepEqual([...plan.items.map((item) => `${item.action}:${item.key}`)], ['add:river', 'sense:river#2', 'add:待つ_待つ', 'sense:待つ_待つ#2']);
+});
+
 test('the newest backup is found by date and number', () => {
   const dir = '.obsidian/plugins/polyglot-helper/';
   const files = ['data.json', 'word-list-before-ll-import-2026-12-10-2.json', 'word-list-before-ll-import-2026-12-09.json', 'word-list-before-ll-import-2026-12-10-10.json', 'word-list-before-ll-import-2026-12-10.json', 'simple-vocabulary-backup.json'].map((f) => dir + f);
