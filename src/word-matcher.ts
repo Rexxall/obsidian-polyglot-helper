@@ -54,6 +54,8 @@ const SPLIT_GAP_CHARS = 6;
 const EN_BREAK = /[.!?;:,()"“”\n]/;
 const EN_BREAK_WORDS = new Set(['and', 'but', 'or', 'so', 'because', 'when', 'while', 'if', 'that', 'which', 'who', 'whom', 'whose', 'where', 'whether', 'before', 'after', 'until', 'since', 'though', 'although', 'than', 'then']);
 const JA_BREAK = /[。．！？!?、，,.\s「」『』（）()は]/u;
+/** A conjugated verb or adjective between the parts means the particle belongs to it: 日本に行ったら気をつけて. */
+const JA_PREDICATE = /\p{Script=Han}\p{Script=Hiragana}*[たてだでばら]/u;
 const EN_TOKEN = /[\p{L}\p{N}]+(?:['’][\p{L}]+)*/gu;
 
 /** What may follow a trie hit for it to count. */
@@ -260,10 +262,15 @@ export class WordMatcher {
 		if (groups.length === 0) return found;
 		// Left to right by where each phrase starts; a phrase overlapping an earlier one is dropped.
 		groups.sort((a, b) => a[0].from - b[0].from);
+		// The phrase written out whole ("call sb out" in a word list) stays one continuous mark.
+		const whole = (group: WordMatch[]) => {
+			const hit = found[firstEndingAfter(found, group[0].from)];
+			return hit !== undefined && hit.from <= group[0].from && hit.to >= group[group.length - 1].to;
+		};
 		const taken: WordMatch[] = []; // kept parts, sorted by start
 		let pair = 0;
 		for (const group of groups) {
-			if (group.some((part) => overlapsAny(taken, part))) continue;
+			if (whole(group) || group.some((part) => overlapsAny(taken, part))) continue;
 			pair++;
 			for (const part of group) taken.splice(firstEndingAfter(taken, part.from), 0, { ...part, pair });
 		}
@@ -416,7 +423,8 @@ function findJapaneseParts(text: string, end: number, parts: string[]): Array<[n
 	for (let p = parts.length - 1; p >= 0; p--) {
 		const part = parts[p];
 		const pos = text.lastIndexOf(part, cursor - part.length);
-		if (pos < 0 || cursor - (pos + part.length) > SPLIT_GAP_CHARS || JA_BREAK.test(text.slice(pos + part.length, cursor))) return null;
+		const gap = text.slice(pos + part.length, cursor);
+		if (pos < 0 || gap.length > SPLIT_GAP_CHARS || JA_BREAK.test(gap) || JA_PREDICATE.test(gap)) return null;
 		ranges.unshift([pos, pos + part.length]);
 		cursor = pos;
 	}

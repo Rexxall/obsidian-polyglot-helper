@@ -153,3 +153,18 @@ test('split phrases do not slow a long article', () => {
   time(base); time(on);
   assert.ok(time(on) < 300, 'split matching took too long');
 });
+
+test('a particle that belongs to another verb is not paired with the phrase', () => {
+  const m = new WordMatcher({}, { g: ja('〜に気をつける', 'にきをつける', '注意'), s: ja('〜が好き', 'がすき', '喜欢') }, { splitPhrases: true });
+  for (const text of ['日本に行ったら気をつけて', '雨に濡れたので気をつけて', '彼に会って気をつけた', '雨が降って好きな人に会えない']) assert.deepEqual(pairs(m, text), [], text);
+  assert.deepEqual(pairs(m, '足元に十分気をつけてください'), ['に#1', '気をつけて#1']);
+  assert.deepEqual(pairs(m, '子どもにもっとよく気をつける'), ['に#1', '気をつける#1']);
+});
+
+test('a phrase written out whole stays one continuous mark with the option on', () => {
+  const m = new WordMatcher({ a: en('call sb out', '指责'), b: en("make up one's mind", '下决心') }, { g: ja('〜に気をつける', 'にきをつける', '注意') }, { splitPhrases: true });
+  assert.deepEqual(pairs(m, 'call sb out'), ['call sb out']);
+  assert.deepEqual(pairs(m, "make up one's mind"), ["make up one's mind"]);
+  assert.deepEqual(pairs(m, '〜に気をつける'), ['〜に気をつける']);
+  assert.deepEqual(pairs(m, 'They called him out.'), ['called#1', 'out#1']);
+});
