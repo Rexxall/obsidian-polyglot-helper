@@ -4,6 +4,8 @@
  */
 export const SETTINGS_SEARCH_TERMS: string[] = [
 	'输出与保存',
+	'从 Language Learner 导入',
+	'Import from Language Learner',
 	'Output',
 	'翻译与模型',
 	'Translation and models',

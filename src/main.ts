@@ -49,6 +49,7 @@ import { ankiConnectInvoke, syncToAnki } from './anki-connect';
 import { WordHighlight } from './word-highlight';
 import { ensureIds } from './vocab-senses';
 import { freeBackupPath, moveOldVocabulary } from './old-vocab-migration';
+import { importLlWords, type LlImportResult, type LlWord } from './ll-import';
 
 import { fire } from './shared/fire';
 import { errorMessage } from './shared/errors';
@@ -1981,6 +1982,25 @@ Input text: "${inputText}"`,
 	 * 旧版“词汇库”存在 simpleVocabulary 里，复习看不到；启动时搬进正式词表。收藏、添加日期、复习次数照搬，
 	 * 和正式词表释义不同的词另存一个义项。清空前把旧表原样备份到插件文件夹，搬完只保存一次，也不改学习追踪开关。
 	 */
+	/**
+	 * Merges words read from Language Learner into the word list (settings page, button only; never runs
+	 * by itself). The word list is backed up to the plugin folder first; Language Learner's data is only read.
+	 */
+	async importLanguageLearnerWords(words: LlWord[]): Promise<LlImportResult> {
+		const dir = this.manifest.dir;
+		if (dir) {
+			const adapter = this.app.vault.adapter;
+			const date = new Date().toISOString().slice(0, 10);
+			let path = `${dir}/word-list-before-ll-import-${date}.json`;
+			for (let n = 2; await adapter.exists(path); n++) path = `${dir}/word-list-before-ll-import-${date}-${n}.json`;
+			await adapter.write(path, JSON.stringify({ englishVocabItems: this.settings.englishVocabItems, japaneseVocabItems: this.settings.japaneseVocabItems }, null, 2));
+		}
+		const result = importLlWords(words, this.settings.englishVocabItems, this.settings.japaneseVocabItems);
+		this.settings.learningStats.totalWords += result.added + result.senses;
+		await this.saveSettings();
+		return result;
+	}
+
 	private async moveOldSimpleVocabulary(): Promise<void> {
 		const old = this.settings.simpleVocabulary;
 		if (!old || !Object.keys(old).length) return;

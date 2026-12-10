@@ -15,6 +15,8 @@ import type { CacheItem, CacheManager } from './cache-manager';
 import { confirmAction } from './shared/confirm-modal';
 import { watchSettingGroups } from './shared/setting-groups';
 import { SETTINGS_SEARCH_TERMS } from './settings-search';
+import { planLlImport, type LlWord } from './ll-import';
+import { readLanguageLearner } from './ll-source';
 /** 智能缓存清理面板在几个方法之间共用的状态。 */
 interface CleanupState {
 	allItems: CacheItem[];
@@ -783,7 +785,9 @@ export class PolyglotSettingTab extends PluginSettingTab {
 			new Setting(containerEl)
 				.setName(tr('学习统计', 'Statistics'))
 				.setDesc(statsInfo);
-			
+
+			this.renderLanguageLearnerImport(containerEl);
+
 			new Setting(containerEl)
 				.setName(tr('重置学习数据', 'Reset learning data'))
 				.setDesc(tr('警告：此操作将清除所有学习进度和统计数据，无法恢复。', 'Warning: this deletes all learning progress and statistics and cannot be undone.'))
@@ -810,6 +814,64 @@ export class PolyglotSettingTab extends PluginSettingTab {
 		
 		// 音频和翻译内容定制设置已移动到对应的标签页
 
+	}
+
+	/** "Import from Language Learner": look first (count, sample, different meanings), import on a second click. */
+	private renderLanguageLearnerImport(containerEl: HTMLElement) {
+		const row = new Setting(containerEl).setName(tr('从 Language Learner 导入', 'Import from Language Learner'));
+		const preview = containerEl.createDiv({ cls: 'polyglot-ll-preview' });
+		preview.hide();
+		row.addButton((button) => button
+			.setButtonText(tr('查找', 'Look'))
+			.onClick(async () => {
+				button.setDisabled(true);
+				try {
+					const read = await readLanguageLearner(this.app);
+					preview.empty();
+					preview.show();
+					if (!read.found) {
+						preview.createDiv({ cls: 'polyglot-ll-line', text: tr('这台设备上没有找到 Language Learner 的词库。', 'No Language Learner word list on this device.') });
+						return;
+					}
+					this.renderLanguageLearnerPreview(preview, read.words);
+				} finally {
+					button.setDisabled(false);
+				}
+			}));
+	}
+
+	private renderLanguageLearnerPreview(preview: HTMLElement, words: LlWord[]) {
+		const settings = this.plugin.settings;
+		const plan = planLlImport(words, settings.englishVocabItems, settings.japaneseVocabItems);
+		const incoming = plan.added + plan.merged + plan.senses;
+		preview.createDiv({
+			cls: 'polyglot-ll-line',
+			text: tr(
+				`${incoming} 个词：新增 ${plan.added}，并入已有 ${plan.merged}，另存为新义项 ${plan.senses}${plan.skipped ? `；忽略词 ${plan.skipped} 个不导入` : ''}。Language Learner 的数据不会改动。`,
+				`${incoming} words: ${plan.added} new, ${plan.merged} merged, ${plan.senses} as a new meaning${plan.skipped ? `; ${plan.skipped} ignored words left out` : ''}. Language Learner's data is not changed.`,
+			),
+		});
+		const list = preview.createEl('ul', { cls: 'polyglot-ll-list' });
+		const senses = plan.items.filter((item) => item.action === 'sense');
+		const shown = [...senses.slice(0, 5), ...plan.items.filter((item) => item.action === 'add' || item.action === 'merge').slice(0, 5)];
+		for (const item of shown) {
+			const li = list.createEl('li', { cls: `polyglot-ll-item is-${item.action}` });
+			li.createSpan({ cls: 'polyglot-ll-word', text: item.expression });
+			li.createSpan({ cls: 'polyglot-ll-meaning', text: item.action === 'sense' ? `${item.existing || '—'} → ${item.meaning}` : item.meaning || '—' });
+		}
+		if (!incoming) return;
+		new Setting(preview).addButton((button) => button
+			.setButtonText(tr(`导入 ${incoming} 个词`, `Import ${incoming} words`))
+			.setCta()
+			.onClick(async () => {
+				button.setDisabled(true);
+				const result = await this.plugin.importLanguageLearnerWords(words);
+				new Notice(tr(
+					`已导入：新增 ${result.added}，并入 ${result.merged}，新义项 ${result.senses}。导入前的词库备份在插件文件夹。`,
+					`Imported: ${result.added} new, ${result.merged} merged, ${result.senses} new meanings. A backup of the word list from before is in the plugin folder.`,
+				));
+				this.redraw();
+			}));
 	}
 
 	private displayCacheSettings(containerEl: HTMLElement) {
