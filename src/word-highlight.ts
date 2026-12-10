@@ -52,7 +52,8 @@ export class WordHighlight {
 	private currentSignature(): string {
 		const { settings } = this.plugin;
 		if (!this.enabled()) return 'off';
-		const parts: string[] = [settings.highlightSplitPhrases === true ? 'split' : ''];
+		// Off: the same signature as before the option existed.
+		const parts: string[] = settings.highlightSplitPhrases === true ? ['split'] : [];
 		for (const [key, item] of Object.entries(settings.englishVocabItems || {})) parts.push(`${key}:${item.difficulty === 0 ? 0 : 1}:${item.translation}`);
 		for (const [key, item] of Object.entries(settings.japaneseVocabItems || {})) parts.push(`${key}:${item.difficulty === 0 ? 0 : 1}:${item.translation}:${item.reading ?? ''}`);
 		return parts.join('|');
