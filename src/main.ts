@@ -91,6 +91,7 @@ const DEFAULT_SETTINGS: PolyglotHelperSettings = {
 	showDueInStatusBar: true,
 	vocabExportFolder: 'Polyglot',
 	highlightSavedWords: true,
+	highlightSplitPhrases: false,
 	noteCssClass: '', // 公开版不带任何库的类名，用户自己填
 	serifNumbers: true,
 	reviewCardFace: 'word',

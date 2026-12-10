@@ -656,6 +656,16 @@ export class PolyglotSettingTab extends PluginSettingTab {
 				}));
 
 		new Setting(containerEl)
+			.setName(tr('也认拆开的短语', 'Also find split phrases'))
+			.setDesc(tr('call sb out → called him out；〜に気をつける → 車に十分気をつけて', 'call sb out → called him out; 〜に気をつける → 車に十分気をつけて'))
+			.addToggle(toggle => toggle
+				.setValue(this.plugin.settings.highlightSplitPhrases === true)
+				.onChange(async (value) => {
+					this.plugin.settings.highlightSplitPhrases = value;
+					await this.plugin.saveSettings();
+				}));
+
+		new Setting(containerEl)
 			.setName(tr('词库导出文件夹', 'Word list export folder'))
 			.setDesc(tr('命令“导出词库为闪卡笔记”“导出词库为 Anki 导入文件”写到这里。闪卡笔记可直接用间隔重复插件复习，重新导出会保留它的复习排程。', 'The "Export word list as flashcard notes" and "Export word list as an Anki import file" commands write here. Flashcard notes work with the Spaced Repetition plugin, and exporting again keeps its review schedule.'))
 			.addText(text => text
