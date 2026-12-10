@@ -297,5 +297,6 @@ test('the preview stays inside its settings row, words do not break mid-word and
   const css = fs.readFileSync(path.join(import.meta.dirname, 'styles.css'), 'utf8');
   const ll = css.split('\n').filter((line) => line.startsWith('.polyglot-ll-')).join('\n');
   assert.ok(!/overflow-wrap:\s*anywhere/.test(ll), 'serendipity must not wrap as "serendipit / y" at 290 px');
+  assert.ok(/\.polyglot-ll-word \{[^}]*min-width: min-content/.test(ll), 'a long word moves the meaning to the next line instead of breaking ("counterrevolutionarie / s" at 420 px)');
   assert.ok(!/#[0-9a-f]{3,6}\b|rgb\(/i.test(ll), 'theme variables only');
 });
