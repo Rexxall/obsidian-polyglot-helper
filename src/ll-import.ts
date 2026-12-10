@@ -343,6 +343,9 @@ export function llBackupUndoable(backup: LlBackup | null | undefined): backup is
 	return !!backup?.imported && !backup.undoneAt;
 }
 
+/** Fields an import can write on an entry that was already in the word list. */
+const IMPORT_FIELDS = ['translation', 'notes', 'examples', 'tags', 'createdAt', 'importedMeaning'] as const;
+
 /**
  * Undoes an import from its backup: entries it added are removed, entries it changed get their old
  * version back. Everything else in the word list (words added or reviewed since) stays.
@@ -368,10 +371,17 @@ export function undoLlImport(
 			}
 		}
 		for (const key of touched.changed) {
-			if (old[key]) {
-				store[key] = old[key];
-				restored++;
+			// Only the fields an import writes go back; reviews done since stay, and a word deleted since stays deleted.
+			const before = old[key];
+			const now = store[key];
+			if (!before || !now) continue;
+			const back: Record<string, unknown> = { ...now };
+			for (const field of IMPORT_FIELDS) {
+				if (field in before) back[field] = (before as unknown as Record<string, unknown>)[field];
+				else delete back[field];
 			}
+			store[key] = back as unknown as Entry;
+			restored++;
 		}
 	}
 	return { removed, restored };

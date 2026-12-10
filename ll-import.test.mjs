@@ -245,6 +245,20 @@ test('undo puts the word list back from the backup and keeps words added since',
   assert.equal(llBackupUndoable({ englishVocabItems: {}, japaneseVocabItems: {} }), false, 'a backup without the record cannot undo');
 });
 
+test('undo keeps reviews done since the import and does not bring back a word deleted since', async () => {
+  const en = { bank: entry('bank', '银行', { examples: ['Old.'] }), river: entry('river', '河') }, ja = {};
+  let saved;
+  await applyLlImport([{ expression: 'bank', meaning: '银行', status: 2, phrase: false, date: 0, notes: [], tags: ['ll'], sentences: [] }, { expression: 'river', meaning: '河', status: 2, phrase: false, date: 0, notes: [], tags: ['ll'], sentences: [] }], en, ja, async (backup) => { saved = JSON.parse(JSON.stringify(backup)); }, NOW);
+  en.bank.reviewCount = 9;
+  en.bank.reviewHistory = [...(en.bank.reviewHistory ?? []), { date: NOW + 1, correct: true }];
+  delete en.river;
+  undoLlImport(saved, en, ja);
+  assert.equal(en.bank.reviewCount, 9, 'review progress since the import stays');
+  assert.deepEqual(en.bank.tags, saved.englishVocabItems.bank.tags, 'what the import added is gone');
+  assert.equal(en.bank.importedMeaning, undefined);
+  assert.equal(en.river, undefined, 'a word deleted after the import stays deleted');
+});
+
 test('the newest backup is found by date and number', () => {
   const dir = '.obsidian/plugins/polyglot-helper/';
   const files = ['data.json', 'word-list-before-ll-import-2026-12-10-2.json', 'word-list-before-ll-import-2026-12-09.json', 'word-list-before-ll-import-2026-12-10-10.json', 'word-list-before-ll-import-2026-12-10.json', 'simple-vocabulary-backup.json'].map((f) => dir + f);
