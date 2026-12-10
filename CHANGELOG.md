@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **AI model picker.** A model you pick from the list is saved, so Test and requests use the model the menu shows. With no model chosen the menu says *Choose a model*; for Claude Code, Codex and Antigravity on this computer it says *Use the CLI's default*, and the program keeps choosing its own model as before. Opening settings never changes a saved model.
 - **Review a word in the sentence you read it in.** Set **Review card face** to *Sentence* and a word card leads with a sentence you saved it from, the word marked in it (the whole form, so *deliberated* for *deliberate*), and asks what it means there. With several sentences saved, each review takes the next one, preferring those that contain the word. Words with no saved sentence show the word. The default stays *Word*, the card as before.
 - Moving the old word list (1.12.0 and earlier) now keeps each word's star, date added, last review and review count, and keeps a different meaning of a word already in the word list as a second meaning instead of dropping it. The old list is backed up to `old-word-list-backup-<date>.json` in the plugin folder before it is cleared, a second backup on the same day gets its own name, and the move is saved once. It no longer turns on learning progress tracking by itself; a notice says how many words moved.
 - A very long word no longer runs off the review card in a narrow sidebar.
