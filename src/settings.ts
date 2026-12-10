@@ -674,6 +674,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 					this.plugin.settings.highlightSplitPhrases = value;
 					await this.plugin.saveSettings();
 				}));
+		splitRow.settingEl.addClass('pg-setting-dependent');
 		splitRow.setDisabled(this.plugin.settings.highlightSavedWords === false);
 
 		new Setting(containerEl)

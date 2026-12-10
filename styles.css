@@ -1654,6 +1654,8 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-tab-button.active { color:
 }
 .pg-word:hover,
 .pg-word.is-paired { background-color: color-mix(in srgb, var(--interactive-accent) 12%, transparent); }
+/* Settings: a row that has no effect while another switch is off reads as greyed out, not only its toggle. */
+.pg-setting-dependent.is-disabled .setting-item-info { opacity: 0.5; }
 .polyglot-popover.pg-word-card {
     pointer-events: none;
     padding: 10px 12px;

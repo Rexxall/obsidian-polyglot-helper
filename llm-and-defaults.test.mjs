@@ -96,6 +96,8 @@ test('the split-phrase row is marked experimental and greyed out while saved wor
   // Drawn greyed out when the main switch is off, and follows the main switch without reopening settings.
   assert.match(settings, /splitRow\.setDisabled\(this\.plugin\.settings\.highlightSavedWords === false\)/);
   assert.match(settings, /this\.plugin\.settings\.highlightSavedWords = value;\s*splitRow\?\.setDisabled\(!value\);/);
+  assert.match(settings, /splitRow\.settingEl\.addClass\('pg-setting-dependent'\)/);
+  assert.match(fs.readFileSync(path.join(import.meta.dirname, 'styles.css'), 'utf8'), /\.pg-setting-dependent\.is-disabled \.setting-item-info \{ opacity: 0\.5; \}/);
   const search = fs.readFileSync(path.join(import.meta.dirname, 'src/settings-search.ts'), 'utf8');
   assert.match(search, /'也认拆开的短语（实验）',\s*'Also find split phrases \(experimental\)'/);
 });
