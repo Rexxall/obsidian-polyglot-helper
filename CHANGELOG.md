@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Full entries in English.** In an English Obsidian a full entry explains the word in English: meanings, example translations, related words and the practice sentence. *Settings → Translation and models → Explain full entries in* chooses the interface language, Chinese or English. If you used the plugin before, entries stay in Chinese until you change it.
-- **No AI service yet?** The lookup card keeps its reading and meaning and offers *Connect an AI service for full entries*, which opens the settings where AI services are; settings also open there while no service is set up. Before, *Full entry* replaced the card with one line of error.
+- **No AI service yet?** The lookup card keeps its reading and meaning and offers *Full entries need AI*, which opens the settings where AI services are; settings also open there while no service is set up. Before, *Full entry* replaced the card with one line of error.
 - The parts of speech on a word card never show raw `<ruby>` markup, and a long explanation the model put there is shown as a line instead of a row of pills. Long pills wrap, so *Add to word list* is no longer cut off at the card's right edge.
 - A Japanese full entry no longer makes an empty audio folder when no audio is made.
 - English shows the word list's source line as *From …*, and *Mastery* stays on one line in a narrow card.

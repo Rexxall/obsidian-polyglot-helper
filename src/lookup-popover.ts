@@ -88,7 +88,7 @@ export class LookupPopover {
                 void this.plugin.openFullEntry(this.word, this.japanese, this.file, this.sentence);
             });
         } else {
-            const connect = acts.createEl('button', { cls: 'polyglot-link', text: tr('完整词条要先接 AI →', 'Connect an AI service for full entries →') });
+            const connect = acts.createEl('button', { cls: 'polyglot-link', text: tr('完整词条需要 AI →', 'Full entries need AI →') });
             connect.addEventListener('click', () => {
                 this.close();
                 this.plugin.openAiSettings();
