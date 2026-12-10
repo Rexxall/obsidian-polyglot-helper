@@ -44,7 +44,8 @@ export interface LlWord {
 	sentences: { text: string; trans: string; origin: string }[];
 }
 
-export type LlAction = 'add' | 'merge' | 'sense' | 'skip';
+/** 'same': already in the word list with nothing new to add (importing it changes nothing). */
+export type LlAction = 'add' | 'merge' | 'same' | 'sense' | 'skip';
 
 export interface LlPlanItem {
 	expression: string;
@@ -63,6 +64,8 @@ export interface LlImportResult {
 	merged: number;
 	senses: number;
 	skipped: number;
+	/** Words already in the word list that importing would not change. */
+	same: number;
 }
 
 export const LL_PLUGIN_ID = 'obsidian-language-learner';
@@ -142,7 +145,7 @@ export function importLlWords(
 	japanese: Record<string, JapaneseVocabularyItem>,
 	now = Date.now(),
 ): LlImportResult {
-	const result: LlImportResult = { items: [], added: 0, merged: 0, senses: 0, skipped: 0 };
+	const result: LlImportResult = { items: [], added: 0, merged: 0, senses: 0, skipped: 0, same: 0 };
 	for (const word of words) {
 		const lang: 'en' | 'ja' = JAPANESE.test(word.expression) ? 'ja' : 'en';
 		if (word.status <= 0 || !word.expression) {
@@ -159,6 +162,11 @@ export function importLlWords(
 			const merged = mergeVocabEntry(store[same], { translation: word.meaning, notes, examples, tags: word.tags });
 			const createdAt = word.date * 1000;
 			if (createdAt > 0 && createdAt < (merged.createdAt || Infinity)) merged.createdAt = createdAt;
+			if (JSON.stringify(merged) === JSON.stringify(store[same])) {
+				result.items.push({ expression: word.expression, meaning: word.meaning, lang, action: 'same', key: same });
+				result.same++;
+				continue;
+			}
 			store[same] = merged;
 			result.items.push({ expression: word.expression, meaning: word.meaning, lang, action: 'merge', key: same });
 			result.merged++;
@@ -202,6 +210,16 @@ export function planLlImport(
 	now = Date.now(),
 ): LlImportResult {
 	return importLlWords(words, structuredClone(english), structuredClone(japanese), now);
+}
+
+/** True when Language Learner keeps its words on its own server ("use_server"), not in this device's IndexedDB. */
+export function llUsesServer(dataJson: string | null | undefined): boolean {
+	if (!dataJson) return false;
+	try {
+		return (JSON.parse(dataJson) as { use_server?: unknown }).use_server === true;
+	} catch {
+		return false;
+	}
 }
 
 /** Language Learner's database name from its data.json text; the default when unset or unreadable. */

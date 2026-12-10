@@ -1,9 +1,9 @@
 import type { App } from 'obsidian';
-import { LL_PLUGIN_ID, llDatabaseName, toLlWords, type LlExpressionRow, type LlSentenceRow, type LlWord } from './ll-import';
+import { LL_PLUGIN_ID, llDatabaseName, llUsesServer, toLlWords, type LlExpressionRow, type LlSentenceRow, type LlWord } from './ll-import';
 
 export type LlReadResult =
 	| { found: true; dbName: string; words: LlWord[] }
-	| { found: false; dbName: string; reason: 'no-database' | 'no-indexeddb' | 'unreadable' };
+	| { found: false; dbName: string; reason: 'no-database' | 'no-indexeddb' | 'unreadable' | 'server' };
 
 /**
  * Reads Language Learner's word list read-only. Its data lives in IndexedDB of the Obsidian app (shared
@@ -20,6 +20,8 @@ export async function readLanguageLearner(app: App): Promise<LlReadResult> {
 		dataJson = null;
 	}
 	const dbName = llDatabaseName(dataJson);
+	// Server mode: the words are on the user's Language Learner server; local rows would be stale or missing.
+	if (llUsesServer(dataJson)) return { found: false, dbName, reason: 'server' };
 	const idb = activeWindow.indexedDB;
 	if (!idb || typeof idb.databases !== 'function') return { found: false, dbName, reason: 'no-indexeddb' };
 	const names = (await idb.databases()).map((info) => info.name);

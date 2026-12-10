@@ -822,7 +822,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 		const preview = containerEl.createDiv({ cls: 'polyglot-ll-preview' });
 		preview.hide();
 		row.addButton((button) => button
-			.setButtonText(tr('查找', 'Look'))
+			.setButtonText(tr('查找', 'Find words'))
 			.onClick(async () => {
 				button.setDisabled(true);
 				try {
@@ -830,7 +830,12 @@ export class PolyglotSettingTab extends PluginSettingTab {
 					preview.empty();
 					preview.show();
 					if (!read.found) {
-						preview.createDiv({ cls: 'polyglot-ll-line', text: tr('这台设备上没有找到 Language Learner 的词库。', 'No Language Learner word list on this device.') });
+						const text = read.reason === 'server'
+							? tr('Language Learner 设成了用服务器存词，词不在这台设备上，这里读不到。', 'Language Learner is set to keep its words on a server, so they are not on this device.')
+							: read.reason === 'unreadable'
+								? tr('找到了 Language Learner 的词库，但读不出来，可能是它换了存储格式。', 'Found the Language Learner word list but could not read it; its storage format may have changed.')
+								: tr('这台设备上没有找到 Language Learner 的词库。', 'No Language Learner word list on this device.');
+						preview.createDiv({ cls: 'polyglot-ll-line', text });
 						return;
 					}
 					this.renderLanguageLearnerPreview(preview, read.words);
@@ -844,13 +849,20 @@ export class PolyglotSettingTab extends PluginSettingTab {
 		const settings = this.plugin.settings;
 		const plan = planLlImport(words, settings.englishVocabItems, settings.japaneseVocabItems);
 		const incoming = plan.added + plan.merged + plan.senses;
+		const extra = [
+			plan.same ? tr(`已在词库里 ${plan.same}`, `${plan.same} already in the word list`) : '',
+			plan.skipped ? tr(`忽略词 ${plan.skipped} 个不导入`, `${plan.skipped} ignored words left out`) : '',
+		].filter(Boolean).join(tr('；', '; '));
 		preview.createDiv({
 			cls: 'polyglot-ll-line',
-			text: tr(
-				`${incoming} 个词：新增 ${plan.added}，并入已有 ${plan.merged}，另存为新义项 ${plan.senses}${plan.skipped ? `；忽略词 ${plan.skipped} 个不导入` : ''}。Language Learner 的数据不会改动。`,
-				`${incoming} words: ${plan.added} new, ${plan.merged} merged, ${plan.senses} as a new meaning${plan.skipped ? `; ${plan.skipped} ignored words left out` : ''}. Language Learner's data is not changed.`,
-			),
+			text: incoming
+				? tr(
+					`${incoming} 个词：新增 ${plan.added}，并入已有 ${plan.merged}，另存为新义项 ${plan.senses}${extra ? `；${extra}` : ''}。Language Learner 的数据不会改动。`,
+					`${incoming} words: ${plan.added} new, ${plan.merged} merged, ${plan.senses} as a new meaning${extra ? `; ${extra}` : ''}. Language Learner's data is not changed.`,
+				)
+				: tr(`没有要导入的：${extra || 'Language Learner 里还没有词'}。`, `Nothing to import: ${extra || 'Language Learner has no words yet'}.`),
 		});
+		if (!incoming) return;
 		const list = preview.createEl('ul', { cls: 'polyglot-ll-list' });
 		const senses = plan.items.filter((item) => item.action === 'sense');
 		const shown = [...senses.slice(0, 5), ...plan.items.filter((item) => item.action === 'add' || item.action === 'merge').slice(0, 5)];
@@ -859,19 +871,21 @@ export class PolyglotSettingTab extends PluginSettingTab {
 			li.createSpan({ cls: 'polyglot-ll-word', text: item.expression });
 			li.createSpan({ cls: 'polyglot-ll-meaning', text: item.action === 'sense' ? `${item.existing || '—'} → ${item.meaning}` : item.meaning || '—' });
 		}
-		if (!incoming) return;
-		new Setting(preview).addButton((button) => button
-			.setButtonText(tr(`导入 ${incoming} 个词`, `Import ${incoming} words`))
-			.setCta()
-			.onClick(async () => {
-				button.setDisabled(true);
-				const result = await this.plugin.importLanguageLearnerWords(words);
+		const actions = preview.createDiv({ cls: 'polyglot-ll-actions' });
+		const button = actions.createEl('button', { cls: 'mod-cta', text: tr(`导入 ${incoming} 个词`, `Import ${incoming} words`) });
+		button.addEventListener('click', () => {
+			button.disabled = true;
+			void this.plugin.importLanguageLearnerWords(words).then((result) => {
 				new Notice(tr(
 					`已导入：新增 ${result.added}，并入 ${result.merged}，新义项 ${result.senses}。导入前的词库备份在插件文件夹。`,
 					`Imported: ${result.added} new, ${result.merged} merged, ${result.senses} new meanings. A backup of the word list from before is in the plugin folder.`,
 				));
 				this.redraw();
-			}));
+			}, (error: unknown) => {
+				button.disabled = false;
+				new Notice(tr(`导入失败：${errorMessage(error)}`, `Import failed: ${errorMessage(error)}`));
+			});
+		});
 	}
 
 	private displayCacheSettings(containerEl: HTMLElement) {

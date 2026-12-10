@@ -12,7 +12,7 @@ function load(entry) {
   return module.exports;
 }
 
-const { toLlWords, importLlWords, planLlImport, llDatabaseName } = load('src/ll-import.ts');
+const { toLlWords, importLlWords, planLlImport, llDatabaseName, llUsesServer } = load('src/ll-import.ts');
 
 // Rows exactly as Language Learner 0.2.9 stores them in IndexedDB (read back from a test vault, 2026-12-10).
 const rows = () => ({
@@ -89,8 +89,23 @@ test('importing twice adds nothing the second time', () => {
   importLlWords(words(), en, ja, NOW);
   const once = JSON.stringify([en, ja]);
   const again = importLlWords(words(), en, ja, NOW + 1000);
-  assert.deepEqual([again.added, again.senses], [0, 0]);
+  assert.deepEqual([again.added, again.senses, again.merged, again.same], [0, 0, 0, 4], 'nothing left to import: the preview offers no import');
   assert.equal(JSON.stringify([en, ja]), once);
+});
+
+test('a word already in the word list counts as merged only when Language Learner has something new for it', () => {
+  const en = { deliberate: { word: 'deliberate', translation: 'v. 深思熟虑；adj. 故意的', notes: '收自 Language Learner\nfrom committee text', examples: ['The committee will deliberate on the proposal.'], tags: ['exam'], createdAt: 1, reviewCount: 2, difficulty: 1, reviewHistory: [] } };
+  const plan = planLlImport(words(), en, {}, NOW);
+  assert.equal(plan.items.find((i) => i.expression === 'deliberate').action, 'same');
+  en.deliberate.tags = [];
+  assert.equal(planLlImport(words(), en, {}, NOW).items.find((i) => i.expression === 'deliberate').action, 'merge');
+});
+
+test('server mode is recognised from Language Learner settings', () => {
+  assert.equal(llUsesServer('{"use_server":true}'), true);
+  assert.equal(llUsesServer('{"use_server":false}'), false);
+  assert.equal(llUsesServer(null), false);
+  assert.equal(llUsesServer('not json'), false);
 });
 
 test('the preview changes nothing in the word list', () => {

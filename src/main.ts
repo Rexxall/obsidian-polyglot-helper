@@ -1979,10 +1979,6 @@ Input text: "${inputText}"`,
 	}
 
 	/**
-	 * 旧版“词汇库”存在 simpleVocabulary 里，复习看不到；启动时搬进正式词表。收藏、添加日期、复习次数照搬，
-	 * 和正式词表释义不同的词另存一个义项。清空前把旧表原样备份到插件文件夹，搬完只保存一次，也不改学习追踪开关。
-	 */
-	/**
 	 * Merges words read from Language Learner into the word list (settings page, button only; never runs
 	 * by itself). The word list is backed up to the plugin folder first; Language Learner's data is only read.
 	 */
@@ -2001,6 +1997,10 @@ Input text: "${inputText}"`,
 		return result;
 	}
 
+	/**
+	 * 旧版“词汇库”存在 simpleVocabulary 里，复习看不到；启动时搬进正式词表。收藏、添加日期、复习次数照搬，
+	 * 和正式词表释义不同的词另存一个义项。清空前把旧表原样备份到插件文件夹，搬完只保存一次，也不改学习追踪开关。
+	 */
 	private async moveOldSimpleVocabulary(): Promise<void> {
 		const old = this.settings.simpleVocabulary;
 		if (!old || !Object.keys(old).length) return;
