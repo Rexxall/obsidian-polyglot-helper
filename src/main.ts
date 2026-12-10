@@ -49,7 +49,7 @@ import { ankiConnectInvoke, syncToAnki } from './anki-connect';
 import { WordHighlight } from './word-highlight';
 import { ensureIds } from './vocab-senses';
 import { freeBackupPath, moveOldVocabulary } from './old-vocab-migration';
-import { importLlWords, type LlImportResult, type LlWord } from './ll-import';
+import { applyLlImport, llBackupUndoable, llIncoming, LL_BACKUP_PREFIX, sortLlBackups, undoLlImport, type LlBackup, type LlImportOptions, type LlImportResult, type LlWord } from './ll-import';
 
 import { fire } from './shared/fire';
 import { errorMessage } from './shared/errors';
@@ -1980,21 +1980,50 @@ Input text: "${inputText}"`,
 
 	/**
 	 * Merges words read from Language Learner into the word list (settings page, button only; never runs
-	 * by itself). The word list is backed up to the plugin folder first; Language Learner's data is only read.
+	 * by itself). With nothing to import, nothing is written. Otherwise the word list is backed up to the
+	 * plugin folder first, with a record of what the import added and changed for undo; Language Learner's
+	 * data is only read.
 	 */
-	async importLanguageLearnerWords(words: LlWord[]): Promise<LlImportResult> {
-		const dir = this.manifest.dir;
-		if (dir) {
+	async importLanguageLearnerWords(words: LlWord[], options: LlImportOptions = {}): Promise<LlImportResult> {
+		const result = await applyLlImport(words, this.settings.englishVocabItems, this.settings.japaneseVocabItems, async (backup) => {
+			const dir = this.manifest.dir;
+			if (!dir) return;
 			const adapter = this.app.vault.adapter;
 			const date = new Date().toISOString().slice(0, 10);
-			let path = `${dir}/word-list-before-ll-import-${date}.json`;
-			for (let n = 2; await adapter.exists(path); n++) path = `${dir}/word-list-before-ll-import-${date}-${n}.json`;
-			await adapter.write(path, JSON.stringify({ englishVocabItems: this.settings.englishVocabItems, japaneseVocabItems: this.settings.japaneseVocabItems }, null, 2));
-		}
-		const result = importLlWords(words, this.settings.englishVocabItems, this.settings.japaneseVocabItems);
+			let path = `${dir}/${LL_BACKUP_PREFIX}${date}.json`;
+			for (let n = 2; await adapter.exists(path); n++) path = `${dir}/${LL_BACKUP_PREFIX}${date}-${n}.json`;
+			await adapter.write(path, JSON.stringify(backup, null, 2));
+		}, Date.now(), options);
+		if (!llIncoming(result)) return result;
 		this.settings.learningStats.totalWords += result.added + result.senses;
 		await this.saveSettings();
 		return result;
+	}
+
+	/** The newest Language Learner import backup that can still be undone, or null. */
+	async lastLanguageLearnerImport(): Promise<{ path: string; backup: LlBackup & { imported: LlImportResult['touched'] } } | null> {
+		const dir = this.manifest.dir;
+		if (!dir) return null;
+		const adapter = this.app.vault.adapter;
+		try {
+			if (!(await adapter.exists(dir))) return null;
+			const files = sortLlBackups((await adapter.list(dir)).files);
+			const path = files[files.length - 1];
+			if (!path) return null;
+			const backup = JSON.parse(await adapter.read(path)) as LlBackup;
+			return llBackupUndoable(backup) ? { path, backup } : null;
+		} catch {
+			return null;
+		}
+	}
+
+	/** Undoes the last Language Learner import from its backup; the backup is kept and marked as undone. */
+	async undoLanguageLearnerImport(path: string, backup: LlBackup): Promise<{ removed: number; restored: number }> {
+		const undone = undoLlImport(backup, this.settings.englishVocabItems, this.settings.japaneseVocabItems);
+		this.settings.learningStats.totalWords = Math.max(0, this.settings.learningStats.totalWords - undone.removed);
+		await this.saveSettings();
+		await this.app.vault.adapter.write(path, JSON.stringify({ ...backup, undoneAt: Date.now() }, null, 2));
+		return undone;
 	}
 
 	/**

@@ -15,7 +15,7 @@ import type { CacheItem, CacheManager } from './cache-manager';
 import { confirmAction } from './shared/confirm-modal';
 import { watchSettingGroups } from './shared/setting-groups';
 import { SETTINGS_SEARCH_TERMS } from './settings-search';
-import { planLlImport, type LlWord } from './ll-import';
+import { llIncoming, planLlImport, type LlConflictChoice, type LlImportResult, type LlWord } from './ll-import';
 import { readLanguageLearner } from './ll-source';
 /** "1 word", "2 words": English count with the noun. */
 function plural(count: number, noun: string): string {
@@ -821,7 +821,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 
 	}
 
-	/** "Import from Language Learner": look first (count, sample, different meanings), import on a second click. */
+	/** "Import from Language Learner": look first (count, every different meaning with a choice), import on a second click. */
 	private renderLanguageLearnerImport(containerEl: HTMLElement) {
 		const row = new Setting(containerEl).setName(tr('从 Language Learner 导入', 'Import from Language Learner'));
 		// The preview sits inside the row, so the settings group keeps its corners and separators.
@@ -850,46 +850,113 @@ export class PolyglotSettingTab extends PluginSettingTab {
 					button.setDisabled(false);
 				}
 			}));
+		// Undo the last import: only shown while there is one to undo.
+		void this.plugin.lastLanguageLearnerImport().then((last) => {
+			if (!last || !row.settingEl.isConnected) return;
+			const undo = row.controlEl.createEl('button', { text: tr('撤销上次导入', 'Undo last import') });
+			row.controlEl.prepend(undo);
+			undo.addEventListener('click', () => {
+				const added = last.backup.imported.en.added.length + last.backup.imported.ja.added.length;
+				const changed = last.backup.imported.en.changed.length + last.backup.imported.ja.changed.length;
+				void confirmAction(
+					this.app,
+					tr(
+						`删掉上次导入新增的 ${added} 个词，并入过的 ${changed} 个词恢复成导入前的样子。其他词不动。`,
+						`Removes the ${plural(added, 'word')} the last import added and puts the ${plural(changed, 'word')} it changed back as they were. Other words stay.`,
+					),
+					tr('撤销导入', 'Undo import'),
+				).then(async (ok) => {
+					if (!ok) return;
+					try {
+						const done = await this.plugin.undoLanguageLearnerImport(last.path, last.backup);
+						new Notice(tr(`已撤销：删掉 ${done.removed}，恢复 ${done.restored}。`, `Undone: ${done.removed} removed, ${done.restored} restored.`));
+						this.redraw();
+					} catch (error) {
+						new Notice(tr(`撤销失败：${errorMessage(error)}`, `Undo failed: ${errorMessage(error)}`));
+					}
+				});
+			});
+		});
 	}
 
 	private renderLanguageLearnerPreview(preview: HTMLElement, words: LlWord[]) {
 		const settings = this.plugin.settings;
-		const plan = planLlImport(words, settings.englishVocabItems, settings.japaneseVocabItems);
-		const incoming = plan.added + plan.merged + plan.senses;
-		const extra = [
-			plan.same ? tr(`已在词库里 ${plan.same}`, `${plan.same} already in the word list`) : '',
-			plan.skipped ? tr(`忽略词 ${plan.skipped} 个不导入`, `${plural(plan.skipped, 'ignored word')} left out`) : '',
-		].filter(Boolean).join(tr('；', '; '));
-		preview.createDiv({
-			cls: 'polyglot-ll-line',
-			text: incoming
+		const options: { conflict: LlConflictChoice; choices: Record<string, LlConflictChoice> } = { conflict: 'merge', choices: {} };
+		const plan = () => planLlImport(words, settings.englishVocabItems, settings.japaneseVocabItems, Date.now(), options);
+		const first = plan();
+		const summary = preview.createDiv({ cls: 'polyglot-ll-line' });
+		const conflicts = first.items.filter((item) => item.conflict && item.action !== 'same');
+		const samples = first.items.filter((item) => (item.action === 'add' || item.action === 'merge') && !item.conflict).slice(0, 5);
+		let button: HTMLButtonElement | null = null;
+		const update = (result: LlImportResult) => {
+			const incoming = llIncoming(result);
+			const extra = [
+				result.same ? tr(`已在词库里 ${result.same}`, `${result.same} already in the word list`) : '',
+				result.skipped ? tr(`忽略词 ${result.skipped} 个不导入`, `${plural(result.skipped, 'ignored word')} left out`) : '',
+			].filter(Boolean).join(tr('；', '; '));
+			summary.setText(incoming
 				? tr(
-					`${incoming} 个词：新增 ${plan.added}，并入已有 ${plan.merged}，另存为新义项 ${plan.senses}${extra ? `；${extra}` : ''}。Language Learner 的数据不会改动。`,
-					`${plural(incoming, 'word')}: ${plan.added} new, ${plan.merged} merged, ${plural(plan.senses, 'new meaning')}${extra ? `; ${extra}` : ''}. Language Learner's data is not changed.`,
+					`${incoming} 个词：新增 ${result.added}，并入已有 ${result.merged}，另存为新义项 ${result.senses}${extra ? `；${extra}` : ''}。Language Learner 的数据不会改动。`,
+					`${plural(incoming, 'word')}: ${result.added} new, ${result.merged} merged, ${plural(result.senses, 'new meaning')}${extra ? `; ${extra}` : ''}. Language Learner's data is not changed.`,
 				)
-				: tr(`没有要导入的：${extra || 'Language Learner 里还没有词'}。`, `Nothing to import: ${extra || 'Language Learner has no words yet'}.`),
-		});
-		if (!incoming) return;
-		const list = preview.createEl('ul', { cls: 'polyglot-ll-list' });
-		const senses = plan.items.filter((item) => item.action === 'sense');
-		const shown = [...senses.slice(0, 5), ...plan.items.filter((item) => item.action === 'add' || item.action === 'merge').slice(0, 5)];
-		for (const item of shown) {
-			const li = list.createEl('li', { cls: `polyglot-ll-item is-${item.action}` });
-			li.createSpan({ cls: 'polyglot-ll-word', text: item.expression });
-			li.createSpan({ cls: 'polyglot-ll-meaning', text: item.action === 'sense' ? `${item.existing || '—'} → ${item.meaning}` : item.meaning || '—' });
+				: tr(`没有要导入的：${extra || 'Language Learner 里还没有词'}。`, `Nothing to import: ${extra || 'Language Learner has no words yet'}.`));
+			button?.setText(tr(`导入 ${incoming} 个词`, `Import ${plural(incoming, 'word')}`));
+		};
+		update(first);
+		if (!llIncoming(first)) return;
+
+		if (conflicts.length) {
+			const head = preview.createDiv({ cls: 'polyglot-ll-conflict-head' });
+			head.createSpan({ cls: 'polyglot-ll-conflict-title', text: tr(`释义不同 ${conflicts.length}`, `${plural(conflicts.length, 'different meaning')}`) });
+			const all = head.createDiv({ cls: 'polyglot-ll-all' });
+			const selects: HTMLSelectElement[] = [];
+			const setAll = (choice: LlConflictChoice) => {
+				options.conflict = choice;
+				options.choices = {};
+				for (const select of selects) select.value = choice;
+				update(plan());
+			};
+			all.createEl('button', { text: tr('全部并入', 'Merge all') }).addEventListener('click', () => setAll('merge'));
+			all.createEl('button', { text: tr('全部另存', 'Keep all apart') }).addEventListener('click', () => setAll('sense'));
+			const list = preview.createEl('ul', { cls: 'polyglot-ll-list polyglot-ll-conflicts' });
+			for (const item of conflicts) {
+				const li = list.createEl('li', { cls: 'polyglot-ll-item is-sense' });
+				li.createSpan({ cls: 'polyglot-ll-word', text: item.expression });
+				li.createSpan({ cls: 'polyglot-ll-meaning', text: `${item.existing || '—'} → ${item.meaning || '—'}` });
+				const select = li.createEl('select', { cls: 'dropdown polyglot-ll-choice' });
+				select.createEl('option', { value: 'merge', text: tr('并入', 'Merge') });
+				select.createEl('option', { value: 'sense', text: tr('另存新义项', 'New meaning') });
+				select.value = options.conflict;
+				select.setAttr('aria-label', item.expression);
+				select.addEventListener('change', () => {
+					options.choices[item.id] = select.value === 'sense' ? 'sense' : 'merge';
+					update(plan());
+				});
+				selects.push(select);
+			}
+		}
+		if (samples.length) {
+			const list = preview.createEl('ul', { cls: 'polyglot-ll-list' });
+			for (const item of samples) {
+				const li = list.createEl('li', { cls: `polyglot-ll-item is-${item.action}` });
+				li.createSpan({ cls: 'polyglot-ll-word', text: item.expression });
+				li.createSpan({ cls: 'polyglot-ll-meaning', text: item.meaning || '—' });
+			}
 		}
 		const actions = preview.createDiv({ cls: 'polyglot-ll-actions' });
-		const button = actions.createEl('button', { cls: 'mod-cta', text: tr(`导入 ${incoming} 个词`, `Import ${plural(incoming, 'word')}`) });
-		button.addEventListener('click', () => {
-			button.disabled = true;
-			void this.plugin.importLanguageLearnerWords(words).then((result) => {
+		const cta = actions.createEl('button', { cls: 'mod-cta' });
+		button = cta;
+		update(first);
+		cta.addEventListener('click', () => {
+			cta.disabled = true;
+			void this.plugin.importLanguageLearnerWords(words, { conflict: options.conflict, choices: { ...options.choices } }).then((result) => {
 				new Notice(tr(
-					`已导入：新增 ${result.added}，并入 ${result.merged}，新义项 ${result.senses}。导入前的词库备份在插件文件夹。`,
-					`Imported: ${result.added} new, ${result.merged} merged, ${plural(result.senses, 'new meaning')}. A backup of the word list from before is in the plugin folder.`,
+					`已导入：新增 ${result.added}，并入 ${result.merged}，新义项 ${result.senses}。可在这一行撤销。`,
+					`Imported: ${result.added} new, ${result.merged} merged, ${plural(result.senses, 'new meaning')}. You can undo it in this row.`,
 				));
 				this.redraw();
 			}, (error: unknown) => {
-				button.disabled = false;
+				cta.disabled = false;
 				new Notice(tr(`导入失败：${errorMessage(error)}`, `Import failed: ${errorMessage(error)}`));
 			});
 		});

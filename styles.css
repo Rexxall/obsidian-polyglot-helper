@@ -1275,6 +1275,13 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-tab-button.active { color:
 .polyglot-ll-meaning { flex: 2 1 12em; min-width: 0; overflow-wrap: break-word; }
 .polyglot-ll-item.is-sense .polyglot-ll-meaning { color: var(--text-accent); }
 .polyglot-ll-actions { display: flex; justify-content: flex-end; padding-top: 12px; }
+.polyglot-ll-conflict-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; margin-top: 10px; }
+.polyglot-ll-conflict-title { color: var(--pg-ink); font-weight: var(--font-medium); }
+.polyglot-ll-all { display: flex; flex-wrap: wrap; gap: 6px; }
+.polyglot-ll-conflicts { max-height: 240px; overflow-y: auto; overscroll-behavior: contain; }
+.polyglot-ll-conflicts .polyglot-ll-item { align-items: center; padding-right: 2px; }
+.polyglot-ll-choice { flex: 0 0 auto; margin-left: auto; max-width: 100%; }
+.polyglot-ll-conflicts + .polyglot-ll-list { margin-top: 12px; }
 .polyglot-select-all,
 .polyglot-inline-select-all { display: flex; gap: 6px; align-items: center; font-size: var(--font-ui-smaller); color: var(--pg-ink-2); }
 .polyglot-inline-filter,

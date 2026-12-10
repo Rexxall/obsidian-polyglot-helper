@@ -272,6 +272,8 @@ export interface JapaneseVocabularyItem {
 	lastReviewed?: number;
 	nextReview?: number;
 	isFavorite?: boolean;
+	/** 从别的插件导入时那边的释义；用户改了释义后再导入，仍能认出是同一条。 */
+	importedMeaning?: string;
 	/** 'produce'：反向卡（看中文，说外语）。没有这个字段的是普通的认读卡。 */
 	direction?: 'produce';
 	/** 反向卡：AI 给的一句“为什么值得学”。 */
@@ -298,6 +300,8 @@ export interface EnglishVocabularyItem {
 	lastReviewed?: number;
 	nextReview?: number;
 	isFavorite?: boolean;
+	/** 从别的插件导入时那边的释义；用户改了释义后再导入，仍能认出是同一条。 */
+	importedMeaning?: string;
 	/** 'produce'：反向卡（看中文，说外语）。没有这个字段的是普通的认读卡。 */
 	direction?: 'produce';
 	/** 反向卡：AI 给的一句“为什么值得学”。 */

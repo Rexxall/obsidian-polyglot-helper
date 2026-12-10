@@ -1,6 +1,6 @@
 import type { EnglishVocabularyItem, JapaneseVocabularyItem } from './types';
 import { mergeVocabEntry } from './vocab-merge';
-import { baseKey, nextSenseKey, senseKeys, stableId } from './vocab-senses';
+import { baseKey, nextSenseKey, senseNumber, stableId } from './vocab-senses';
 
 /**
  * Import from the Language Learner plugin (guopenghui/obsidian-language-learner, 0.2.x).
@@ -47,14 +47,21 @@ export interface LlWord {
 /** 'same': already in the word list with nothing new to add (importing it changes nothing). */
 export type LlAction = 'add' | 'merge' | 'same' | 'sense' | 'skip';
 
+/** A word whose meaning differs from the one in the word list: fold it into that entry, or keep it as a new sense. */
+export type LlConflictChoice = 'merge' | 'sense';
+
 export interface LlPlanItem {
+	/** Identifies the word across previews, for per-word choices. */
+	id: string;
 	expression: string;
 	meaning: string;
 	lang: 'en' | 'ja';
 	action: LlAction;
 	/** The entry key the word lands in (empty for skipped words). */
 	key: string;
-	/** For 'sense': the meaning already in the word list that differs from Language Learner's. */
+	/** The meaning differs from the entry in the word list; `action` says what the choice did with it. */
+	conflict?: boolean;
+	/** For conflicts: the meaning already in the word list. */
 	existing?: string;
 }
 
@@ -66,14 +73,27 @@ export interface LlImportResult {
 	skipped: number;
 	/** Words already in the word list that importing would not change. */
 	same: number;
+	/** Keys of entries the import added, and of entries it changed (their old versions are in the backup). */
+	touched: { en: { added: string[]; changed: string[] }; ja: { added: string[]; changed: string[] } };
+}
+
+export interface LlImportOptions {
+	/** What to do with every conflict that has no choice of its own. Default 'merge', like adding a word by hand. */
+	conflict?: LlConflictChoice;
+	/** Per-word choices, by plan item id. */
+	choices?: Record<string, LlConflictChoice>;
 }
 
 export const LL_PLUGIN_ID = 'obsidian-language-learner';
 export const LL_DEFAULT_DB = 'WordDB';
 export const LL_SOURCE_LINE = '收自 Language Learner';
+/** Notes line that keeps Language Learner's meaning when it is folded into an entry with a different one. */
+export const LL_MEANING_PREFIX = 'Language Learner: ';
+export const LL_BACKUP_PREFIX = 'word-list-before-ll-import-';
 
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
 const DAY = 86_400_000;
+const MAX_EXAMPLES = 5;
 
 /** Status → [difficulty, days until the first review]. Learned words are not shown again for a month. */
 const STATUS_SCHEDULE: Record<number, [number, number]> = {
@@ -120,19 +140,60 @@ export function toLlWords(expressions: LlExpressionRow[], sentences: LlSentenceR
 
 type Entry = EnglishVocabularyItem | JapaneseVocabularyItem;
 
-/** Existing reading (not "produce") entries for this word. */
-function candidates(store: Record<string, Entry>, lang: 'en' | 'ja', expression: string): string[] {
-	if (lang === 'en') return senseKeys(store, expression).filter((key) => store[key].direction !== 'produce');
-	return Object.keys(store).filter((key) => {
-		const item = store[key] as JapaneseVocabularyItem;
-		return item.japaneseText === expression && item.direction !== 'produce';
-	});
+/**
+ * What decides "the same meaning": full and half width alike (NFKC), case, spaces and punctuation ignored,
+ * so "n. 银行", "n.银行" and "ｎ．银行" are one meaning.
+ */
+export function meaningKey(text: string | undefined | null): string {
+	return (text ?? '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
 }
 
-function sameMeaning(a: string | undefined, b: string): boolean {
-	const x = (a ?? '').replace(/\s+/g, ' ').trim();
-	const y = b.replace(/\s+/g, ' ').trim();
-	return !x || !y || x === y;
+/** What decides "the same word": width, case and runs of spaces ignored ("Bank" is "bank"). */
+function headKey(text: string | undefined | null): string {
+	return (text ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function langOf(expression: string): 'en' | 'ja' {
+	return JAPANESE.test(expression) ? 'ja' : 'en';
+}
+
+export function llItemId(word: Pick<LlWord, 'expression' | 'meaning'>): string {
+	return `${langOf(word.expression)}|${headKey(word.expression)}|${meaningKey(word.meaning)}`;
+}
+
+/** Existing reading (not "produce") entries for this word, first sense first. */
+function candidates(store: Record<string, Entry>, lang: 'en' | 'ja', expression: string): string[] {
+	const want = headKey(expression);
+	return Object.keys(store)
+		.filter((key) => {
+			const item = store[key];
+			if (item.direction === 'produce') return false;
+			return lang === 'en' ? headKey(baseKey(key)) === want : headKey((item as JapaneseVocabularyItem).japaneseText) === want;
+		})
+		.sort((a, b) => senseNumber(a) - senseNumber(b) || Number(baseKey(b) === expression) - Number(baseKey(a) === expression));
+}
+
+/** Meanings imported into an entry (hidden field, or the notes line of a folded-in meaning), so an entry the user edited later is still found on the next import. */
+function importedMeanings(item: Entry): string[] {
+	const lines = (item.notes ?? '')
+		.split('\n')
+		.map((line) => line.trim())
+		.filter((line) => line.startsWith(LL_MEANING_PREFIX))
+		.map((line) => line.slice(LL_MEANING_PREFIX.length));
+	return item.importedMeaning ? [item.importedMeaning, ...lines] : lines;
+}
+
+function provenanceLine(meaning: string): string {
+	return `${LL_MEANING_PREFIX}${meaning}`;
+}
+
+/** Merge for an import: like adding by hand, except the user's own examples are never pushed out. */
+function mergeImported<T extends Entry>(existing: T, incoming: { translation: string; notes: string; examples: string[]; tags: string[] }): T {
+	const merged = mergeVocabEntry(existing, incoming);
+	const own = [...(existing.examples ?? [])];
+	const fresh = merged.examples?.filter((example) => !own.includes(example)) ?? [];
+	merged.examples = [...fresh.slice(0, Math.max(0, MAX_EXAMPLES - own.length)), ...own];
+	return merged;
 }
 
 /**
@@ -144,31 +205,52 @@ export function importLlWords(
 	english: Record<string, EnglishVocabularyItem>,
 	japanese: Record<string, JapaneseVocabularyItem>,
 	now = Date.now(),
+	options: LlImportOptions = {},
 ): LlImportResult {
-	const result: LlImportResult = { items: [], added: 0, merged: 0, senses: 0, skipped: 0, same: 0 };
+	const result: LlImportResult = {
+		items: [], added: 0, merged: 0, senses: 0, skipped: 0, same: 0,
+		touched: { en: { added: [], changed: [] }, ja: { added: [], changed: [] } },
+	};
 	for (const word of words) {
-		const lang: 'en' | 'ja' = JAPANESE.test(word.expression) ? 'ja' : 'en';
+		const lang = langOf(word.expression);
+		const id = llItemId(word);
 		if (word.status <= 0 || !word.expression) {
-			result.items.push({ expression: word.expression, meaning: word.meaning, lang, action: 'skip', key: '' });
+			result.items.push({ id, expression: word.expression, meaning: word.meaning, lang, action: 'skip', key: '' });
 			result.skipped++;
 			continue;
 		}
 		const store = (lang === 'ja' ? japanese : english) as Record<string, Entry>;
-		const notes = [LL_SOURCE_LINE, ...word.notes].join('\n');
+		const touched = result.touched[lang];
 		const examples = word.sentences.map((sen) => sen.text);
 		const found = candidates(store, lang, word.expression);
-		const same = found.find((key) => sameMeaning(store[key].translation, word.meaning));
-		if (same) {
-			const merged = mergeVocabEntry(store[same], { translation: word.meaning, notes, examples, tags: word.tags });
+		const incoming = meaningKey(word.meaning);
+		// An entry this meaning was imported into before (even if the user edited it since), then one with the same meaning.
+		const target =
+			found.find((key) => importedMeanings(store[key]).some((meaning) => meaningKey(meaning) === incoming)) ??
+			found.find((key) => !incoming || !meaningKey(store[key].translation) || meaningKey(store[key].translation) === incoming);
+		const conflict = !target && found.length > 0;
+		const choice = conflict ? (options.choices?.[id] ?? options.conflict ?? 'merge') : undefined;
+		const into = target ?? (choice === 'merge' ? found[0] : undefined);
+		if (into) {
+			const existing = store[into];
+			const lines = [LL_SOURCE_LINE, ...word.notes];
+			// Language Learner's meaning is kept on the entry when it differs, and marks where it went for the next import.
+			if (incoming && meaningKey(existing.translation) !== incoming && !importedMeanings(existing).some((meaning) => meaningKey(meaning) === incoming)) {
+				lines.push(provenanceLine(word.meaning));
+			}
+			const merged = mergeImported(existing, { translation: word.meaning, notes: lines.join('\n'), examples, tags: word.tags });
 			const createdAt = word.date * 1000;
 			if (createdAt > 0 && createdAt < (merged.createdAt || Infinity)) merged.createdAt = createdAt;
-			if (JSON.stringify(merged) === JSON.stringify(store[same])) {
-				result.items.push({ expression: word.expression, meaning: word.meaning, lang, action: 'same', key: same });
+			const base = { id, expression: word.expression, meaning: word.meaning, lang, key: into, ...(conflict ? { conflict, existing: existing.translation } : {}) };
+			if (JSON.stringify(merged) === JSON.stringify(existing)) {
+				result.items.push({ ...base, action: 'same' });
 				result.same++;
 				continue;
 			}
-			store[same] = merged;
-			result.items.push({ expression: word.expression, meaning: word.meaning, lang, action: 'merge', key: same });
+			if (incoming && !merged.importedMeaning) merged.importedMeaning = word.meaning;
+			store[into] = merged;
+			if (!touched.added.includes(into) && !touched.changed.includes(into)) touched.changed.push(into);
+			result.items.push({ ...base, action: 'merge' });
 			result.merged++;
 			continue;
 		}
@@ -179,23 +261,25 @@ export function importLlWords(
 		const common = {
 			id: stableId(lang, key, createdAt),
 			translation: word.meaning,
-			notes,
-			examples: examples.slice(0, 5),
+			notes: [LL_SOURCE_LINE, ...word.notes].join('\n'),
+			examples: examples.slice(0, MAX_EXAMPLES),
 			tags: [...new Set(word.tags)],
 			createdAt,
 			reviewCount: 0,
 			difficulty,
 			reviewHistory: [],
 			nextReview: now + days * DAY,
+			...(word.meaning ? { importedMeaning: word.meaning } : {}),
 		};
 		store[key] = lang === 'ja'
 			? ({ ...common, originalText: word.expression, japaneseText: word.expression, reading: '' })
 			: ({ ...common, word: word.expression });
+		touched.added.push(key);
 		if (found.length) {
-			result.items.push({ expression: word.expression, meaning: word.meaning, lang, action: 'sense', key, existing: store[found[0]].translation });
+			result.items.push({ id, expression: word.expression, meaning: word.meaning, lang, action: 'sense', key, conflict: true, existing: store[found[0]].translation });
 			result.senses++;
 		} else {
-			result.items.push({ expression: word.expression, meaning: word.meaning, lang, action: 'add', key });
+			result.items.push({ id, expression: word.expression, meaning: word.meaning, lang, action: 'add', key });
 			result.added++;
 		}
 	}
@@ -208,8 +292,98 @@ export function planLlImport(
 	english: Record<string, EnglishVocabularyItem>,
 	japanese: Record<string, JapaneseVocabularyItem>,
 	now = Date.now(),
+	options: LlImportOptions = {},
 ): LlImportResult {
-	return importLlWords(words, structuredClone(english), structuredClone(japanese), now);
+	return importLlWords(words, structuredClone(english), structuredClone(japanese), now, options);
+}
+
+/** Words the import would add or change; 0 means there is nothing to import. */
+export function llIncoming(result: Pick<LlImportResult, 'added' | 'merged' | 'senses'>): number {
+	return result.added + result.merged + result.senses;
+}
+
+export interface LlBackup {
+	englishVocabItems: Record<string, EnglishVocabularyItem>;
+	japaneseVocabItems: Record<string, JapaneseVocabularyItem>;
+	/** What the import added and changed, so undo puts back exactly those entries. */
+	imported?: LlImportResult['touched'];
+	/** Set once the import was undone. */
+	undoneAt?: number;
+}
+
+/**
+ * Runs the import against the stores: works on copies first and touches nothing (not even a backup)
+ * when there is nothing to import; otherwise writes the backup, then replaces the stores' contents.
+ */
+export async function applyLlImport(
+	words: LlWord[],
+	english: Record<string, EnglishVocabularyItem>,
+	japanese: Record<string, JapaneseVocabularyItem>,
+	writeBackup: (backup: LlBackup) => Promise<void>,
+	now = Date.now(),
+	options: LlImportOptions = {},
+): Promise<LlImportResult> {
+	const en = structuredClone(english);
+	const ja = structuredClone(japanese);
+	const result = importLlWords(words, en, ja, now, options);
+	if (!llIncoming(result)) return result;
+	await writeBackup({ englishVocabItems: english, japaneseVocabItems: japanese, imported: result.touched });
+	replaceContents(english, en);
+	replaceContents(japanese, ja);
+	return result;
+}
+
+function replaceContents<T>(target: Record<string, T>, source: Record<string, T>) {
+	for (const key of Object.keys(target)) if (!(key in source)) delete target[key];
+	Object.assign(target, source);
+}
+
+/** Can this backup undo its import? Older backups without the record, and undone ones, cannot. */
+export function llBackupUndoable(backup: LlBackup | null | undefined): backup is LlBackup & { imported: LlImportResult['touched'] } {
+	return !!backup?.imported && !backup.undoneAt;
+}
+
+/**
+ * Undoes an import from its backup: entries it added are removed, entries it changed get their old
+ * version back. Everything else in the word list (words added or reviewed since) stays.
+ * Returns how many entries were removed and restored.
+ */
+export function undoLlImport(
+	backup: LlBackup,
+	english: Record<string, EnglishVocabularyItem>,
+	japanese: Record<string, JapaneseVocabularyItem>,
+): { removed: number; restored: number } {
+	let removed = 0;
+	let restored = 0;
+	if (!backup.imported) return { removed, restored };
+	const pairs: [Record<string, Entry>, Record<string, Entry>, { added: string[]; changed: string[] }][] = [
+		[english, backup.englishVocabItems ?? {}, backup.imported.en],
+		[japanese, backup.japaneseVocabItems ?? {}, backup.imported.ja],
+	];
+	for (const [store, old, touched] of pairs) {
+		for (const key of touched.added) {
+			if (key in store) {
+				delete store[key];
+				removed++;
+			}
+		}
+		for (const key of touched.changed) {
+			if (old[key]) {
+				store[key] = old[key];
+				restored++;
+			}
+		}
+	}
+	return { removed, restored };
+}
+
+/** Backup file names in the plugin folder, newest last ("…-2026-12-10.json" before "…-2026-12-10-2.json"). */
+export function sortLlBackups(paths: string[]): string[] {
+	const rank = (path: string) => {
+		const match = path.match(/word-list-before-ll-import-(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.json$/);
+		return match ? `${match[1]}-${(match[2] ?? '1').padStart(6, '0')}` : '';
+	};
+	return paths.filter((path) => rank(path)).sort((a, b) => rank(a).localeCompare(rank(b)));
 }
 
 /** True when Language Learner keeps its words on its own server ("use_server"), not in this device's IndexedDB. */

@@ -12,7 +12,7 @@ function load(entry) {
   return module.exports;
 }
 
-const { toLlWords, importLlWords, planLlImport, llDatabaseName, llUsesServer } = load('src/ll-import.ts');
+const { toLlWords, importLlWords, planLlImport, llDatabaseName, llUsesServer, applyLlImport, undoLlImport, llBackupUndoable, sortLlBackups, llItemId, meaningKey } = load('src/ll-import.ts');
 
 // Rows exactly as Language Learner 0.2.9 stores them in IndexedDB (read back from a test vault, 2026-12-10).
 const rows = () => ({
@@ -57,14 +57,14 @@ test('into an empty word list: new entries, ignored words left out, Japanese in 
   assert.ok(en.bank.id.startsWith('pg-'));
 });
 
-test('the same meaning merges and keeps the review history; a different meaning becomes the next sense', () => {
+test('the same meaning merges and keeps the review history; a different meaning becomes the next sense when chosen', () => {
   const history = [{ timestamp: 5, performance: 4 }];
   const en = {
     deliberate: { word: 'deliberate', translation: 'v. 深思熟虑；adj. 故意的', notes: '', examples: ['Old sentence.'], tags: [], createdAt: 1, reviewCount: 3, difficulty: 1, reviewHistory: history, nextReview: 42 },
     bank: { word: 'bank', translation: '银行', createdAt: 10, reviewCount: 4, difficulty: 1, reviewHistory: [] },
   };
   const ja = { '碰头_待ち合わせ': { originalText: '碰头', japaneseText: '待ち合わせ', translation: '', createdAt: 1, reviewCount: 0, difficulty: 2, reviewHistory: [] } };
-  const result = importLlWords(words(), en, ja, NOW);
+  const result = importLlWords(words(), en, ja, NOW, { conflict: 'sense' });
   assert.deepEqual([result.added, result.merged, result.senses], [1, 2, 1]);
   assert.deepEqual([en.deliberate.reviewCount, en.deliberate.reviewHistory, en.deliberate.nextReview, en.deliberate.createdAt], [3, history, 42, 1]);
   assert.deepEqual([...en.deliberate.examples], ['The committee will deliberate on the proposal.', 'Old sentence.']);
@@ -112,7 +112,7 @@ test('the preview changes nothing in the word list', () => {
   const en = { bank: { word: 'bank', translation: '银行', createdAt: 10, reviewCount: 4, difficulty: 1, reviewHistory: [] } }, ja = {};
   const before = JSON.stringify([en, ja]);
   const plan = planLlImport(words(), en, ja, NOW);
-  assert.deepEqual([plan.added, plan.senses, plan.skipped], [3, 1, 1]);
+  assert.deepEqual([plan.added, plan.merged, plan.senses, plan.skipped], [3, 1, 0, 1]);
   assert.equal(JSON.stringify([en, ja]), before);
 });
 
@@ -134,4 +134,137 @@ test('existing users: nothing runs on its own and no setting is added', () => {
   assert.ok(!/languageLearner|llImport/i.test(types), 'no new saved setting');
   const source = fs.readFileSync(path.join(import.meta.dirname, 'src/ll-source.ts'), 'utf8');
   assert.ok(!/readwrite|deleteDatabase|\.put\(|\.add\(|\.delete\(|adapter\.write|vault\.modify/.test(source), 'Language Learner data is only read');
+});
+
+const entry = (word, translation, extra = {}) => ({ word, translation, createdAt: 10, reviewCount: 4, difficulty: 1, reviewHistory: [], ...extra });
+const one = (expression, meaning, extra = {}) => toLlWords([{ id: 1, expression, meaning, status: 2, t: 'WORD', notes: [], tags: new Set(), sentences: new Set(extra.sentences ?? []), date: 1796874922 }], extra.rows ?? []);
+
+test('meanings that differ only in spaces, width, case or punctuation merge instead of making #2', () => {
+  for (const meaning of ['n.银行', 'n. 银行', 'ｎ．银行', 'N. 银行 ', 'n.银行。', 'n 银行']) {
+    const en = { bank: entry('bank', 'n. 银行') };
+    const result = importLlWords(one('bank', meaning), en, {}, NOW, { conflict: 'sense' });
+    assert.equal(en['bank#2'], undefined, `"${meaning}" is the same meaning as "n. 银行"`);
+    assert.equal(result.senses, 0);
+    assert.equal(en.bank.translation, 'n. 银行', 'the meaning in the word list stays as written');
+  }
+  assert.equal(meaningKey('v. 深思熟虑；adj. 故意的'), meaningKey('v.深思熟虑; adj.故意的'));
+  assert.notEqual(meaningKey('银行'), meaningKey('河岸'));
+});
+
+test('the headword matches regardless of case and width', () => {
+  const en = { bank: entry('bank', '银行') };
+  const result = importLlWords(one('Bank', '银行'), en, {}, NOW);
+  assert.deepEqual(Object.keys(en), ['bank']);
+  assert.equal(result.items[0].key, 'bank');
+  const ja = { '碰头_待ち合わせ': { originalText: '碰头', japaneseText: '待ち合わせ', translation: '碰头', createdAt: 1, reviewCount: 0, difficulty: 2, reviewHistory: [] } };
+  importLlWords(one('待ち合わせ ', '碰头'), {}, ja, NOW);
+  assert.equal(Object.keys(ja).length, 1);
+});
+
+test('an imported sense the user edited is not imported again as #3', () => {
+  const en = { bank: entry('bank', '银行') };
+  importLlWords(one('bank', '河岸'), en, {}, NOW, { conflict: 'sense' });
+  assert.equal(en['bank#2'].translation, '河岸');
+  en['bank#2'].translation = '河边，岸';
+  const again = importLlWords(one('bank', '河岸'), en, {}, NOW + 1000, { conflict: 'sense' });
+  assert.equal(en['bank#3'], undefined);
+  assert.deepEqual([again.added, again.senses, again.merged, again.same], [0, 0, 0, 1]);
+});
+
+test('a different meaning merged into the entry keeps Language Learner\'s meaning in the notes and is not offered again', () => {
+  const en = { bank: entry('bank', '银行') };
+  const first = importLlWords(one('bank', '河岸'), en, {}, NOW);
+  assert.equal(first.items[0].action, 'merge');
+  assert.equal(first.items[0].conflict, true);
+  assert.equal(en.bank.translation, '银行');
+  assert.match(en.bank.notes, /^Language Learner: 河岸$/m);
+  en.bank.translation = '银行（金融）';
+  const again = importLlWords(one('bank', '河岸'), en, {}, NOW + 1000);
+  assert.equal(again.items[0].action, 'same');
+  assert.deepEqual(Object.keys(en), ['bank']);
+});
+
+test('every different meaning can be chosen one by one or all at once', () => {
+  const list = toLlWords(Array.from({ length: 30 }, (_, i) => ({ id: i, expression: `w${i}`, meaning: `新 ${i}`, status: 2, t: 'WORD', date: 1 })), []);
+  const store = () => Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`w${i}`, entry(`w${i}`, `旧 ${i}`)]));
+  const plan = planLlImport(list, store(), {}, NOW);
+  assert.equal(plan.items.filter((item) => item.conflict).length, 30, 'all conflicts are listed, not only the first five');
+  assert.equal(plan.merged, 30, 'by default a different meaning folds into the entry, like adding a word by hand');
+  assert.equal(planLlImport(list, store(), {}, NOW, { conflict: 'sense' }).senses, 30);
+  const choices = { [llItemId(list[3])]: 'sense', [llItemId(list[7])]: 'sense' };
+  const picked = planLlImport(list, store(), {}, NOW, { choices });
+  assert.deepEqual([picked.merged, picked.senses], [28, 2]);
+  assert.deepEqual([...picked.items.filter((item) => item.action === 'sense').map((item) => item.key)], ['w3#2', 'w7#2']);
+  const settings = fs.readFileSync(path.join(import.meta.dirname, 'src/settings.ts'), 'utf8');
+  const preview = settings.slice(settings.indexOf('private renderLanguageLearnerPreview'), settings.indexOf('private displayCacheSettings'));
+  assert.ok(preview.includes("const conflicts = first.items.filter((item) => item.conflict && item.action !== 'same');"), 'the preview keeps every conflict');
+  assert.ok(!/conflicts\.slice|senses\.slice/.test(preview), 'the conflict list is not cut short');
+});
+
+test('importing never pushes out an example the user already has', () => {
+  const own = ['One.', 'Two.', 'Three.', 'Four.', 'Five.'];
+  const rows = [{ id: 1, text: 'The river bank was quiet.' }];
+  const full = { bank: entry('bank', '银行', { examples: [...own] }) };
+  importLlWords(one('bank', '银行', { sentences: [1], rows }), full, {}, NOW);
+  assert.deepEqual([...full.bank.examples], own);
+  const some = { bank: entry('bank', '银行', { examples: own.slice(0, 3) }) };
+  importLlWords(one('bank', '银行', { sentences: [1], rows }), some, {}, NOW);
+  assert.deepEqual([...some.bank.examples], ['The river bank was quiet.', ...own.slice(0, 3)]);
+});
+
+test('a second run with nothing new writes no backup and changes nothing', async () => {
+  const en = { bank: entry('bank', '银行') }, ja = {};
+  const backups = [];
+  const write = async (backup) => { backups.push(structuredClone(backup)); };
+  const first = await applyLlImport(words(), en, ja, write, NOW);
+  assert.equal(backups.length, 1);
+  assert.equal(backups[0].englishVocabItems.deliberate, undefined, 'the backup is the word list from before');
+  assert.deepEqual([...backups[0].imported.en.changed], ['bank']);
+  assert.ok(first.added > 0);
+  const once = JSON.stringify([en, ja]);
+  const second = await applyLlImport(words(), en, ja, write, NOW + 1000);
+  assert.equal(backups.length, 1, 'no new backup file');
+  assert.equal(second.added + second.merged + second.senses, 0, 'no import button');
+  assert.equal(JSON.stringify([en, ja]), once);
+});
+
+test('undo puts the word list back from the backup and keeps words added since', async () => {
+  const en = { bank: entry('bank', '银行', { examples: ['Old.'] }) }, ja = { '食べる_食べる': { originalText: '食べる', japaneseText: '食べる', translation: '吃', createdAt: 1, reviewCount: 0, difficulty: 2, reviewHistory: [] } };
+  const before = JSON.stringify([en, ja]);
+  let saved;
+  await applyLlImport(words(), en, ja, async (backup) => { saved = JSON.parse(JSON.stringify(backup)); }, NOW);
+  assert.notEqual(JSON.stringify([en, ja]), before);
+  assert.equal(llBackupUndoable(saved), true);
+  en.later = entry('later', '之后');
+  const undone = undoLlImport(saved, en, ja);
+  assert.deepEqual([undone.removed, undone.restored], [3, 1]);
+  assert.ok(en.later, 'a word added after the import stays');
+  delete en.later;
+  assert.equal(JSON.stringify([en, ja]), before);
+  assert.equal(llBackupUndoable({ ...saved, undoneAt: 1 }), false);
+  assert.equal(llBackupUndoable({ englishVocabItems: {}, japaneseVocabItems: {} }), false, 'a backup without the record cannot undo');
+});
+
+test('the newest backup is found by date and number', () => {
+  const dir = '.obsidian/plugins/polyglot-helper/';
+  const files = ['data.json', 'word-list-before-ll-import-2026-12-10-2.json', 'word-list-before-ll-import-2026-12-09.json', 'word-list-before-ll-import-2026-12-10-10.json', 'word-list-before-ll-import-2026-12-10.json', 'simple-vocabulary-backup.json'].map((f) => dir + f);
+  assert.deepEqual(sortLlBackups(files).map((f) => f.slice(dir.length)), ['word-list-before-ll-import-2026-12-09.json', 'word-list-before-ll-import-2026-12-10.json', 'word-list-before-ll-import-2026-12-10-2.json', 'word-list-before-ll-import-2026-12-10-10.json']);
+});
+
+test('a word written only in kanji goes to the Japanese list (勉強, 銀行)', () => {
+  const ja = {};
+  importLlWords(one('勉強', '学习'), {}, ja, NOW);
+  assert.ok(ja['勉強_勉強']);
+});
+
+test('the preview stays inside its settings row, words do not break mid-word and a failed import can be retried', () => {
+  const settings = fs.readFileSync(path.join(import.meta.dirname, 'src/settings.ts'), 'utf8');
+  const row = settings.slice(settings.indexOf('private renderLanguageLearnerImport'), settings.indexOf('private displayCacheSettings'));
+  assert.ok(row.includes("row.settingEl.createDiv({ cls: 'polyglot-ll-preview' })"), 'a div between two rows would split the settings group');
+  assert.ok(!/containerEl\.createDiv/.test(row));
+  assert.ok(/\(error: unknown\) => \{\s*cta\.disabled = false;/.test(row), 'the import button comes back after a failure');
+  const css = fs.readFileSync(path.join(import.meta.dirname, 'styles.css'), 'utf8');
+  const ll = css.split('\n').filter((line) => line.startsWith('.polyglot-ll-')).join('\n');
+  assert.ok(!/overflow-wrap:\s*anywhere/.test(ll), 'serendipity must not wrap as "serendipit / y" at 290 px');
+  assert.ok(!/#[0-9a-f]{3,6}\b|rgb\(/i.test(ll), 'theme variables only');
 });
