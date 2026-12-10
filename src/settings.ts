@@ -652,6 +652,8 @@ export class PolyglotSettingTab extends PluginSettingTab {
 					await this.plugin.saveSettings();
 				}));
 
+		// The split-phrase row only matters while saved words are marked; it is greyed out otherwise.
+		let splitRow: Setting | undefined;
 		new Setting(containerEl)
 			.setName(tr('阅读时标出生词', 'Mark saved words while reading'))
 			.setDesc(tr('阅读视图里，生词本里的词加下划线，指针停上去看读音和意思。已掌握的词不标。', 'In reading view, words from your word list are underlined; point at one to see its reading and meaning. Mastered words are left alone.'))
@@ -659,11 +661,12 @@ export class PolyglotSettingTab extends PluginSettingTab {
 				.setValue(this.plugin.settings.highlightSavedWords !== false)
 				.onChange(async (value) => {
 					this.plugin.settings.highlightSavedWords = value;
+					splitRow?.setDisabled(!value);
 					await this.plugin.saveSettings();
 				}));
 
-		new Setting(containerEl)
-			.setName(tr('也认拆开的短语', 'Also find split phrases'))
+		splitRow = new Setting(containerEl)
+			.setName(tr('也认拆开的短语（实验）', 'Also find split phrases (experimental)'))
 			.setDesc(tr('call sb out → called him out；〜に気をつける → 車に十分気をつけて', 'call sb out → called him out; 〜に気をつける → 車に十分気をつけて'))
 			.addToggle(toggle => toggle
 				.setValue(this.plugin.settings.highlightSplitPhrases === true)
@@ -671,6 +674,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 					this.plugin.settings.highlightSplitPhrases = value;
 					await this.plugin.saveSettings();
 				}));
+		splitRow.setDisabled(this.plugin.settings.highlightSavedWords === false);
 
 		new Setting(containerEl)
 			.setName(tr('词库导出文件夹', 'Word list export folder'))

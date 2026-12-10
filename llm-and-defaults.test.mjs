@@ -88,3 +88,14 @@ test('the split-phrase option is not in the defaults, so an existing data.json g
   assert.equal('highlightSplitPhrases' in loaded, false);
   assert.equal(loaded.highlightSplitPhrases === true, false);
 });
+
+test('the split-phrase row is marked experimental and greyed out while saved words are not marked', async () => {
+  const fs = await import('node:fs');
+  const settings = fs.readFileSync(path.join(import.meta.dirname, 'src/settings.ts'), 'utf8');
+  assert.match(settings, /tr\('也认拆开的短语（实验）', 'Also find split phrases \(experimental\)'\)/);
+  // Drawn greyed out when the main switch is off, and follows the main switch without reopening settings.
+  assert.match(settings, /splitRow\.setDisabled\(this\.plugin\.settings\.highlightSavedWords === false\)/);
+  assert.match(settings, /this\.plugin\.settings\.highlightSavedWords = value;\s*splitRow\?\.setDisabled\(!value\);/);
+  const search = fs.readFileSync(path.join(import.meta.dirname, 'src/settings-search.ts'), 'utf8');
+  assert.match(search, /'也认拆开的短语（实验）',\s*'Also find split phrases \(experimental\)'/);
+});
