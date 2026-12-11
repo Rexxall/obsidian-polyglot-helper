@@ -392,9 +392,12 @@ function wroteFields(touched: LlImportResult['touched'], english: Record<string,
 	return { en: record(english, touched.en), ja: record(japanese, touched.ja) };
 }
 
-/** Can this backup undo its import? Older backups without the record, and undone ones, cannot. */
+/**
+ * Can this backup undo its import? Only one that records the fields the import wrote: without that record (backups
+ * made by 1.14.0) undo cannot tell a card you edited or made again since from the imported one, so it is not offered.
+ */
 export function llBackupUndoable(backup: LlBackup | null | undefined): backup is LlBackup & { imported: LlImportResult['touched'] } {
-	return !!backup?.imported && !backup.undoneAt;
+	return !!backup?.imported && !!backup.wrote && !backup.undoneAt;
 }
 
 /** Fields an import can write on an entry that was already in the word list. */

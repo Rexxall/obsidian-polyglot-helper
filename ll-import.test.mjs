@@ -458,3 +458,8 @@ test('a failed save takes back from the count only the words it took back', () =
   const main = fs.readFileSync(path.join(import.meta.dirname, 'src/main.ts'), 'utf8');
   assert.match(main, /totalWords - Math\.min\(counted, undone\.removed\)\)/);
 });
+
+test('a 1.14.0 backup without a record of what it wrote is not offered for undo', () => {
+  assert.equal(llBackupUndoable({ englishVocabItems: {}, japaneseVocabItems: {}, imported: { en: { added: ['bank'], changed: [] }, ja: { added: [], changed: [] } } }), false);
+  assert.equal(llBackupUndoable({ englishVocabItems: {}, japaneseVocabItems: {}, imported: { en: { added: ['bank'], changed: [] }, ja: { added: [], changed: [] } }, wrote: { en: {}, ja: {} } }), true);
+});

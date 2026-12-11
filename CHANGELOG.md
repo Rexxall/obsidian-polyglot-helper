@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- *Undo last import* is offered only for imports made by this version, which record what they wrote. A 1.14.0 import cannot tell a card you edited or made again since from the imported one, so it is no longer undone (its backup file stays in the plugin folder).
 - **Replacing the selection never writes over other text.** If the note changed while the lookup ran (a line typed above), the result goes where the selected text is now when it is there once as a whole word, and at the end of the note when it is gone or there more than once; also in a note open in the editor.
 - A Japanese entry opened again from the history uses your AI configuration, and an entry made without one (only the *No AI configuration* line) is not cached as the word's entry.
 - The old word list (`vocabItems`) is copied into the word lists once; a word you delete afterwards no longer comes back when Obsidian restarts.
