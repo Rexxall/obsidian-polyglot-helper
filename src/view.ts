@@ -796,7 +796,7 @@ export class PolyglotHelperView extends ItemView {
                         // 缓存未找到，重新处理日语分析并直接显示在面板中
                         new Notice(tr("缓存未找到，正在重新分析...", "Not in the cache; analysing again..."));
                         try {
-                            const resultObj = await this.plugin.japaneseProcessor.runJapaneseProcess(item.query, false);
+                            const resultObj = await this.plugin.japaneseProcessor.runJapaneseProcess(item.query, false, this.plugin.tryGetApiConfig('japaneseAnalysis') ?? undefined, this.plugin.saveSettings.bind(this.plugin));
                             if (resultObj) {
                                 const { original, colloquial, markdown } = resultObj;
 

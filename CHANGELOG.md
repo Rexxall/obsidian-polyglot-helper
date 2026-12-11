@@ -2,18 +2,21 @@
 
 ## Unreleased
 
+- **Replacing the selection never writes over other text.** If the note changed while the lookup ran (a line typed above), the result goes where the selected text is now, or at the end of the note if it is gone.
+- A Japanese entry opened again from the history uses your AI configuration, and an entry made without one (only the *No AI configuration* line) is not cached as the word's entry.
+- The old word list (`vocabItems`) is copied into the word lists once; a word you delete afterwards no longer comes back when Obsidian restarts.
 - **Antigravity (agy) answers come back whole, and leftovers are shown.** The full answer from agy's final line is used instead of the pieces streamed before it; an answer that arrives just before the time limit is kept even if cleanup runs past it; and when agy keeps a copy of a request (no conversation id came back, or deleting it failed), a notice says so with the command to remove it, instead of only the developer console.
-- **Undoing a Language Learner import keeps what you did since.** A card you deleted and added again by hand, and a meaning you edited after the import, stay; only cards and fields still as the import left them are taken back.
-- **Importing no longer overwrites words added or reviewed meanwhile.** The import now runs on the word list as it is after its backup is written, instead of replacing it with a copy taken before.
-- If saving the word list fails after an import, the list goes back to how it was, so pressing Import again imports again instead of reporting the words as already there.
+- **Undoing a Language Learner import keeps what you did since.** A card the import added and you then reviewed or renamed, a card you deleted and made again by hand (even with the same meaning), and a meaning you edited after the import all stay; only cards and fields still exactly as the import left them go. With a backup from 1.14.0, which has no record of what it wrote, a card with any review on it stays.
+- **Importing no longer overwrites words added or reviewed meanwhile.** The import is applied in one step on the word list as it is, then backed up; its record of what it added and changed is exactly what it did.
+- If writing the backup or saving the word list fails, only what that import wrote is taken back (words added or reviewed meanwhile stay) and its backup is removed, so *Undo last import* still undoes the last import that was saved and pressing Import again imports again.
 - *Undo last import* only uses the plugin's own backups; a copy you saved under another name in the plugin folder is never read or changed. Backups made before an import are ignored by git in the source repository.
 - An English card you renamed is matched by the word it now shows, so importing the old word no longer merges into it.
-- A word added automatically from an English entry keeps the entry's meaning, not a section title such as 核心释义.
+- A word added automatically keeps its own meaning: from an English entry, not a section title such as 核心释义 (also with only dictionary results); when several words are looked up at once, not the next word's; from a Japanese entry, not the word itself.
 - **Full entries in English stay in English** after a new install restarts; before, the first save left the choice out and the next start read the settings as older ones (Chinese). Opening a full entry from history uses the language it was looked up in. English entries leave out Tatoeba's Chinese translations; batch Japanese entries and automatic adding read the English labels (*Dictionary form*, *Reading*).
 - The lookup card offers *Full entry* for English words always (the dictionaries work without AI), and for Japanese words when the configuration chosen for Japanese analysis can run.
-- If Language Learner's settings file in this vault cannot be read, nothing is imported, instead of reading the default database, which may be another vault's.
-- Meanings that differ only in a math sign (`x > 0`, `x < 0`, `C++`, `C`) are no longer treated as the same meaning.
-- The sentence card marks the word itself (*car* in "I carried a car."), its common forms and hyphenated compounds, never a longer word that only starts with it.
+- If Language Learner's settings file in this vault cannot be read, or is not settings (`null`, `[]`, a database name that is not text), nothing is imported, instead of reading the default database, which may be another vault's.
+- Meanings that differ only in a comparison or `+` (`x > 0`, `x < 0`, `C++`, `C`) are no longer treated as the same meaning.
+- The sentence card marks the word itself (*car* in "I carried a car.") and its regular forms and hyphenated compounds rather than a longer word that starts with it.
 - *Also find split phrases (experimental)* no longer shows a part twice when a phrase like 時には〜時には starts a paragraph.
 - Moving the old word list counts its new cards in the statistics.
 - *Check* asks the provider which models the key can use (or looks for the program on this computer); it does not try the model you picked.

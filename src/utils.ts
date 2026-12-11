@@ -228,7 +228,7 @@ export async function handleSpecificOutput(
     query: string,
     result: string,
     filePath: string,
-    selection?: { from: { line: number, ch: number }, to: { line: number, ch: number } }
+    selection?: { from: { line: number, ch: number }, to: { line: number, ch: number }, text?: string }
 ) {
     let destination = outputSettings.outputDestination;
     const finalResult = result + '\n\n\n';
@@ -327,7 +327,7 @@ export async function handlePriorityOutput(
     query: string,
     result: string,
     filePath: string,
-    selection?: { from: { line: number, ch: number }, to: { line: number, ch: number } }
+    selection?: { from: { line: number, ch: number }, to: { line: number, ch: number }, text?: string }
 ): Promise<{
     destination: 'replace' | 'appendCurrent' | 'newFile' | 'sidebar' | 'fixedFile';
     filePath?: string;
@@ -452,7 +452,7 @@ export async function handleOutput(
     query: string,
     result: string,
     filePath: string,
-    selection?: { from: { line: number, ch: number }, to: { line: number, ch: number } }
+    selection?: { from: { line: number, ch: number }, to: { line: number, ch: number }, text?: string }
 ) {
     let destination = settings.outputDestination;
     const finalResult = result + '\n\n\n';
@@ -565,13 +565,28 @@ export async function handleOutput(
 /**
  * Replace the text between two editor positions. The tail after the selection comes from
  * the selection's last line, so multi-line selections no longer lose or duplicate text.
+ * With the selected text given, the note may have changed while the lookup ran (a line typed above it): the
+ * replacement goes where that text is now, the occurrence nearest the old place, and at the end of the note
+ * when it is gone, so other writing is never overwritten.
  */
 export function replaceSelectionInText(
     content: string,
-    selection: { from: { line: number; ch: number }; to: { line: number; ch: number } },
+    selection: { from: { line: number; ch: number }; to: { line: number; ch: number }; text?: string },
     replacement: string
 ): string {
     const lines = content.split('\n');
+    const offset = (pos: { line: number; ch: number }) => lines.slice(0, pos.line).reduce((sum, line) => sum + line.length + 1, 0) + pos.ch;
+    const start = offset(selection.from);
+    const end = offset(selection.to);
+    const text = selection.text;
+    if (text !== undefined && content.slice(start, end) !== text) {
+        let best = -1;
+        for (let at = text ? content.indexOf(text) : -1; at !== -1; at = content.indexOf(text, at + 1)) {
+            if (best === -1 || Math.abs(at - start) < Math.abs(best - start)) best = at;
+        }
+        if (best === -1) return `${content.replace(/\n*$/, '')}\n\n${replacement}\n`;
+        return content.slice(0, best) + replacement + content.slice(best + text.length);
+    }
     const before = (lines[selection.from.line] ?? '').substring(0, selection.from.ch);
     const after = (lines[selection.to.line] ?? '').substring(selection.to.ch);
     return [

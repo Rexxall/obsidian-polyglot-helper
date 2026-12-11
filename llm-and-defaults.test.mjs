@@ -161,3 +161,14 @@ test('moving the old word list counts its new cards in the statistics', async ()
   const fs = await import('node:fs');
   assert.match(fs.readFileSync(path.join(import.meta.dirname, 'src/main.ts'), 'utf8'), /this\.settings\.learningStats\.totalWords \+= Math\.max\(0, count\(\) - entriesBefore\);/);
 });
+
+// 2026-12-11 re-review round 2: a line typed above the selection while the lookup ran.
+test('replace goes where the selected text is now, never over other writing', () => {
+  const utils = load('src/utils.ts', obsidianStub(async () => ({})));
+  const sel = { from: { line: 0, ch: 0 }, to: { line: 0, ch: 4 }, text: 'bank' };
+  const now = 'KEEP\nbank\nbank river';
+  const out = utils.replaceSelectionInText(now, sel, 'BANK');
+  assert.equal(out, 'KEEP\nBANK\nbank river');
+  assert.equal(utils.replaceSelectionInText('bank', sel, 'BANK'), 'BANK', 'unchanged note: as before');
+  assert.match(utils.replaceSelectionInText('nothing here', sel, 'BANK'), /^nothing here\n\nBANK\n$/, 'gone: added at the end');
+});

@@ -39,7 +39,11 @@ export function autoAddEnglishWord(query: string): string {
  * Chinese gloss in its heading; the first run of Chinese text only as a last resort for Chinese entries (in an
  * English entry that would be a section title such as 核心释义).
  */
-export function autoAddMeaning(entry: string, english: boolean): string {
+export function autoAddMeaning(full: string, english: boolean): string {
+	// Several words looked up at once come back as several "## word" entries: only the first word's is read, so
+	// another word's meaning is never saved for it.
+	const blocks = full.split(/^(?=##\s)/m).filter((part) => part.startsWith('##'));
+	const entry = blocks.length > 1 ? blocks[0] : full;
 	// "**含义**: …" or "**中文释义：** …": the colon sits outside or inside the bold.
 	const line = (label: string) => entry.match(new RegExp(`\\*\\*${label}[：:]?\\*\\*\\s*[：:]?\\s*([^\\n]+)`))?.[1]?.trim() ?? '';
 	const own = line('中文释义') || line('含义');
@@ -47,5 +51,7 @@ export function autoAddMeaning(entry: string, english: boolean): string {
 	const head = entry.match(/^##\s+\S.*?\s-\s(.+)$/m)?.[1]?.trim();
 	if (head) return head;
 	if (english) return '';
-	return entry.match(/[一-龥]{2,}[、，；：。！？]*[一-龥]*/)?.[0] ?? '';
+	// Not from a heading, callout title or bold label (核心释义, 例句): those name sections, not the word.
+	const body = entry.split('\n').filter((l) => !/^\s*(?:#|>\s*\[!)/.test(l)).join('\n').replace(/\*\*[^*\n]+\*\*/g, '');
+	return body.match(/[一-龥]{2,}[、，；：。！？]*[一-龥]*/)?.[0] ?? '';
 }

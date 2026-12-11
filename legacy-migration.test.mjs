@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import fs from 'node:fs';
 import path from 'node:path';
 import esbuild from 'esbuild';
 
@@ -83,4 +84,10 @@ test('the sentence around a word is found without regex lookbehind (older iOS)',
   assert.equal(sentenceAround('I like tea. The cat sleeps! Is it?', 'cat'), 'The cat sleeps!');
   assert.equal(sentenceAround('猫が好きです。犬も好き。', '犬'), '犬も好き。');
   assert.equal(sentenceAround('no punctuation here', 'here'), 'no punctuation here');
+});
+
+test('the old vocabItems are copied once; a word deleted afterwards does not come back on restart', () => {
+  const main = fs.readFileSync(path.join(import.meta.dirname, 'src/main.ts'), 'utf8');
+  assert.match(main, /if \(!this\.settings\.vocabItemsMoved && this\.settings\.vocabItems/);
+  assert.match(main, /this\.settings\.vocabItemsMoved = true;/);
 });

@@ -11,6 +11,7 @@ import { AudioCacheManager } from './audio-cache';
 
 import { errorMessage } from './shared/errors';
 import { entryLanguage, tr } from './shared/i18n';
+import { isUsable } from './ai/kit';
 export class JapaneseProcessor {
     constructor(
         private app: App,
@@ -154,8 +155,8 @@ export class JapaneseProcessor {
 
             const result = { original: sentence, colloquial: colloquialForm, markdown: finalResult };
 
-            // 保存到缓存
-            await saveToCache(this.app, this.pluginDir, 'japanese', cacheKey, result);
+            // 保存到缓存。没有可用的 AI 配置时，结果只是一句提示，不能存成词条
+            if (isUsable(apiConfig)) await saveToCache(this.app, this.pluginDir, 'japanese', cacheKey, result);
             this.logger.info(`日语分析结果已缓存: "${sentence}"`);
 
             notice.hide();
@@ -267,8 +268,8 @@ export class JapaneseProcessor {
 
             const result = { original: line, colloquial: colloquialForm, markdown: finalResult };
 
-            // 保存到缓存
-            await saveToCache(this.app, this.pluginDir, 'japanese', cacheKey, result);
+            // 保存到缓存（没有可用的 AI 配置时不存提示语）
+            if (isUsable(apiConfig)) await saveToCache(this.app, this.pluginDir, 'japanese', cacheKey, result);
             this.logger.info(`日语分析结果已缓存: "${line}"`);
 
             return result;

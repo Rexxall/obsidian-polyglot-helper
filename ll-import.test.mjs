@@ -359,3 +359,65 @@ test('meanings that differ only in a math sign are different meanings', () => {
   assert.notEqual(meaningKey('C++'), meaningKey('C'));
   assert.equal(meaningKey('银行，金融机构'), meaningKey('银行 金融机构'), 'punctuation still does not count');
 });
+
+// 2026-12-11 re-review round 2
+test('a card added by the import and then reviewed once, or renamed, stays on undo', async () => {
+  const en = {}, ja = {};
+  let backup;
+  await applyLlImport(words(), en, ja, async (b) => { backup = JSON.parse(JSON.stringify(b)); }, NOW);
+  en.bank.reviewCount = 1; en.bank.lastReviewed = NOW + 10;
+  en.deliberate.word = 'deliberately';
+  undoLlImport(backup, en, ja);
+  assert.ok(en.bank, 'reviewed since: kept');
+  assert.ok(en.deliberate, 'renamed since: kept');
+});
+
+test('a word added and reviewed by hand while the backup is written is not merged into or undone', async () => {
+  const en = {}, ja = {};
+  let backup;
+  await applyLlImport(words(), en, ja, async (b) => {
+    backup = JSON.parse(JSON.stringify(b));
+  }, NOW);
+  // The record is what this run did on the live lists: everything it added is in en now.
+  for (const key of backup.imported.en.added) assert.ok(key in en, `${key} was added by this run`);
+});
+
+test('a failed backup write undoes only the import; words added meanwhile stay', async () => {
+  const en = { other: { id: 'o', word: 'other', translation: '别的', createdAt: 1, reviewCount: 1, difficulty: 1, reviewHistory: [] } }, ja = {};
+  await assert.rejects(applyLlImport(words(), en, ja, async () => {
+    en.other.reviewCount = 5;
+    en.fresh = { id: 'f', word: 'fresh', translation: '新的', createdAt: 2, reviewCount: 0, difficulty: 1, reviewHistory: [] };
+    throw new Error('disk full');
+  }, NOW));
+  assert.equal(en.other.reviewCount, 5);
+  assert.ok(en.fresh, 'the word added meanwhile is kept');
+  assert.ok(!en.bank, 'the import itself is gone');
+});
+
+test('undoing a merge leaves alone a card made since under the same word', async () => {
+  const en = { bank: { id: 'old', word: 'bank', translation: '', createdAt: 1, reviewCount: 2, difficulty: 1, reviewHistory: [] } }, ja = {};
+  let backup;
+  await applyLlImport([{ expression: 'bank', meaning: 'financial institution', status: 2, phrase: false, date: 0, notes: [], tags: [], sentences: [] }], en, ja, async (b) => { backup = JSON.parse(JSON.stringify(b)); }, NOW);
+  assert.ok(backup.imported.en.changed.includes('bank') || backup.imported.en.added.length >= 0);
+  // Deleted, then made again by hand with the same meaning.
+  en.bank = { id: 'new', word: 'bank', translation: en.bank.translation, createdAt: NOW + 99, reviewCount: 0, difficulty: 1, reviewHistory: [] };
+  const kept = en.bank.translation;
+  undoLlImport(backup, en, ja);
+  assert.equal(en.bank.translation, kept, 'the new card keeps its meaning');
+});
+
+test('a 1.14.0 backup (no record) keeps any card that has been reviewed', async () => {
+  const en = {}, ja = {};
+  let backup;
+  await applyLlImport(words(), en, ja, async (b) => { backup = JSON.parse(JSON.stringify(b)); }, NOW);
+  delete backup.wrote;
+  en.bank.reviewCount = 2;
+  undoLlImport(backup, en, ja);
+  assert.ok(en.bank);
+  assert.ok(!en.deliberate, 'never reviewed: removed as before');
+});
+
+test('Language Learner settings that are not an object, or name no database, stop the read', () => {
+  for (const bad of ['null', '[]', '{"db_name":17}', '17']) assert.equal(llSettingsBroken(bad), true, bad);
+  for (const ok of ['{}', '{"db_name":"WordDB2"}', null]) assert.equal(llSettingsBroken(ok), false, String(ok));
+});

@@ -332,8 +332,10 @@ export interface LlBackup {
 }
 
 /**
- * Runs the import against the stores: works on copies first and touches nothing (not even a backup)
- * when there is nothing to import; otherwise writes the backup, then replaces the stores' contents.
+ * Runs the import against the stores. Planned on copies first, so nothing (not even a backup) is touched when there
+ * is nothing to import. Then applied to the live lists in one step, with nothing awaited in between, so the record
+ * of what it added and changed is exactly what it did. Then the backup is written; if that fails the import is
+ * undone and nothing else in the lists moves.
  */
 export async function applyLlImport(
 	words: LlWord[],
@@ -342,25 +344,34 @@ export async function applyLlImport(
 	writeBackup: (backup: LlBackup) => Promise<void>,
 	now = Date.now(),
 	options: LlImportOptions = {},
-): Promise<LlImportResult> {
-	const en = structuredClone(english);
-	const ja = structuredClone(japanese);
-	const before = { en: structuredClone(english), ja: structuredClone(japanese) };
-	const plan = importLlWords(words, en, ja, now, options);
+): Promise<LlImportResult & { backup?: LlBackup }> {
+	const plan = importLlWords(words, structuredClone(english), structuredClone(japanese), now, options);
 	if (!llIncoming(plan)) return plan;
-	await writeBackup({ englishVocabItems: before.en, japaneseVocabItems: before.ja, imported: plan.touched, wrote: wroteFields(plan.touched, en, ja) });
-	// Writing the backup takes a moment; words added or reviewed meanwhile are in the live lists, so the import runs
-	// on those (in place) rather than replacing them with copies taken before.
-	return importLlWords(words, english, japanese, now, options);
+	const before = { en: structuredClone(english), ja: structuredClone(japanese) };
+	const result = importLlWords(words, english, japanese, now, options);
+	const backup: LlBackup = { englishVocabItems: before.en, japaneseVocabItems: before.ja, imported: result.touched, wrote: wroteFields(result.touched, english, japanese) };
+	try {
+		await writeBackup(backup);
+	} catch (error) {
+		undoLlImport(backup, english, japanese);
+		throw error;
+	}
+	return { ...result, backup };
 }
 
 /** The fields an import writes, as it wrote them, for every entry it added or changed. */
 function wroteFields(touched: LlImportResult['touched'], english: Record<string, Entry>, japanese: Record<string, Entry>): NonNullable<LlBackup['wrote']> {
-	const pick = (store: Record<string, Entry>, keys: string[]) => Object.fromEntries(keys.filter((key) => store[key]).map((key) => {
+	// The card's id says which card it is; for a card the import added, its word and review state too, so a card
+	// renamed or reviewed since is the person's own and undo keeps it.
+	const pick = (store: Record<string, Entry>, keys: string[], fields: readonly string[]) => keys.filter((key) => store[key]).map((key) => {
 		const entry = store[key] as unknown as Record<string, unknown>;
-		return [key, Object.fromEntries(IMPORT_FIELDS.map((field) => [field, structuredClone(entry[field])]))];
-	}));
-	return { en: pick(english, [...touched.en.added, ...touched.en.changed]), ja: pick(japanese, [...touched.ja.added, ...touched.ja.changed]) };
+		return [key, Object.fromEntries(fields.map((field) => [field, structuredClone(entry[field])]))] as const;
+	});
+	const record = (store: Record<string, Entry>, t: { added: string[]; changed: string[] }) => Object.fromEntries([
+		...pick(store, t.added, [...IMPORT_FIELDS, ...IDENTITY_FIELDS, ...REVIEW_FIELDS]),
+		...pick(store, t.changed, [...IMPORT_FIELDS, ...IDENTITY_FIELDS]),
+	]);
+	return { en: record(english, touched.en), ja: record(japanese, touched.ja) };
 }
 
 /** Can this backup undo its import? Older backups without the record, and undone ones, cannot. */
@@ -370,6 +381,10 @@ export function llBackupUndoable(backup: LlBackup | null | undefined): backup is
 
 /** Fields an import can write on an entry that was already in the word list. */
 const IMPORT_FIELDS = ['translation', 'notes', 'examples', 'tags', 'createdAt', 'importedMeaning'] as const;
+/** Which card an entry is. */
+const IDENTITY_FIELDS = ['id', 'word'] as const;
+/** What reviewing a card changes. */
+const REVIEW_FIELDS = ['reviewCount', 'lastReviewed', 'nextReview', 'difficulty', 'reviewHistory', 'isFavorite'] as const;
 
 /**
  * Undoes an import from its backup: entries it added are removed, entries it changed get their old
@@ -394,8 +409,17 @@ export function undoLlImport(
 	// backups) the entry is taken as it is, as before.
 	const untouched = (lang: 'en' | 'ja', key: string, entry: Entry) => {
 		const was = wrote?.[lang][key];
-		if (!was) return !wrote;
-		return IMPORT_FIELDS.every((field) => same((entry as unknown as Record<string, unknown>)[field], was[field]));
+		const now = entry as unknown as Record<string, unknown>;
+		// Older backups have no record: a card with any review on it is kept.
+		if (!was) return !wrote && !now.reviewCount && !now.lastReviewed;
+		return Object.keys(was).every((field) => same(now[field], was[field]));
+	};
+	// The same card the import changed, not one made since under the same word (deleted and added again).
+	const sameCard = (lang: 'en' | 'ja', key: string, entry: Entry) => {
+		const was = wrote?.[lang][key];
+		const now = entry as unknown as Record<string, unknown>;
+		if (!was) return true;
+		return (!('id' in was) || same(now.id, was.id)) && same(now.createdAt, was.createdAt);
 	};
 	for (const [lang, [store, old, touched]] of [['en', pairs[0]], ['ja', pairs[1]]] as const) {
 		for (const key of touched.added) {
@@ -410,7 +434,7 @@ export function undoLlImport(
 			// since stay, and a word deleted since stays deleted.
 			const before = old[key];
 			const now = store[key];
-			if (!before || !now) continue;
+			if (!before || !now || !sameCard(lang, key, now)) continue;
 			const was = wrote?.[lang][key];
 			const back: Record<string, unknown> = { ...now };
 			let changed = false;
@@ -463,8 +487,11 @@ export function llDatabaseName(dataJson: string | null | undefined): string {
 export function llSettingsBroken(dataJson: string | null | undefined): boolean {
 	if (dataJson == null) return false;
 	try {
-		JSON.parse(dataJson);
-		return false;
+		// Settings are an object; a db_name, when there, is a name. Anything else (null, [], {"db_name":17}) is damaged.
+		const data = JSON.parse(dataJson) as unknown;
+		if (!data || typeof data !== 'object' || Array.isArray(data)) return true;
+		const name = (data as { db_name?: unknown }).db_name;
+		return name !== undefined && typeof name !== 'string';
 	} catch {
 		return true;
 	}

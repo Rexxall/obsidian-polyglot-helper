@@ -145,6 +145,8 @@ export interface PolyglotHelperSettings {
 	japaneseVocabItems: Record<string, JapaneseVocabularyItem>;
 	englishVocabItems: Record<string, EnglishVocabularyItem>;
 	vocabItems: Record<string, VocabularyItem>; // 保留兼容性
+	/** The old vocabItems were copied into the two word lists; not copied again. */
+	vocabItemsMoved?: boolean;
 	
 	// 简化的词汇库（新的简化系统）
 	simpleVocabulary?: Record<string, SimpleVocabularyItem>;

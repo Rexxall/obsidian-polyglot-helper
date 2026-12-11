@@ -313,7 +313,7 @@ export default class PolyglotHelper extends Plugin {
 			editorCallback: (editor: Editor, view: MarkdownView) => {
 				const query = editor.getSelection()?.trim();
 				if (query) {
-					void this.processEnglish(query, this.settings.forceRefresh, view.file, { from: editor.getCursor('from'), to: editor.getCursor('to') });
+					void this.processEnglish(query, this.settings.forceRefresh, view.file, { from: editor.getCursor('from'), to: editor.getCursor('to'), text: editor.getSelection() });
 				} else {
 					new Notice(tr("请先选中文本。", "Select some text first."));
 				}
@@ -326,7 +326,7 @@ export default class PolyglotHelper extends Plugin {
 			editorCallback: (editor: Editor, view: MarkdownView) => {
 				const query = editor.getSelection()?.trim();
 				if (query) {
-					void this.processJapanese(query, this.settings.forceRefresh, view.file, { from: editor.getCursor('from'), to: editor.getCursor('to') });
+					void this.processJapanese(query, this.settings.forceRefresh, view.file, { from: editor.getCursor('from'), to: editor.getCursor('to'), text: editor.getSelection() });
 				} else {
 					new Notice(tr("请先选中文本。", "Select some text first."));
 				}
@@ -678,7 +678,7 @@ export default class PolyglotHelper extends Plugin {
 
 	// 统一面板功能已移除
 
-	async processEnglish(query: string, force: boolean, file: TFile | null, selection?: { from: { line: number, ch: number }, to: { line: number, ch: number } }, opts: ProcessOptions = {}): Promise<ProcessOutcome> {
+	async processEnglish(query: string, force: boolean, file: TFile | null, selection?: { from: { line: number, ch: number }, to: { line: number, ch: number }, text?: string }, opts: ProcessOptions = {}): Promise<ProcessOutcome> {
 		try {
 			if (!this.manifest.dir) {
 				new Notice(tr("致命错误：找不到插件目录。", "Fatal error: plugin folder not found."));
@@ -728,7 +728,7 @@ export default class PolyglotHelper extends Plugin {
 		}
 	}
 
-	async processJapanese(query: string, force: boolean, file: TFile | null, selection?: { from: { line: number, ch: number }, to: { line: number, ch: number } }, opts: ProcessOptions = {}): Promise<ProcessOutcome> {
+	async processJapanese(query: string, force: boolean, file: TFile | null, selection?: { from: { line: number, ch: number }, to: { line: number, ch: number }, text?: string }, opts: ProcessOptions = {}): Promise<ProcessOutcome> {
 		if (!this.manifest.dir) {
 			this.logger.error("插件目录未定义，无法处理日语。");
 			new Notice(tr("致命错误：插件目录未找到。", "Fatal error: plugin folder not found."));
@@ -1191,10 +1191,10 @@ export default class PolyglotHelper extends Plugin {
 			const translationMatch = result.match(/\*\*中文翻译[：:]\*\*\s*([^\n]+)/);
 			let translation = translationMatch ? translationMatch[1].trim() : '';
 
-			// 如果没有找到标准格式，尝试其他模式
+			// 如果没有找到标准格式，尝试其他模式；但不能把词头本身（学校）当释义
 			if (!translation) {
-				const altMatch = result.match(/[一-龥]{2,}[、，；：。！？]*[一-龥]*/);
-				translation = altMatch ? altMatch[0] : '';
+				const altMatch = result.replace(/^##.*$/m, '').match(/[一-龥]{2,}[、，；：。！？]*[一-龥]*/);
+				translation = altMatch && !japaneseText.includes(altMatch[0]) ? altMatch[0] : '';
 			}
 
 			// 提取例句
@@ -1611,8 +1611,10 @@ Input text: "${inputText}"`,
 		}
 
 		// 迁移现有词汇数据到分离的词库
-		if (this.settings.vocabItems && Object.keys(this.settings.vocabItems).length > 0) {
+		// Once: copying on every start brought back words deleted from the word list since.
+		if (!this.settings.vocabItemsMoved && this.settings.vocabItems && Object.keys(this.settings.vocabItems).length > 0) {
 			let migrated = false;
+			this.settings.vocabItemsMoved = true;
 
 			for (const [key, item] of Object.entries(this.settings.vocabItems)) {
 				// 检查是否是日语词汇（包含日文字符或假名）
@@ -1659,8 +1661,8 @@ Input text: "${inputText}"`,
 				}
 			}
 
-			// 如果有迁移，保存设置
-			if (migrated) {
+			// 保存设置（迁移过的标记也要存下）
+			if (migrated || this.settings.vocabItemsMoved) {
 				await this.saveSettings();
 				console.debug('Polyglot: 词汇数据已迁移到分离的词库');
 			}
@@ -1999,8 +2001,7 @@ Input text: "${inputText}"`,
 	 * data is only read.
 	 */
 	async importLanguageLearnerWords(words: LlWord[], options: LlImportOptions = {}): Promise<LlImportResult> {
-		// If saving fails, the lists go back to how they were, so pressing Import again really imports again.
-		const before = { en: structuredClone(this.settings.englishVocabItems), ja: structuredClone(this.settings.japaneseVocabItems), total: this.settings.learningStats.totalWords };
+		let backupPath = '';
 		const result = await applyLlImport(words, this.settings.englishVocabItems, this.settings.japaneseVocabItems, async (backup) => {
 			const dir = this.manifest.dir;
 			if (!dir) return;
@@ -2009,15 +2010,19 @@ Input text: "${inputText}"`,
 			let path = `${dir}/${LL_BACKUP_PREFIX}${date}.json`;
 			for (let n = 2; await adapter.exists(path); n++) path = `${dir}/${LL_BACKUP_PREFIX}${date}-${n}.json`;
 			await adapter.write(path, JSON.stringify(backup, null, 2));
+			backupPath = path;
 		}, Date.now(), options);
-		if (!llIncoming(result)) return result;
-		this.settings.learningStats.totalWords += result.added + result.senses;
+		if (!llIncoming(result) || !result.backup) return result;
+		const counted = result.added + result.senses;
+		this.settings.learningStats.totalWords += counted;
 		try {
 			await this.saveSettings();
 		} catch (error) {
-			restoreContents(this.settings.englishVocabItems, before.en);
-			restoreContents(this.settings.japaneseVocabItems, before.ja);
-			this.settings.learningStats.totalWords = before.total;
+			// Only what this import wrote goes back: words added or reviewed meanwhile stay. Its backup goes too, so
+			// "Undo last import" still means the last import that was saved, and Import really imports again.
+			undoLlImport(result.backup, this.settings.englishVocabItems, this.settings.japaneseVocabItems);
+			this.settings.learningStats.totalWords = Math.max(0, this.settings.learningStats.totalWords - counted);
+			if (backupPath) await this.app.vault.adapter.remove(backupPath).catch(() => undefined);
 			throw error;
 		}
 		return result;
@@ -2080,7 +2085,3 @@ Input text: "${inputText}"`,
 }
 
 /** Puts a word list back to a saved copy, keeping the same object (the settings page holds it). */
-function restoreContents<T>(target: Record<string, T>, source: Record<string, T>): void {
-	for (const key of Object.keys(target)) if (!(key in source)) delete target[key];
-	Object.assign(target, source);
-}

@@ -42,3 +42,12 @@ test('a word added automatically keeps the entry\'s meaning, never a section tit
   assert.equal(autoAddMeaning('## apple - 苹果\n\n> [!info] 核心释义\n', false), '苹果');
   assert.equal(autoAddMeaning('**中文释义：** 银行', false), '银行');
 });
+
+// 2026-12-11 re-review round 2
+test('auto-add takes the first word\'s own meaning in a batch, and never a section title', () => {
+  const { autoAddMeaning } = load('src/function-words.ts');
+  const batch = '## apple\n\n> [!info] 核心释义\n- an edible fruit\n\n## pear - 梨\n\n**含义**: 梨子\n';
+  assert.notEqual(autoAddMeaning(batch, false), '梨子');
+  const dictOnly = '## apple\n\n> [!info] 核心释义\n**核心释义**\n- an edible fruit\n苹果树的果实\n';
+  assert.equal(autoAddMeaning(dictOnly, false), '苹果树的果实');
+});
