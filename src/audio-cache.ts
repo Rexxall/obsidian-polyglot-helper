@@ -182,3 +182,8 @@ export class AudioCacheManager {
         }
     }
 }
+
+/** A file this plugin's audio cache wrote: "<text>_<hash>.mp3". */
+export function isPluginAudioFile(path: string): boolean {
+    return /_-?[0-9a-f]{1,8}\.mp3$/.test(path);
+}

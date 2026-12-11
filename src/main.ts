@@ -55,6 +55,7 @@ import { fire } from './shared/fire';
 import { errorMessage } from './shared/errors';
 import { tr } from './shared/i18n';
 import { autoAddEnglishWord, autoAddJapaneseMeaning, autoAddMeaning } from './function-words';
+import { isPluginAudioFile } from './audio-cache';
 // --- Interfaces and Defaults ---
 const DEFAULT_SETTINGS: PolyglotHelperSettings = {
 	// General Settings
@@ -336,9 +337,11 @@ export default class PolyglotHelper extends Plugin {
 		// 拆分为两个独立的快速翻译命令
 		this.addCommand({
 			id: 'quick-translate-to-chinese',
-			name: tr('快速翻译 → 汉语', 'Quick translation → Chinese'),
+			name: tr('快速翻译 → 汉语（选中文本，没选则用剪贴板）', 'Quick translation → Chinese (selection, or the clipboard)'),
 			callback: async () => {
-				let text = this.app.workspace.activeEditor?.editor?.getSelection()?.trim();
+				// The selection in the editor, or in reading view; the clipboard only when nothing is selected, as the
+				// command's name says.
+				let text = this.app.workspace.activeEditor?.editor?.getSelection()?.trim() || activeWindow.getSelection()?.toString().trim();
 				if (!text) {
 					try {
 						text = await navigator.clipboard.readText();
@@ -357,9 +360,11 @@ export default class PolyglotHelper extends Plugin {
 
 		this.addCommand({
 			id: 'quick-translate-to-japanese',
-			name: tr('快速翻译 → 日语', 'Quick translation → Japanese'),
+			name: tr('快速翻译 → 日语（选中文本，没选则用剪贴板）', 'Quick translation → Japanese (selection, or the clipboard)'),
 			callback: async () => {
-				let text = this.app.workspace.activeEditor?.editor?.getSelection()?.trim();
+				// The selection in the editor, or in reading view; the clipboard only when nothing is selected, as the
+				// command's name says.
+				let text = this.app.workspace.activeEditor?.editor?.getSelection()?.trim() || activeWindow.getSelection()?.toString().trim();
 				if (!text) {
 					try {
 						text = await navigator.clipboard.readText();
@@ -1828,11 +1833,11 @@ Input text: "${inputText}"`,
 				}
 
 				// 清理根目录下的voice-cache（如果存在）
+				// A voice-cache folder in the vault may hold your own files: only the plugin's audio goes, to the trash.
 				const rootVoiceCacheDir = "voice-cache";
-				const rootVoiceCacheExists = await this.app.vault.adapter.exists(rootVoiceCacheDir);
-				if (rootVoiceCacheExists) {
-					await this.app.vault.adapter.rmdir(rootVoiceCacheDir, true);
-					this.logger.info(`根目录语音缓存已清理: ${rootVoiceCacheDir}`);
+				if (await this.app.vault.adapter.exists(rootVoiceCacheDir)) {
+					const moved = await this.trashPluginAudio(rootVoiceCacheDir);
+					this.logger.info(`根目录语音缓存已清理: ${rootVoiceCacheDir} (${moved})`);
 				}
 
 				// 清理性能优化器的内存缓存
@@ -1846,6 +1851,23 @@ Input text: "${inputText}"`,
 		}
 	}
 
+	/** Moves the plugin's own audio files (name_hash.mp3) under a folder to the trash; returns how many. */
+	async trashPluginAudio(dir: string): Promise<number> {
+		const adapter = this.app.vault.adapter;
+		let moved = 0;
+		const walk = async (folder: string) => {
+			const listing = await adapter.list(folder);
+			for (const file of listing.files) {
+				if (!isPluginAudioFile(file)) continue;
+				if (!(await adapter.trashSystem(file))) await adapter.trashLocal(file);
+				moved++;
+			}
+			for (const sub of listing.folders) await walk(sub);
+		};
+		await walk(dir);
+		return moved;
+	}
+
 	/**
 	 * 清理音频文件缓存
 	 */
@@ -1854,31 +1876,15 @@ Input text: "${inputText}"`,
 			// 清理内存中的音频缓存
 			this.audioCacheManager.clearCache();
 
-			// 清理音频文件目录
+			// Only audio files this plugin made (name_hash.mp3) are moved to the trash; folders and anything else in them
+			// stay, so an audio folder pointed at a folder of your own never loses your files.
 			const audioDir = this.settings.japaneseAudioPath || "Audio/Japanese";
-			const exists = await this.app.vault.adapter.exists(audioDir);
-			if (exists) {
-				await this.app.vault.adapter.rmdir(audioDir, true);
-				this.logger.info(`音频文件缓存已清理: ${audioDir}`);
+			const dirs = [...new Set([audioDir, "Audio/Japanese", "Polyglot/Audio/Japanese", "40 - Obsidian/附件/Audio/Japanese"])];
+			let moved = 0;
+			for (const dir of dirs) {
+				if (await this.app.vault.adapter.exists(dir)) moved += await this.trashPluginAudio(dir);
 			}
-
-			// 清理其他可能的音频目录
-			const possibleAudioDirs = [
-				"Audio/Japanese",
-				"Polyglot/Audio/Japanese",
-				"40 - Obsidian/附件/Audio/Japanese",
-				this.settings.japaneseAudioPath
-			].filter(Boolean);
-
-			for (const dir of possibleAudioDirs) {
-				if (dir && dir !== audioDir) {
-					const dirExists = await this.app.vault.adapter.exists(dir);
-					if (dirExists) {
-						await this.app.vault.adapter.rmdir(dir, true);
-						this.logger.info(`清理额外音频目录: ${dir}`);
-					}
-				}
-			}
+			this.logger.info(`音频文件缓存已清理: ${moved}`);
 
 			new Notice(tr("音频缓存已清理", "Audio cache cleared"));
 		} catch (error) {
@@ -1996,6 +2002,9 @@ Input text: "${inputText}"`,
 	 */
 	async importLanguageLearnerWords(words: LlWord[], options: LlImportOptions = {}): Promise<LlImportResult> {
 		let backupPath = '';
+		// An import stopped after its backup was written (a word changed meanwhile) leaves no backup behind: it would
+		// hide the last import that did happen from "Undo last import".
+		const dropBackup = async () => { if (backupPath) await this.app.vault.adapter.remove(backupPath).catch(() => undefined); backupPath = ''; };
 		const result = await applyLlImport(words, this.settings.englishVocabItems, this.settings.japaneseVocabItems, async (backup) => {
 			const dir = this.manifest.dir;
 			if (!dir) return;
@@ -2005,7 +2014,7 @@ Input text: "${inputText}"`,
 			for (let n = 2; await adapter.exists(path); n++) path = `${dir}/${LL_BACKUP_PREFIX}${date}-${n}.json`;
 			await adapter.write(path, JSON.stringify(backup, null, 2));
 			backupPath = path;
-		}, Date.now(), options);
+		}, Date.now(), options).catch(async (error: unknown) => { await dropBackup(); throw error; });
 		if (!llIncoming(result) || !result.backup) return result;
 		const counted = result.added + result.senses;
 		this.settings.learningStats.totalWords += counted;

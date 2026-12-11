@@ -184,3 +184,20 @@ test('replace never cuts into another word or runs past a line that was split', 
   const src = fs.readFileSync(path.join(import.meta.dirname, 'src/utils.ts'), 'utf8');
   assert.match(src, /const at = locateSelection\(editor\.getValue\(\), selection\);/, 'the open editor follows the same rule');
 });
+
+// 2026-12-11 final review: no deletion of your files, no replacing a selection made elsewhere, the clipboard named
+test('cache clearing trashes only the plugin\'s own audio; the sidebar replaces only the looked-up text; the clipboard commands say so; a stopped import leaves no backup', async () => {
+  const fs = await import('node:fs');
+  const main = fs.readFileSync(path.join(import.meta.dirname, 'src/main.ts'), 'utf8');
+  const clear = main.slice(main.indexOf('async clearTranslationCache'), main.indexOf('async clearAudioCache') + 1500);
+  assert.doesNotMatch(clear, /rmdir\(rootVoiceCacheDir, true\)|rmdir\(audioDir, true\)|rmdir\(dir, true\)/);
+  assert.match(main, /if \(!isPluginAudioFile\(file\)\) continue;/);
+  const audio = load('src/audio-cache.ts', obsidianStub(async () => ({})));
+  assert.equal(audio.isPluginAudioFile('Polyglot/Audio/Japanese/食べる_1a2b3c.mp3'), true);
+  assert.equal(audio.isPluginAudioFile('Audio/Japanese/my-recording.mp3'), false);
+  assert.equal(audio.isPluginAudioFile('Audio/Japanese/notes.md'), false);
+  const view = fs.readFileSync(path.join(import.meta.dirname, 'src/view.ts'), 'utf8');
+  assert.match(view, /editor\.getSelection\(\)\.trim\(\) === original\.trim\(\)\) \{\n\s*editor\.replaceSelection\(content\);/);
+  assert.match(main, /Quick translation → Chinese \(selection, or the clipboard\)/);
+  assert.match(main, /\.catch\(async \(error: unknown\) => \{ await dropBackup\(\); throw error; \}\);/);
+});

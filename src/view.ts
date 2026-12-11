@@ -127,7 +127,9 @@ export class PolyglotHelperView extends ItemView {
                 } else {
                     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
                     const editor = view?.editor;
-                    if (editor && editor.somethingSelected()) {
+                    // Only the text that was looked up is replaced: a selection made elsewhere while the answer came back
+                    // (another passage, another note) is left alone and the result is appended instead.
+                    if (editor && editor.somethingSelected() && view?.file?.path === targetFile.path && editor.getSelection().trim() === original.trim()) {
                         editor.replaceSelection(content);
                         new Notice(tr('已替换选中内容', 'Replaced the selection'));
                         return { destination: 'replace', filePath: targetFile.path, fileName: targetFile.name, heading: headingText };

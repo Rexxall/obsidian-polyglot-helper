@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Clearing the cache never deletes your files.** *Clear audio cache* and *Clear translation cache* used to delete whole folders (the Japanese audio folder you set, `Audio/Japanese`, a `voice-cache` folder in the vault) with everything in them; they now move only the audio files the plugin made (`…_<code>.mp3`) to the trash and leave folders and anything else alone.
+- The side panel's quick translation in *Replace selection* mode replaces only the text that was looked up, in the note it came from; a selection made elsewhere while the answer came back is left alone and the result is appended instead.
+- The two quick-translation commands are named for what they read: the selection (also in reading view), or the clipboard when nothing is selected.
+- An import stopped because a word changed while its backup was being written leaves no backup behind, so *Undo last import* still undoes the last import that happened.
 - *Undo last import* is offered only for imports made by this version, which record what they wrote. A 1.14.0 import cannot tell a card you edited or made again since from the imported one, so it is no longer undone (its backup file stays in the plugin folder).
 - **Replacing the selection never writes over other text.** If the note changed while the lookup ran (a line typed above), the result goes where the selected text is now when it is there once as a whole word, and at the end of the note when it is gone or there more than once; also in a note open in the editor.
 - A Japanese entry opened again from the history uses your AI configuration, and an entry made without one (only the *No AI configuration* line) is not cached as the word's entry.
