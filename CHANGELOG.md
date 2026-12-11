@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.14.1
 
 - **Clearing the cache never deletes your files.** *Clear audio cache* and *Clear translation cache* used to delete whole folders (the Japanese audio folder you set, `Audio/Japanese`, a `voice-cache` folder in the vault) with everything in them; they now move only the audio files the plugin made (`…_<code>.mp3`) to the trash and leave folders and anything else alone.
 - The side panel's quick translation in *Replace selection* mode replaces only the text that was looked up, in the note it came from; a selection made elsewhere while the answer came back is left alone and the result is appended instead.
