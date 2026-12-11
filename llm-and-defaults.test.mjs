@@ -126,3 +126,38 @@ test('a Japanese full entry asks for English explanations when set to English, a
   assert.match(proc, /\(\?:日文\|Japanese\)/, 'English example lines still get audio');
   assert.doesNotMatch(proc, /adapter\.mkdir\(audioSubdir\)/, 'no empty audio folder before any audio exists');
 });
+
+test('a new install keeps following the interface after its first save; history opens the entry in the language it was looked up in', async () => {
+  const fs = await import('node:fs');
+  const main = fs.readFileSync(path.join(import.meta.dirname, 'src/main.ts'), 'utf8');
+  assert.match(main, /this\.settings\.entryLanguage = entryLang \?\? 'auto';/);
+  assert.match(main, /cacheKey = entryCacheKey\(item\.query, activeSections, item\.entryLanguage\);/);
+  const utils = fs.readFileSync(path.join(import.meta.dirname, 'src/utils.ts'), 'utf8');
+  assert.match(utils, /item\.entryLanguage = entryLanguage\(settings\)/);
+  const { entryCacheKey } = load('src/cache.ts', obsidianStub(async () => ({})));
+  assert.equal(entryCacheKey('bank', 'a,b', 'en'), 'bank-a,b-en');
+  assert.equal(entryCacheKey('bank', 'a,b', 'zh'), 'bank-a,b');
+  assert.equal(entryCacheKey('bank', 'a,b', undefined), 'bank-a,b', 'history from before 1.14 was Chinese');
+});
+
+test('batch Japanese titles and automatic adding read the English labels too', async () => {
+  const fs = await import('node:fs');
+  assert.match(fs.readFileSync(path.join(import.meta.dirname, 'src/japanese-processor.ts'), 'utf8'), /\(\?:基本形\|Dictionary form\)/);
+  assert.match(fs.readFileSync(path.join(import.meta.dirname, 'src/main.ts'), 'utf8'), /\(\?:读音\|Reading\)/);
+});
+
+test('the lookup card offers a full entry for English words always, and for Japanese when Japanese analysis can run', async () => {
+  const fs = await import('node:fs');
+  const pop = fs.readFileSync(path.join(import.meta.dirname, 'src/lookup-popover.ts'), 'utf8');
+  assert.match(pop, /if \(!this\.japanese \|\| isUsable\(this\.plugin\.tryGetApiConfig\('japaneseAnalysis'\)\)\) \{/);
+});
+
+test('an English entry leaves out Tatoeba\'s Chinese translations', async () => {
+  const fs = await import('node:fs');
+  assert.match(fs.readFileSync(path.join(import.meta.dirname, 'src/english-processor.ts'), 'utf8'), /if \(ex\.cmn && !english\)/);
+});
+
+test('moving the old word list counts its new cards in the statistics', async () => {
+  const fs = await import('node:fs');
+  assert.match(fs.readFileSync(path.join(import.meta.dirname, 'src/main.ts'), 'utf8'), /this\.settings\.learningStats\.totalWords \+= Math\.max\(0, count\(\) - entriesBefore\);/);
+});

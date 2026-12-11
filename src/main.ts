@@ -18,7 +18,7 @@ import { Editor, MarkdownView, Notice, Plugin, TFile, getLanguage, normalizePath
 import { chat, initAi, isUsable, setAgyCleanup } from './ai/kit';
 import { defaultConfigs, migrateAiSettings } from './ai/migrate';
 import type { AiClient } from './vendor/rex-ai-kit/index';
-import { entryLanguageFromSaved, setInterfaceLanguage } from './shared/i18n';
+import { entryLanguage, entryLanguageFromSaved, setInterfaceLanguage } from './shared/i18n';
 import { PolyglotHelperSettings, HistoryItem, type EnglishVocabularyItem, type JapaneseVocabularyItem } from './types';
 import { runEnglishProcess } from './english-processor';
 import { getChineseTranslationTS } from './apis/llm';
@@ -30,7 +30,7 @@ import { JapaneseProcessor } from './japanese-processor';
 import { handlePriorityOutput, addQueryToHistory, setNoteCssClass } from './utils';
 import { PolyglotHelperView, POLYGLOT_HELPER_VIEW_TYPE } from './view';
 import { PolyglotSettingTab } from './settings';
-import { getFromCache, saveToCache } from './cache';
+import { entryCacheKey, getFromCache, saveToCache } from './cache';
 import { LearningTracker } from './learning-tracker';
 import { PerformanceOptimizer } from './performance-optimizer';
 
@@ -54,7 +54,7 @@ import { applyLlImport, llBackupUndoable, llIncoming, LL_BACKUP_PREFIX, sortLlBa
 import { fire } from './shared/fire';
 import { errorMessage } from './shared/errors';
 import { tr } from './shared/i18n';
-import { autoAddEnglishWord } from './function-words';
+import { autoAddEnglishWord, autoAddMeaning } from './function-words';
 // --- Interfaces and Defaults ---
 const DEFAULT_SETTINGS: PolyglotHelperSettings = {
 	// General Settings
@@ -1133,15 +1133,8 @@ export default class PolyglotHelper extends Plugin {
 			const posMatch = result.match(/\*\*词性[：:]\*\*\s*([^\n]+)/);
 			const partOfSpeech = posMatch ? posMatch[1].trim() : '';
 
-			// 提取主要中文翻译
-			const translationMatch = result.match(/\*\*中文释义[：:]\*\*\s*([^\n]+)/);
-			let translation = translationMatch ? translationMatch[1].trim() : '';
-
-			// 如果没有找到标准格式，尝试其他模式
-			if (!translation) {
-				const altMatch = result.match(/[一-龥]{2,}[、，；：。！？]*[一-龥]*/);
-				translation = altMatch ? altMatch[0] : '';
-			}
+			// The entry's own meaning line; never a section title of an English entry.
+			const translation = autoAddMeaning(result, entryLanguage(this.settings) === 'en');
 
 			// 提取定义
 			const definitions: string[] = [];
@@ -1191,7 +1184,7 @@ export default class PolyglotHelper extends Plugin {
 			const japaneseText = japaneseMatch ? japaneseMatch[1].trim() : originalText;
 
 			// 提取读音
-			const readingMatch = result.match(/\*\*读音[：:]\*\*\s*([^\n]+)/);
+			const readingMatch = result.match(/\*\*(?:读音|Reading)[：:]\*\*\s*([^\n]+)/);
 			const reading = readingMatch ? readingMatch[1].trim() : '';
 
 			// 提取翻译
@@ -1536,7 +1529,8 @@ Input text: "${inputText}"`,
                     .filter(([, isActive]) => isActive)
                     .map(([key]) => key)
                     .join(',');
-                cacheKey = `${item.query}-${activeSections}`;
+                // The language the entry was explained in when it was looked up (history from before 1.14: Chinese).
+                cacheKey = entryCacheKey(item.query, activeSections, item.entryLanguage);
 				if (item.type === 'japanese') subfolder = 'japanese';
                 break;
 			}
@@ -1591,7 +1585,8 @@ Input text: "${inputText}"`,
 		this.settings = Object.assign(freshDefaultSettings(), stored);
 		// Entries explained in Chinese before the choice existed; a new install follows the interface language.
 		const entryLang = entryLanguageFromSaved(stored);
-		if (entryLang) this.settings.entryLanguage = entryLang;
+		// A new install says so in its first save, or the next start would read it as settings from before 1.14.
+		this.settings.entryLanguage = entryLang ?? 'auto';
 
 		// 1.10: keys move from the settings into Obsidian's secret storage
 		await this.decryptLegacyKeys();
@@ -2004,6 +1999,8 @@ Input text: "${inputText}"`,
 	 * data is only read.
 	 */
 	async importLanguageLearnerWords(words: LlWord[], options: LlImportOptions = {}): Promise<LlImportResult> {
+		// If saving fails, the lists go back to how they were, so pressing Import again really imports again.
+		const before = { en: structuredClone(this.settings.englishVocabItems), ja: structuredClone(this.settings.japaneseVocabItems), total: this.settings.learningStats.totalWords };
 		const result = await applyLlImport(words, this.settings.englishVocabItems, this.settings.japaneseVocabItems, async (backup) => {
 			const dir = this.manifest.dir;
 			if (!dir) return;
@@ -2015,7 +2012,14 @@ Input text: "${inputText}"`,
 		}, Date.now(), options);
 		if (!llIncoming(result)) return result;
 		this.settings.learningStats.totalWords += result.added + result.senses;
-		await this.saveSettings();
+		try {
+			await this.saveSettings();
+		} catch (error) {
+			restoreContents(this.settings.englishVocabItems, before.en);
+			restoreContents(this.settings.japaneseVocabItems, before.ja);
+			this.settings.learningStats.totalWords = before.total;
+			throw error;
+		}
 		return result;
 	}
 
@@ -2058,7 +2062,11 @@ Input text: "${inputText}"`,
 		const adapter = this.app.vault.adapter;
 		const backup = await freeBackupPath(dir, new Date().toISOString().slice(0, 10), (path) => adapter.exists(path));
 		await adapter.write(backup, JSON.stringify(old, null, 2));
+		const count = () => Object.keys(this.settings.englishVocabItems).length + Object.keys(this.settings.japaneseVocabItems).length;
+		const entriesBefore = count();
 		const moved = moveOldVocabulary(old, this.settings.englishVocabItems, this.settings.japaneseVocabItems);
+		// The statistics count the cards that are new now, as adding a word by hand does.
+		this.settings.learningStats.totalWords += Math.max(0, count() - entriesBefore);
 		this.settings.simpleVocabulary = {};
 		await this.saveSettings();
 		new Notice(
@@ -2069,4 +2077,10 @@ Input text: "${inputText}"`,
 			10000,
 		);
 	}
+}
+
+/** Puts a word list back to a saved copy, keeping the same object (the settings page holds it). */
+function restoreContents<T>(target: Record<string, T>, source: Record<string, T>): void {
+	for (const key of Object.keys(target)) if (!(key in source)) delete target[key];
+	Object.assign(target, source);
 }

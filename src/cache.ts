@@ -81,3 +81,8 @@ export async function getFromCache<T>(app: App, pluginDir: string, subfolder: 'e
         return null;
     }
 }
+
+/** The cache key of a full entry: the query, the sections shown, and "-en" when it is explained in English (Chinese keys stay as before 1.14). */
+export function entryCacheKey(query: string, sections: string, language: 'zh' | 'en' | undefined): string {
+	return `${query}-${sections}${language === 'en' ? '-en' : ''}`;
+}

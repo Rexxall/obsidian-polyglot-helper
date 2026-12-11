@@ -145,7 +145,8 @@ type Entry = EnglishVocabularyItem | JapaneseVocabularyItem;
  * so "n. 银行", "n.银行" and "ｎ．银行" are one meaning.
  */
 export function meaningKey(text: string | undefined | null): string {
-	return (text ?? '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, '');
+	// Punctuation and decorative symbols do not change a meaning; math signs do ("x > 0" is not "x < 0", "C++" is not "C").
+	return (text ?? '').normalize('NFKC').toLowerCase().replace(/[\s\p{P}\p{Sk}\p{So}\p{Sc}]+/gu, '');
 }
 
 /** What decides "the same word": width, case and runs of spaces ignored ("Bank" is "bank"). */
@@ -163,7 +164,8 @@ export function llItemId(word: Pick<LlWord, 'expression' | 'meaning'>): string {
 
 /** The headword an entry is matched by. */
 function entryHead(store: Record<string, Entry>, lang: 'en' | 'ja', key: string): string {
-	return lang === 'en' ? headKey(baseKey(key)) : headKey((store[key] as JapaneseVocabularyItem).japaneseText);
+	// The word the card shows: a renamed English card is found by its new word, not its old key.
+	return lang === 'en' ? headKey((store[key] as EnglishVocabularyItem).word || baseKey(key)) : headKey((store[key] as JapaneseVocabularyItem).japaneseText);
 }
 
 /** Entry keys by headword, built once per import so a big word list is not scanned for every word. */
@@ -323,6 +325,8 @@ export interface LlBackup {
 	japaneseVocabItems: Record<string, JapaneseVocabularyItem>;
 	/** What the import added and changed, so undo puts back exactly those entries. */
 	imported?: LlImportResult['touched'];
+	/** The fields as the import wrote them, per entry, so undo leaves alone what was edited since. */
+	wrote?: { en: Record<string, Record<string, unknown>>; ja: Record<string, Record<string, unknown>> };
 	/** Set once the import was undone. */
 	undoneAt?: number;
 }
@@ -341,17 +345,22 @@ export async function applyLlImport(
 ): Promise<LlImportResult> {
 	const en = structuredClone(english);
 	const ja = structuredClone(japanese);
-	const result = importLlWords(words, en, ja, now, options);
-	if (!llIncoming(result)) return result;
-	await writeBackup({ englishVocabItems: english, japaneseVocabItems: japanese, imported: result.touched });
-	replaceContents(english, en);
-	replaceContents(japanese, ja);
-	return result;
+	const before = { en: structuredClone(english), ja: structuredClone(japanese) };
+	const plan = importLlWords(words, en, ja, now, options);
+	if (!llIncoming(plan)) return plan;
+	await writeBackup({ englishVocabItems: before.en, japaneseVocabItems: before.ja, imported: plan.touched, wrote: wroteFields(plan.touched, en, ja) });
+	// Writing the backup takes a moment; words added or reviewed meanwhile are in the live lists, so the import runs
+	// on those (in place) rather than replacing them with copies taken before.
+	return importLlWords(words, english, japanese, now, options);
 }
 
-function replaceContents<T>(target: Record<string, T>, source: Record<string, T>) {
-	for (const key of Object.keys(target)) if (!(key in source)) delete target[key];
-	Object.assign(target, source);
+/** The fields an import writes, as it wrote them, for every entry it added or changed. */
+function wroteFields(touched: LlImportResult['touched'], english: Record<string, Entry>, japanese: Record<string, Entry>): NonNullable<LlBackup['wrote']> {
+	const pick = (store: Record<string, Entry>, keys: string[]) => Object.fromEntries(keys.filter((key) => store[key]).map((key) => {
+		const entry = store[key] as unknown as Record<string, unknown>;
+		return [key, Object.fromEntries(IMPORT_FIELDS.map((field) => [field, structuredClone(entry[field])]))];
+	}));
+	return { en: pick(english, [...touched.en.added, ...touched.en.changed]), ja: pick(japanese, [...touched.ja.added, ...touched.ja.changed]) };
 }
 
 /** Can this backup undo its import? Older backups without the record, and undone ones, cannot. */
@@ -379,23 +388,39 @@ export function undoLlImport(
 		[english, backup.englishVocabItems ?? {}, backup.imported.en],
 		[japanese, backup.japaneseVocabItems ?? {}, backup.imported.ja],
 	];
-	for (const [store, old, touched] of pairs) {
+	const wrote = backup.wrote;
+	const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+	// Still as the import left it: every field the import wrote has the value it wrote. Without the record (older
+	// backups) the entry is taken as it is, as before.
+	const untouched = (lang: 'en' | 'ja', key: string, entry: Entry) => {
+		const was = wrote?.[lang][key];
+		if (!was) return !wrote;
+		return IMPORT_FIELDS.every((field) => same((entry as unknown as Record<string, unknown>)[field], was[field]));
+	};
+	for (const [lang, [store, old, touched]] of [['en', pairs[0]], ['ja', pairs[1]]] as const) {
 		for (const key of touched.added) {
-			if (key in store) {
+			// A card added by hand after the import, or edited since, is the person's own now.
+			if (key in store && untouched(lang, key, store[key])) {
 				delete store[key];
 				removed++;
 			}
 		}
 		for (const key of touched.changed) {
-			// Only the fields an import writes go back; reviews done since stay, and a word deleted since stays deleted.
+			// Only the fields an import writes go back, and only those still as the import wrote them; reviews done
+			// since stay, and a word deleted since stays deleted.
 			const before = old[key];
 			const now = store[key];
 			if (!before || !now) continue;
+			const was = wrote?.[lang][key];
 			const back: Record<string, unknown> = { ...now };
+			let changed = false;
 			for (const field of IMPORT_FIELDS) {
+				if (was && !same((now as unknown as Record<string, unknown>)[field], was[field])) continue;
 				if (field in before) back[field] = (before as unknown as Record<string, unknown>)[field];
 				else delete back[field];
+				changed = true;
 			}
+			if (!changed) continue;
 			store[key] = back as unknown as Entry;
 			restored++;
 		}
@@ -406,7 +431,8 @@ export function undoLlImport(
 /** Backup file names in the plugin folder, newest last ("…-2026-12-10.json" before "…-2026-12-10-2.json"). */
 export function sortLlBackups(paths: string[]): string[] {
 	const rank = (path: string) => {
-		const match = path.match(/word-list-before-ll-import-(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.json$/);
+		// The whole file name, so a copy someone saved as "my-archive-word-list-before-…" is never picked.
+		const match = path.match(/(?:^|\/)word-list-before-ll-import-(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.json$/);
 		return match ? `${match[1]}-${(match[2] ?? '1').padStart(6, '0')}` : '';
 	};
 	return paths.filter((path) => rank(path)).sort((a, b) => rank(a).localeCompare(rank(b)));
@@ -430,5 +456,16 @@ export function llDatabaseName(dataJson: string | null | undefined): string {
 		return typeof name === 'string' && name.trim() ? name.trim() : LL_DEFAULT_DB;
 	} catch {
 		return LL_DEFAULT_DB;
+	}
+}
+
+/** Language Learner's data.json is there but not valid JSON: its database name cannot be known, so nothing is guessed. */
+export function llSettingsBroken(dataJson: string | null | undefined): boolean {
+	if (dataJson == null) return false;
+	try {
+		JSON.parse(dataJson);
+		return false;
+	} catch {
+		return true;
 	}
 }

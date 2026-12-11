@@ -247,3 +247,12 @@ test('the option off leaves every review sentence exactly as main matched it', (
     assert.ok(off.match(text).every((x) => x.pair === undefined));
   }
 });
+
+test('a split phrase never pairs a part with itself: 時には〜時には at the start of a paragraph', () => {
+  const m = new WordMatcher({}, { a: ja('時には〜時には', 'ときには', '有时…有时') }, { splitPhrases: true });
+  const text = '時には雨が降る。';
+  const found = [...m.match(text)];
+  const spans = found.map((x) => `${x.from}-${x.to}`);
+  assert.equal(new Set(spans).size, spans.length, 'no two marks cover the same text');
+  for (let i = 1; i < found.length; i++) assert.ok(found[i].from >= found[i - 1].to, 'marks do not overlap');
+});

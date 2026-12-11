@@ -1,5 +1,5 @@
 import type { App } from 'obsidian';
-import { LL_PLUGIN_ID, llDatabaseName, llUsesServer, toLlWords, type LlExpressionRow, type LlSentenceRow, type LlWord } from './ll-import';
+import { LL_PLUGIN_ID, llDatabaseName, llSettingsBroken, llUsesServer, toLlWords, type LlExpressionRow, type LlSentenceRow, type LlWord } from './ll-import';
 
 export type LlReadResult =
 	| { found: true; dbName: string; words: LlWord[] }
@@ -17,8 +17,11 @@ export async function readLanguageLearner(app: App): Promise<LlReadResult> {
 	try {
 		if (await app.vault.adapter.exists(dataPath)) dataJson = await app.vault.adapter.read(dataPath);
 	} catch {
-		dataJson = null;
+		// The settings are there but cannot be read: which database this vault uses is unknown, and another vault's
+		// words must not be imported by guessing the default name.
+		return { found: false, dbName: llDatabaseName(null), reason: 'unreadable' };
 	}
+	if (llSettingsBroken(dataJson)) return { found: false, dbName: llDatabaseName(null), reason: 'unreadable' };
 	const dbName = llDatabaseName(dataJson);
 	// Server mode: the words are on the user's Language Learner server; local rows would be stale or missing.
 	if (llUsesServer(dataJson)) return { found: false, dbName, reason: 'server' };

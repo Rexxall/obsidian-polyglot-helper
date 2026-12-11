@@ -33,3 +33,19 @@ export function autoAddEnglishWord(query: string): string {
 	const word = query.trim().split(/\s+/)[0].toLowerCase();
 	return isFunctionWord(word) ? '' : word;
 }
+
+/**
+ * The meaning to save for a word added automatically from an English entry: the entry's own meaning line, then the
+ * Chinese gloss in its heading; the first run of Chinese text only as a last resort for Chinese entries (in an
+ * English entry that would be a section title such as 核心释义).
+ */
+export function autoAddMeaning(entry: string, english: boolean): string {
+	// "**含义**: …" or "**中文释义：** …": the colon sits outside or inside the bold.
+	const line = (label: string) => entry.match(new RegExp(`\\*\\*${label}[：:]?\\*\\*\\s*[：:]?\\s*([^\\n]+)`))?.[1]?.trim() ?? '';
+	const own = line('中文释义') || line('含义');
+	if (own) return own;
+	const head = entry.match(/^##\s+\S.*?\s-\s(.+)$/m)?.[1]?.trim();
+	if (head) return head;
+	if (english) return '';
+	return entry.match(/[一-龥]{2,}[、，；：。！？]*[一-龥]*/)?.[0] ?? '';
+}

@@ -502,7 +502,15 @@ export function findWordIn(sentence: string, word: string, japanese: boolean): [
 		return at < 0 ? undefined : [at, at + word.length];
 	}
 	const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-	const match = new RegExp(`(?<![\\p{L}\\p{M}])${escaped}[\\p{L}\\p{M}'’-]*`, 'iu').exec(sentence);
+	// The word itself, a common ending (cars, deliberated, asking) or a hyphenated compound (well-known); never a
+	// longer word that only starts with it ("carried" is not "car").
+	const FORM = /^(?:|s|es|d|ed|ing|er|ers|est|['’]s|-[\p{L}\p{M}'’-]*)$/iu;
+	const re = new RegExp(`(?<![\\p{L}\\p{M}])${escaped}[\\p{L}\\p{M}'’-]*`, 'giu');
+	let match: RegExpExecArray | null = null;
+	for (let m = re.exec(sentence); m; m = re.exec(sentence)) {
+		const tail = m[0].slice(word.length).replace(/['’-]+$/, '');
+		if (FORM.test(tail)) { match = m; break; }
+	}
 	if (!match) return undefined;
 	let end = match.index + match[0].length;
 	// A trailing apostrophe or dash closes a quote or a clause, not the word.

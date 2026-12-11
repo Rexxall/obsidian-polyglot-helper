@@ -143,3 +143,12 @@ test('a part of speech never shows markup, and a long explanation put there stay
   const short = parseWordCards(`## 駅前 - station front\n\n> [!info] Word analysis\n> - **Part of speech:** noun / <ruby>名詞<rt>めいし</rt></ruby>`)[0];
   assert.equal(JSON.stringify(short.pos), JSON.stringify(['名词', '名詞']));
 });
+
+test('the word itself is marked before a longer word that starts with it', () => {
+  const { findWordIn } = load('src/review-session.ts');
+  const mark = (s, w) => { const at = findWordIn(s, w, false); return at && s.slice(at[0], at[1]); };
+  assert.equal(mark('I carried a car.', 'car'), 'car');
+  assert.equal(mark('Two cars passed.', 'car'), 'cars');
+  assert.equal(mark('She carried it.', 'car'), undefined, 'carried is not a form of car');
+  assert.equal(mark('They deliberated for hours.', 'deliberate'), 'deliberated');
+});

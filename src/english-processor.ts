@@ -11,7 +11,7 @@ import { getLlmInfoTS, getChineseTranslationTS, LlmWordInfo } from './apis/llm';
 import { entryLanguage } from './shared/i18n';
 import { extractRootWord, ENGLISH_STOP_WORDS, getAudioUrl, getImageUrl } from './utils';
 import { getCambridgeInfoTS } from './apis/cambridge';
-import { getFromCache, saveToCache } from './cache';
+import { entryCacheKey, getFromCache, saveToCache } from './cache';
 
 import { errorMessage } from './shared/errors';
 import { tr } from './shared/i18n';
@@ -33,7 +33,7 @@ async function _processSingleWordOrPhrase(
             .filter(([, isActive]) => isActive)
             .map(([key]) => key)
             .join(',');
-        const cacheKey = `${word}-${activeSections}${entryLanguage(settings) === 'en' ? '-en' : ''}`;
+        const cacheKey = entryCacheKey(word, activeSections, entryLanguage(settings));
 
         if (!forceRefresh) {
             const cachedResult = await getFromCache<string>(app, pluginDir, 'english', cacheKey);
@@ -149,7 +149,8 @@ async function _processSingleWordOrPhrase(
         if (wordInfo.tatoeba_examples?.length > 0) {
             wordInfo.tatoeba_examples.forEach((ex) => {
                 let tatoebaLine = `- ${ex.eng}`;
-                if (ex.cmn) {
+                // The Chinese translation from Tatoeba only in a Chinese entry.
+                if (ex.cmn && !english) {
                     tatoebaLine += `\n  - ${ex.cmn}`;
                 }
                 exampleCallout.push(tatoebaLine);

@@ -33,3 +33,12 @@ test('auto-add skips function words and keeps ordinary words', () => {
   assert.equal(isFunctionWord('theory'), false);
   assert.equal(isFunctionWord('Their'), true);
 });
+
+test('a word added automatically keeps the entry\'s meaning, never a section title', () => {
+  const { autoAddMeaning } = load('src/function-words.ts');
+  const en = '## apple\n\n> [!info] 核心释义\n> - **音标**: /ˈæp.əl/\n> - **含义**: an edible fruit\n';
+  assert.equal(autoAddMeaning(en, true), 'an edible fruit');
+  assert.equal(autoAddMeaning('## apple\n\n> [!info] 核心释义\n> - **音标**: /x/\n', true), '', 'no meaning line: nothing rather than 核心释义');
+  assert.equal(autoAddMeaning('## apple - 苹果\n\n> [!info] 核心释义\n', false), '苹果');
+  assert.equal(autoAddMeaning('**中文释义：** 银行', false), '银行');
+});

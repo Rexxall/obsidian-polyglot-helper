@@ -5,7 +5,7 @@ import { getJapaneseTranslationTS, getJapaneseSimpleTranslationTS } from './apis
 
 
 import { sleep } from './utils';
-import { getFromCache, saveToCache } from './cache';
+import { entryCacheKey, getFromCache, saveToCache } from './cache';
 import { cleanFileName } from './file-utils';
 import { AudioCacheManager } from './audio-cache';
 
@@ -126,7 +126,7 @@ export class JapaneseProcessor {
                 .map(([key]) => key)
                 .join(',');
             // Entries explained in English are cached apart; Chinese keys stay as before.
-            const cacheKey = `${sentence}-${activeJapaneseSections}${entryLanguage(this.settings) === 'en' ? '-en' : ''}`;
+            const cacheKey = entryCacheKey(sentence, activeJapaneseSections, entryLanguage(this.settings));
 
             // 检查缓存（除非强制刷新）
             if (!force) {
@@ -241,7 +241,7 @@ export class JapaneseProcessor {
                 .filter(([, isActive]) => isActive)
                 .map(([key]) => key)
                 .join(',');
-            const cacheKey = `${line}-${activeJapaneseSections}${entryLanguage(this.settings) === 'en' ? '-en' : ''}`;
+            const cacheKey = entryCacheKey(line, activeJapaneseSections, entryLanguage(this.settings));
 
             // 检查缓存（除非强制刷新）
             if (!force) {
@@ -285,7 +285,7 @@ export class JapaneseProcessor {
     private async outputSingleResultWithHistory(result: { original: string; colloquial: string; markdown: string }, originalLine: string, saveSettings?: () => Promise<void>, currentFilePath?: string): Promise<void> {
         try {
             // 生成标题
-            const kihonkeiMatch = result.markdown.match(/> - \*\*基本形:\*\* (.*)/);
+            const kihonkeiMatch = result.markdown.match(/> - \*\*(?:基本形|Dictionary form):\*\* (.*)/);
             let titlePart = kihonkeiMatch ? kihonkeiMatch[1].trim() : null;
             if (!titlePart) {
                 const colloquialBoldMatch = result.colloquial.match(/\*\*(.*?)\*\*/);

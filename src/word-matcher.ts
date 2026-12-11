@@ -542,6 +542,8 @@ function findJapaneseParts(text: string, end: number, parts: string[]): Array<[n
 	let cursor = end;
 	for (let p = parts.length - 1; p >= 0; p--) {
 		const part = parts[p];
+		// No room before the next part: lastIndexOf would otherwise clamp to 0 and find the next part itself.
+		if (cursor - part.length < 0) return null;
 		const pos = text.lastIndexOf(part, cursor - part.length);
 		const gap = text.slice(pos + part.length, cursor);
 		if (pos < 0 || gap.length > SPLIT_GAP_CHARS || JA_BREAK.test(gap) || JA_PREDICATE.some((re) => re.test(gap))) return null;

@@ -209,6 +209,8 @@ export interface HistoryItem {
 	sections: EnglishSections | JapaneseSections | Record<string, never>;
 	translation?: string; // 用于存储翻译结果
 	romaji?: string; // 快速日语翻译的罗马音（可选）
+	/** The language a full entry was explained in; missing on items from before 1.14, which were Chinese. */
+	entryLanguage?: 'zh' | 'en';
 	outputLocation?: {
 		destination: 'replace' | 'appendCurrent' | 'newFile' | 'sidebar' | 'fixedFile';
 		filePath?: string; // 如果是文件输出，记录文件路径

@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **Undoing a Language Learner import keeps what you did since.** A card you deleted and added again by hand, and a meaning you edited after the import, stay; only cards and fields still as the import left them are taken back.
+- **Importing no longer overwrites words added or reviewed meanwhile.** The import now runs on the word list as it is after its backup is written, instead of replacing it with a copy taken before.
+- If saving the word list fails after an import, the list goes back to how it was, so pressing Import again imports again instead of reporting the words as already there.
+- *Undo last import* only uses the plugin's own backups; a copy you saved under another name in the plugin folder is never read or changed. Backups made before an import are ignored by git in the source repository.
+- An English card you renamed is matched by the word it now shows, so importing the old word no longer merges into it.
+- A word added automatically from an English entry keeps the entry's meaning, not a section title such as 核心释义.
+- **Full entries in English stay in English** after a new install restarts; before, the first save left the choice out and the next start read the settings as older ones (Chinese). Opening a full entry from history uses the language it was looked up in. English entries leave out Tatoeba's Chinese translations; batch Japanese entries and automatic adding read the English labels (*Dictionary form*, *Reading*).
+- The lookup card offers *Full entry* for English words always (the dictionaries work without AI), and for Japanese words when the configuration chosen for Japanese analysis can run.
+- If Language Learner's settings file in this vault cannot be read, nothing is imported, instead of reading the default database, which may be another vault's.
+- Meanings that differ only in a math sign (`x > 0`, `x < 0`, `C++`, `C`) are no longer treated as the same meaning.
+- The sentence card marks the word itself (*car* in "I carried a car."), its common forms and hyphenated compounds, never a longer word that only starts with it.
+- *Also find split phrases (experimental)* no longer shows a part twice when a phrase like 時には〜時には starts a paragraph.
+- Moving the old word list counts its new cards in the statistics.
+- *Check* asks the provider which models the key can use (or looks for the program on this computer); it does not try the model you picked.
+- **Antigravity (agy) on this computer, safer:** only agy's own cleanup command removes the conversation a request made, so the plans and other files agy keeps are no longer deleted; pressing Cancel while that cleanup runs now cancels; and a run that stops early (an error exit, or no final answer) is reported as a failure instead of being used as a complete answer. Picking a listed model also closes the box of a model typed earlier, so typing there can no longer change it.
+
 ## 1.14.0
 
 - **Full entries in English.** In an English Obsidian a full entry explains the word in English: meanings, example translations, related words and the practice sentence. *Settings → Translation and models → Explain full entries in* chooses the interface language, Chinese or English. If you used the plugin before, entries stay in Chinese until you change it.

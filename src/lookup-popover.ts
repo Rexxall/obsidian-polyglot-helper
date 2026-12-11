@@ -80,8 +80,9 @@ export class LookupPopover {
         const acts = this.el.createDiv({ cls: 'polyglot-pop-actions' });
         const save = acts.createEl('button', { cls: 'mod-cta polyglot-primary', text: tr('收进生词本', 'Add to word list') });
         save.addEventListener('click', fire((event: MouseEvent) => this.save(save, event)));
-        // A full entry needs an AI service; without one the card keeps what it found and leads to the AI settings.
-        if (this.plugin.hasUsableAi()) {
+        // An English full entry works from the dictionaries alone; a Japanese one needs the AI configuration chosen for
+        // Japanese analysis. Without it the card keeps what it found and leads to the AI settings.
+        if (!this.japanese || isUsable(this.plugin.tryGetApiConfig('japaneseAnalysis'))) {
             const full = acts.createEl('button', { cls: 'polyglot-link', text: tr('完整词条 →', 'Full entry →') });
             full.addEventListener('click', () => {
                 this.close();
@@ -164,7 +165,7 @@ export class LookupPopover {
         this.body.empty();
         const r = this.result;
         if (!r || (!r.meaning && !r.inContext && r.definitions.length === 0)) {
-            this.body.createDiv({ cls: 'polyglot-muted', text: this.plugin.hasUsableAi() ? tr('没有查到。可以点“完整词条”用模型分析。', 'Nothing found. Press "Full entry" to ask the model.') : tr('没有查到。接上 AI 后可以看完整词条。', 'Nothing found. Connect an AI service to get a full entry.') });
+            this.body.createDiv({ cls: 'polyglot-muted', text: !this.japanese || isUsable(this.plugin.tryGetApiConfig('japaneseAnalysis')) ? tr('没有查到。可以点“完整词条”用模型分析。', 'Nothing found. Press "Full entry" to ask the model.') : tr('没有查到。接上 AI 后可以看完整词条。', 'Nothing found. Connect an AI service to get a full entry.') });
             this.position();
             return;
         }

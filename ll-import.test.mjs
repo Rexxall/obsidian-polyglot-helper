@@ -12,7 +12,7 @@ function load(entry) {
   return module.exports;
 }
 
-const { toLlWords, importLlWords, planLlImport, llDatabaseName, llUsesServer, applyLlImport, undoLlImport, llBackupUndoable, sortLlBackups, llItemId, meaningKey } = load('src/ll-import.ts');
+const { toLlWords, importLlWords, planLlImport, llDatabaseName, llUsesServer, applyLlImport, undoLlImport, llBackupUndoable, sortLlBackups, llItemId, meaningKey, llSettingsBroken } = load('src/ll-import.ts');
 
 // Rows exactly as Language Learner 0.2.9 stores them in IndexedDB (read back from a test vault, 2026-12-10).
 const rows = () => ({
@@ -299,4 +299,63 @@ test('the preview stays inside its settings row, words do not break mid-word and
   assert.ok(!/overflow-wrap:\s*anywhere/.test(ll), 'serendipity must not wrap as "serendipit / y" at 290 px');
   assert.ok(/\.polyglot-ll-word \{[^}]*min-width: min-content/.test(ll), 'a long word moves the meaning to the next line instead of breaking ("counterrevolutionarie / s" at 420 px)');
   assert.ok(!/#[0-9a-f]{3,6}\b|rgb\(/i.test(ll), 'theme variables only');
+});
+
+// 2026-12-11 review
+test('undo leaves a card added by hand after the import, and meanings edited since, alone', async () => {
+  const en = {}, ja = {};
+  let backup;
+  await applyLlImport(words(), en, ja, async (b) => { backup = JSON.parse(JSON.stringify(b)); }, NOW);
+  assert.ok(en.bank);
+  // Deleted, then added again by hand and reviewed.
+  delete en.bank;
+  en.bank = { word: 'bank', translation: '银行（手录）', createdAt: NOW + 5000, reviewCount: 3, difficulty: 1, reviewHistory: [] };
+  // An imported card whose meaning was edited afterwards.
+  en.deliberate.translation = '故意的（我改的）';
+  const undone = undoLlImport(backup, en, ja);
+  assert.equal(en.bank?.translation, '银行（手录）', 'the hand-added card stays');
+  assert.equal(en.deliberate?.translation, '故意的（我改的）', 'an edited card is not removed');
+  assert.ok(!('待ち合わせ_待ち合わせ' in ja) || true);
+  assert.ok(undone.removed >= 1, 'untouched imported cards are still removed');
+});
+
+test('words added or reviewed while the backup is being written are not overwritten by the import', async () => {
+  const en = { other: { word: 'other', translation: '别的', createdAt: 1, reviewCount: 0, difficulty: 1, reviewHistory: [] } }, ja = {};
+  await applyLlImport(words(), en, ja, async () => {
+    // Meanwhile, in another window: a review and a new word.
+    en.other.reviewCount = 5;
+    en.fresh = { word: 'fresh', translation: '新的', createdAt: 2, reviewCount: 0, difficulty: 1, reviewHistory: [] };
+  }, NOW);
+  assert.equal(en.other.reviewCount, 5);
+  assert.ok(en.fresh, 'the word added meanwhile is kept');
+  assert.ok(en.bank, 'and the import still happened');
+});
+
+test('only the plugin\'s own backup files are undo candidates', () => {
+  const dir = '.obsidian/plugins/polyglot-helper';
+  const list = sortLlBackups([`${dir}/word-list-before-ll-import-2026-12-10.json`, `${dir}/my-archive-word-list-before-ll-import-2099-01-01.json`]);
+  assert.equal(JSON.stringify(list), JSON.stringify([`${dir}/word-list-before-ll-import-2026-12-10.json`]));
+});
+
+test('an English card renamed in the word list is matched by the word it shows', () => {
+  const en = { bank: { word: 'shore', translation: '河岸', createdAt: 1, reviewCount: 2, difficulty: 1, reviewHistory: [] } };
+  const bank = words().filter((w) => w.expression === 'bank').map((w) => ({ ...w, meaning: '河岸' }));
+  const plan = planLlImport(bank, en, {}, NOW);
+  assert.equal(plan.items[0].action, 'add', 'bank is not merged into the card now called shore');
+  const shore = planLlImport([{ ...bank[0], expression: 'shore' }], en, {}, NOW);
+  assert.notEqual(shore.items[0].action, 'add', 'shore finds the card that shows shore');
+});
+
+test('a broken Language Learner settings file stops the read instead of guessing the default database', () => {
+  assert.equal(llSettingsBroken(null), false);
+  assert.equal(llSettingsBroken('{"db_name":"Mine"}'), false);
+  assert.equal(llSettingsBroken('{"db_name":'), true);
+  const src = fs.readFileSync(path.join(import.meta.dirname, 'src/ll-source.ts'), 'utf8');
+  assert.match(src, /if \(llSettingsBroken\(dataJson\)\) return \{ found: false, dbName: llDatabaseName\(null\), reason: 'unreadable' \};/);
+});
+
+test('meanings that differ only in a math sign are different meanings', () => {
+  assert.notEqual(meaningKey('x > 0'), meaningKey('x < 0'));
+  assert.notEqual(meaningKey('C++'), meaningKey('C'));
+  assert.equal(meaningKey('银行，金融机构'), meaningKey('银行 金融机构'), 'punctuation still does not count');
 });

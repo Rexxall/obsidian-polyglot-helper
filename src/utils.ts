@@ -5,7 +5,7 @@ import { MarkdownView } from 'obsidian';
 
 import { errorMessage } from './shared/errors';
 import { asTFile } from './file-utils';
-import { tr } from './shared/i18n';
+import { tr, entryLanguage } from './shared/i18n';
 export function sleep(ms: number) {
     return new Promise(resolve => window.setTimeout(resolve, ms));
 }
@@ -193,6 +193,9 @@ export async function addQueryToHistory(
     }
 ) {
     if (!item || !item.query) return;
+
+    // A full entry remembers the language it was explained in, so opening it from history finds the right cache.
+    if ((item.type === 'english' || item.type === 'japanese') && !item.entryLanguage) item.entryLanguage = entryLanguage(settings);
 
     // Add timestamp if it doesn't exist
     if (!item.timestamp) {
