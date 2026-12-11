@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Antigravity (agy) answers come back whole, and leftovers are shown.** The full answer from agy's final line is used instead of the pieces streamed before it; an answer that arrives just before the time limit is kept even if cleanup runs past it; and when agy keeps a copy of a request (no conversation id came back, or deleting it failed), a notice says so with the command to remove it, instead of only the developer console.
 - **Undoing a Language Learner import keeps what you did since.** A card you deleted and added again by hand, and a meaning you edited after the import, stay; only cards and fields still as the import left them are taken back.
 - **Importing no longer overwrites words added or reviewed meanwhile.** The import now runs on the word list as it is after its backup is written, instead of replacing it with a copy taken before.
 - If saving the word list fails after an import, the list goes back to how it was, so pressing Import again imports again instead of reporting the words as already there.

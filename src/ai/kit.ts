@@ -2,7 +2,7 @@
  * The plugin's one door to AI: rex-ai-kit with keys read from Obsidian's Keychain at call time.
  * Created on load without any request; requests start only from a user action.
  */
-import { Platform, requestUrl } from 'obsidian';
+import { Notice, Platform, requestUrl } from 'obsidian';
 import { AiClient, AiError, ModelCache, explainError, getProvider, nodeCliRunner, requestUrlTransport, type KeyStore, type Lang, type ModelCacheData } from '../vendor/rex-ai-kit/index';
 import { isChinese } from '../shared/i18n';
 import { isReasoningModel } from './sampling';
@@ -27,6 +27,7 @@ export function initAi(keys: KeyStore, cache: ModelCacheData | undefined): AiCli
 		cache: new ModelCache(cache),
 		cli: Platform.isDesktopApp ? nodeCliRunner() : undefined,
 		lang: aiLang(),
+		warn: (message) => new Notice(message, 15000),
 	});
 	return client;
 }
