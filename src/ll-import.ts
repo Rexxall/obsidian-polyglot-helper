@@ -333,9 +333,9 @@ export interface LlBackup {
 
 /**
  * Runs the import against the stores. Planned on copies first, so nothing (not even a backup) is touched when there
- * is nothing to import. Then applied to the live lists in one step, with nothing awaited in between, so the record
- * of what it added and changed is exactly what it did. Then the backup is written; if that fails the import is
- * undone and nothing else in the lists moves.
+ * is nothing to import, and the backup is written before the live lists change: a failed backup leaves them as they
+ * were. Then the planned entries go into the live lists in one step; if an entry the import touches changed while
+ * the backup was written, nothing is applied and the import asks to be run again.
  */
 export async function applyLlImport(
 	words: LlWord[],
@@ -345,18 +345,30 @@ export async function applyLlImport(
 	now = Date.now(),
 	options: LlImportOptions = {},
 ): Promise<LlImportResult & { backup?: LlBackup }> {
-	const plan = importLlWords(words, structuredClone(english), structuredClone(japanese), now, options);
-	if (!llIncoming(plan)) return plan;
 	const before = { en: structuredClone(english), ja: structuredClone(japanese) };
-	const result = importLlWords(words, english, japanese, now, options);
-	const backup: LlBackup = { englishVocabItems: before.en, japaneseVocabItems: before.ja, imported: result.touched, wrote: wroteFields(result.touched, english, japanese) };
-	try {
-		await writeBackup(backup);
-	} catch (error) {
-		undoLlImport(backup, english, japanese);
-		throw error;
+	const after = { en: structuredClone(english), ja: structuredClone(japanese) };
+	const result = importLlWords(words, after.en, after.ja, now, options);
+	if (!llIncoming(result)) return result;
+	const backup: LlBackup = { englishVocabItems: before.en, japaneseVocabItems: before.ja, imported: result.touched, wrote: wroteFields(result.touched, after.en, after.ja) };
+	await writeBackup(backup);
+	const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+	const lists = [[english, before.en, after.en, result.touched.en], [japanese, before.ja, after.ja, result.touched.ja]] as const;
+	for (const [live, was, , touched] of lists) {
+		for (const key of [...touched.added, ...touched.changed]) {
+			if (!same((live as Record<string, Entry>)[key], (was as Record<string, Entry>)[key])) throw new LlImportConflict();
+		}
+	}
+	for (const [live, , planned, touched] of lists) {
+		for (const key of [...touched.added, ...touched.changed]) (live as Record<string, Entry>)[key] = (planned as Record<string, Entry>)[key];
 	}
 	return { ...result, backup };
+}
+
+/** A word the import touches changed while its backup was written; nothing was imported. */
+export class LlImportConflict extends Error {
+	constructor() {
+		super('The word list changed while importing. Nothing was imported; run the import again.');
+	}
 }
 
 /** The fields an import writes, as it wrote them, for every entry it added or changed. */
@@ -365,10 +377,16 @@ function wroteFields(touched: LlImportResult['touched'], english: Record<string,
 	// renamed or reviewed since is the person's own and undo keeps it.
 	const pick = (store: Record<string, Entry>, keys: string[], fields: readonly string[]) => keys.filter((key) => store[key]).map((key) => {
 		const entry = store[key] as unknown as Record<string, unknown>;
-		return [key, Object.fromEntries(fields.map((field) => [field, structuredClone(entry[field])]))] as const;
+		const whole = fields === WHOLE;
+		const names = whole ? [...new Set([...fields, ...Object.keys(entry)])] : fields;
+		// Missing fields are written as null: the backup is JSON, which drops undefined, and a field set later (a
+		// favourite, a reading) must still count as a change.
+		const out: Record<string, unknown> = Object.fromEntries(names.map((field) => [field, structuredClone(entry[field]) ?? null]));
+		if (whole) out[WHOLE_MARK] = true;
+		return [key, out] as const;
 	});
 	const record = (store: Record<string, Entry>, t: { added: string[]; changed: string[] }) => Object.fromEntries([
-		...pick(store, t.added, [...IMPORT_FIELDS, ...IDENTITY_FIELDS, ...REVIEW_FIELDS]),
+		...pick(store, t.added, WHOLE),
 		...pick(store, t.changed, [...IMPORT_FIELDS, ...IDENTITY_FIELDS]),
 	]);
 	return { en: record(english, touched.en), ja: record(japanese, touched.ja) };
@@ -382,9 +400,14 @@ export function llBackupUndoable(backup: LlBackup | null | undefined): backup is
 /** Fields an import can write on an entry that was already in the word list. */
 const IMPORT_FIELDS = ['translation', 'notes', 'examples', 'tags', 'createdAt', 'importedMeaning'] as const;
 /** Which card an entry is. */
-const IDENTITY_FIELDS = ['id', 'word'] as const;
+const IDENTITY_FIELDS = ['id', 'word', 'japaneseText', 'originalText', 'reading'] as const;
 /** What reviewing a card changes. */
 const REVIEW_FIELDS = ['reviewCount', 'lastReviewed', 'nextReview', 'difficulty', 'reviewHistory', 'isFavorite'] as const;
+/** Fields a person may set on a card after an import: with the card's own fields, the whole record of an added card. */
+const EDITABLE_FIELDS = ['phonetics', 'partOfSpeech', 'definitions', 'audioUrl', 'context', 'source'] as const;
+const WHOLE: readonly string[] = [...IMPORT_FIELDS, ...IDENTITY_FIELDS, ...REVIEW_FIELDS, ...EDITABLE_FIELDS];
+/** Marks a record of a whole card: any field it does not list, set since, is a change too. */
+const WHOLE_MARK = '__whole';
 
 /**
  * Undoes an import from its backup: entries it added are removed, entries it changed get their old
@@ -412,7 +435,8 @@ export function undoLlImport(
 		const now = entry as unknown as Record<string, unknown>;
 		// Older backups have no record: a card with any review on it is kept.
 		if (!was) return !wrote && !now.reviewCount && !now.lastReviewed;
-		return Object.keys(was).every((field) => same(now[field], was[field]));
+		const fields = was[WHOLE_MARK] ? [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((field) => field !== WHOLE_MARK) : Object.keys(was);
+		return fields.every((field) => same(now[field], was[field]));
 	};
 	// The same card the import changed, not one made since under the same word (deleted and added again).
 	const sameCard = (lang: 'en' | 'ja', key: string, entry: Entry) => {

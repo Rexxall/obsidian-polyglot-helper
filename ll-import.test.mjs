@@ -421,3 +421,40 @@ test('Language Learner settings that are not an object, or name no database, sto
   for (const bad of ['null', '[]', '{"db_name":17}', '17']) assert.equal(llSettingsBroken(bad), true, bad);
   for (const ok of ['{}', '{"db_name":"WordDB2"}', null]) assert.equal(llSettingsBroken(ok), false, String(ok));
 });
+
+// 2026-12-11 Gemini re-review round 2
+test('the backup is written before the word list changes: a failed backup leaves it exactly as it was', async () => {
+  const en = { other: { id: 'o', word: 'other', translation: '别的', createdAt: 1, reviewCount: 1, difficulty: 1, reviewHistory: [] } }, ja = {};
+  let seen;
+  await assert.rejects(applyLlImport(words(), en, ja, async () => { seen = Object.keys(en).length; throw new Error('disk full'); }, NOW));
+  assert.equal(seen, 1, 'nothing was in the live list while the backup was written');
+  assert.deepEqual(Object.keys(en), ['other']);
+});
+
+test('a card the import would write, changed while the backup is written, stops the import with nothing applied', async () => {
+  const en = {}, ja = {};
+  await assert.rejects(applyLlImport(words(), en, ja, async () => {
+    en.bank = { id: 'mine', word: 'bank', translation: '我的', createdAt: 2, reviewCount: 0, difficulty: 1, reviewHistory: [] };
+  }, NOW), /changed while importing/);
+  assert.equal(en.bank.translation, '我的');
+  assert.ok(!en.deliberate, 'nothing of the import went in');
+});
+
+test('a new card made a favourite, or a Japanese card given its reading, stays on undo', async () => {
+  const en = {}, ja = {};
+  let backup;
+  await applyLlImport(words(), en, ja, async (b) => { backup = JSON.parse(JSON.stringify(b)); }, NOW);
+  en.bank.isFavorite = true;
+  const jaKey = Object.keys(ja)[0];
+  ja[jaKey].reading = 'まちあわせ';
+  const undone = undoLlImport(backup, en, ja);
+  assert.ok(en.bank, 'favourite: kept');
+  assert.ok(ja[jaKey], 'reading added: kept');
+  assert.ok(!en.deliberate, 'an untouched card still goes');
+  assert.ok(undone.removed >= 1);
+});
+
+test('a failed save takes back from the count only the words it took back', () => {
+  const main = fs.readFileSync(path.join(import.meta.dirname, 'src/main.ts'), 'utf8');
+  assert.match(main, /totalWords - Math\.min\(counted, undone\.removed\)\)/);
+});

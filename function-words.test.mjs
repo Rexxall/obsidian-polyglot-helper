@@ -51,3 +51,17 @@ test('auto-add takes the first word\'s own meaning in a batch, and never a secti
   const dictOnly = '## apple\n\n> [!info] 核心释义\n**核心释义**\n- an edible fruit\n苹果树的果实\n';
   assert.equal(autoAddMeaning(dictOnly, false), '苹果树的果实');
 });
+
+// 2026-12-11 Gemini re-review round 2
+test('auto-add never saves a link text, another word\'s meaning, a part of speech or the word itself', () => {
+  const { autoAddMeaning, autoAddJapaneseMeaning } = load('src/function-words.ts');
+  const dictOnly = '## apple\n\n> [!info] 核心释义\n> - **视觉助记**: [查看图片](https://dict.youdao.com/x)\n> - 苹果；苹果树\n';
+  assert.equal(autoAddMeaning(dictOnly, false, 'apple'), '苹果；苹果树', 'not 查看图片');
+  assert.equal(autoAddMeaning('## pear - 梨\n\n> [!info] 核心释义\n', false, 'apple', true), '', 'the first word failed: not pear\'s meaning');
+  assert.equal(autoAddMeaning('## run - 跑\n', false, 'running'), '跑', 'one word looked up: its entry, whatever its heading');
+  assert.equal(autoAddMeaning('## apple - 苹果\n\n## pear - 梨\n', false, 'pear'), '梨');
+  assert.equal(autoAddJapaneseMeaning('## 食べる\n> [!info] Parsing\n> - Part of speech: verb / <ruby>動詞<rt>どうし</rt></ruby>\n> - Meaning: to eat\n', '食べる', true), '', 'English explanations: nothing guessed');
+  assert.equal(autoAddJapaneseMeaning('## 学校\n> 学校生活\n> 明日、学校へ行く\n', '学校', false), '', 'not a longer word made from it, not a Japanese sentence');
+  assert.equal(autoAddJapaneseMeaning('## 学校\n> [!success] 翻译结果\n> - **敬语型:** <ruby>学校<rt>がっこう</rt></ruby>\n', '学校', false), '', 'not a section name');
+  assert.equal(autoAddJapaneseMeaning('**中文翻译:** 学校\n', '学校', false), '学校', 'the labelled line wins');
+});

@@ -54,7 +54,7 @@ import { applyLlImport, llBackupUndoable, llIncoming, LL_BACKUP_PREFIX, sortLlBa
 import { fire } from './shared/fire';
 import { errorMessage } from './shared/errors';
 import { tr } from './shared/i18n';
-import { autoAddEnglishWord, autoAddMeaning } from './function-words';
+import { autoAddEnglishWord, autoAddJapaneseMeaning, autoAddMeaning } from './function-words';
 // --- Interfaces and Defaults ---
 const DEFAULT_SETTINGS: PolyglotHelperSettings = {
 	// General Settings
@@ -1134,7 +1134,7 @@ export default class PolyglotHelper extends Plugin {
 			const partOfSpeech = posMatch ? posMatch[1].trim() : '';
 
 			// The entry's own meaning line; never a section title of an English entry.
-			const translation = autoAddMeaning(result, entryLanguage(this.settings) === 'en');
+			const translation = autoAddMeaning(result, entryLanguage(this.settings) === 'en', word, query.trim().split(/\s+/).length > 1);
 
 			// 提取定义
 			const definitions: string[] = [];
@@ -1188,14 +1188,8 @@ export default class PolyglotHelper extends Plugin {
 			const reading = readingMatch ? readingMatch[1].trim() : '';
 
 			// 提取翻译
-			const translationMatch = result.match(/\*\*中文翻译[：:]\*\*\s*([^\n]+)/);
-			let translation = translationMatch ? translationMatch[1].trim() : '';
-
-			// 如果没有找到标准格式，尝试其他模式；但不能把词头本身（学校）当释义
-			if (!translation) {
-				const altMatch = result.replace(/^##.*$/m, '').match(/[一-龥]{2,}[、，；：。！？]*[一-龥]*/);
-				translation = altMatch && !japaneseText.includes(altMatch[0]) ? altMatch[0] : '';
-			}
+			// The 中文翻译 line, else plain Chinese that is not the word itself; never a part of speech or a section name.
+			const translation = autoAddJapaneseMeaning(result, japaneseText, entryLanguage(this.settings) === 'en');
 
 			// 提取例句
 			const examples: string[] = [];
@@ -2018,10 +2012,11 @@ Input text: "${inputText}"`,
 		try {
 			await this.saveSettings();
 		} catch (error) {
-			// Only what this import wrote goes back: words added or reviewed meanwhile stay. Its backup goes too, so
-			// "Undo last import" still means the last import that was saved, and Import really imports again.
-			undoLlImport(result.backup, this.settings.englishVocabItems, this.settings.japaneseVocabItems);
-			this.settings.learningStats.totalWords = Math.max(0, this.settings.learningStats.totalWords - counted);
+			// Only what this import wrote goes back: words added or reviewed meanwhile stay, and only the words taken
+			// back leave the count. Its backup goes too, so "Undo last import" still means the last import that was
+			// saved, and Import really imports again.
+			const undone = undoLlImport(result.backup, this.settings.englishVocabItems, this.settings.japaneseVocabItems);
+			this.settings.learningStats.totalWords = Math.max(0, this.settings.learningStats.totalWords - Math.min(counted, undone.removed));
 			if (backupPath) await this.app.vault.adapter.remove(backupPath).catch(() => undefined);
 			throw error;
 		}

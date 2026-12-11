@@ -801,7 +801,7 @@ export class PolyglotHelperView extends ItemView {
                                 const { original, colloquial, markdown } = resultObj;
 
                                 // 生成标题
-                                const kihonkeiMatch = markdown.match(/> - \*\*基本形:\*\* (.*)/);
+                                const kihonkeiMatch = markdown.match(/> - \*\*(?:基本形|Dictionary form):\*\* (.*)/);
                                 let titlePart = kihonkeiMatch ? kihonkeiMatch[1].trim() : null;
                                 if (!titlePart) {
                                     const colloquialBoldMatch = colloquial.match(/\*\*(.*?)\*\*/);

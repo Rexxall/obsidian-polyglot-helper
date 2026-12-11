@@ -166,9 +166,21 @@ test('moving the old word list counts its new cards in the statistics', async ()
 test('replace goes where the selected text is now, never over other writing', () => {
   const utils = load('src/utils.ts', obsidianStub(async () => ({})));
   const sel = { from: { line: 0, ch: 0 }, to: { line: 0, ch: 4 }, text: 'bank' };
-  const now = 'KEEP\nbank\nbank river';
-  const out = utils.replaceSelectionInText(now, sel, 'BANK');
-  assert.equal(out, 'KEEP\nBANK\nbank river');
+  assert.equal(utils.replaceSelectionInText('KEEP\nbank\nriver', sel, 'BANK'), 'KEEP\nBANK\nriver', 'there once: replaced where it is now');
+  assert.equal(utils.replaceSelectionInText('KEEP\nbank\nbank river', sel, 'BANK'), 'KEEP\nbank\nbank river\n\nBANK\n', 'there twice: which one cannot be told, so it goes at the end');
   assert.equal(utils.replaceSelectionInText('bank', sel, 'BANK'), 'BANK', 'unchanged note: as before');
   assert.match(utils.replaceSelectionInText('nothing here', sel, 'BANK'), /^nothing here\n\nBANK\n$/, 'gone: added at the end');
+});
+
+// 2026-12-11 Gemini re-review round 2
+test('replace never cuts into another word or runs past a line that was split', async () => {
+  const fs = await import('node:fs');
+  const utils = load('src/utils.ts', obsidianStub(async () => ({})));
+  const car = { from: { line: 0, ch: 0 }, to: { line: 0, ch: 3 }, text: 'car' };
+  assert.equal(utils.replaceSelectionInText('My card is here.\ncar', car, 'CAR'), 'My card is here.\nCAR', 'not inside "card"');
+  assert.equal(utils.replaceSelectionInText('I carried a box.\n\n', { ...car, from: { line: 2, ch: 0 }, to: { line: 2, ch: 3 } }, 'CAR'), 'I carried a box.\n\nCAR\n', 'deleted: at the end, "carried" untouched');
+  const split = utils.replaceSelectionInText('01234\n5678bank', { from: { line: 0, ch: 10 }, to: { line: 0, ch: 14 }, text: 'bank' }, 'BANK');
+  assert.equal(split, '01234\n5678bank\n\nBANK\n', 'a position past the end of its line is not used');
+  const src = fs.readFileSync(path.join(import.meta.dirname, 'src/utils.ts'), 'utf8');
+  assert.match(src, /const at = locateSelection\(editor\.getValue\(\), selection\);/, 'the open editor follows the same rule');
 });

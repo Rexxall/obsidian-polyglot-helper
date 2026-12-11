@@ -497,7 +497,11 @@ export async function handleOutput(
 
                 if (markdownLeaf && selection) {
                     const view = markdownLeaf.view as MarkdownView;
-                    view.editor.replaceRange(finalResult, selection.from, selection.to);
+                    const editor = view.editor;
+                    // The note may have changed while the lookup ran: the same rule as for a closed note.
+                    const at = locateSelection(editor.getValue(), selection);
+                    if (at) editor.replaceRange(finalResult, editor.offsetToPos(at.start), editor.offsetToPos(at.end));
+                    else editor.replaceRange(`\n\n${finalResult}\n`, editor.offsetToPos(editor.getValue().length));
                     new Notice(tr(`结果已在文件 ${file.name} 中替换。`, `Replaced in ${file.name}.`));
                 } else {
                     // 如果不是Markdown文件或没有选区，直接追加到文件
@@ -563,35 +567,42 @@ export async function handleOutput(
 // clearCache函数已移除，现在在main.ts中直接实现
 
 /**
- * Replace the text between two editor positions. The tail after the selection comes from
- * the selection's last line, so multi-line selections no longer lose or duplicate text.
- * With the selected text given, the note may have changed while the lookup ran (a line typed above it): the
- * replacement goes where that text is now, the occurrence nearest the old place, and at the end of the note
- * when it is gone, so other writing is never overwritten.
+ * Where the selected text is now, as offsets into the note, or null when that cannot be told for sure. The note may
+ * have changed while the lookup ran: the old place is used when the same text is still there; otherwise the text
+ * must appear exactly once as a whole word (not inside "card" for "car"). Without the selected text the old place is
+ * taken as it is.
+ */
+export function locateSelection(
+    content: string,
+    selection: { from: { line: number; ch: number }; to: { line: number; ch: number }; text?: string }
+): { start: number; end: number } | null {
+    const lines = content.split('\n');
+    const inside = (pos: { line: number; ch: number }) => pos.line >= 0 && pos.line < lines.length && pos.ch >= 0 && pos.ch <= lines[pos.line].length;
+    const offset = (pos: { line: number; ch: number }) => lines.slice(0, pos.line).reduce((sum, line) => sum + line.length + 1, 0) + pos.ch;
+    const text = selection.text;
+    if (inside(selection.from) && inside(selection.to)) {
+        const start = offset(selection.from);
+        const end = offset(selection.to);
+        if (text === undefined || content.slice(start, end) === text) return { start, end };
+    }
+    if (!text) return null;
+    const word = /[\p{L}\p{N}_]/u;
+    const whole = (at: number) => (!word.test(text[0]) || !word.test(content[at - 1] ?? '')) && (!word.test(text[text.length - 1]) || !word.test(content[at + text.length] ?? ''));
+    const hits: number[] = [];
+    for (let at = content.indexOf(text); at !== -1; at = content.indexOf(text, at + 1)) if (whole(at)) hits.push(at);
+    return hits.length === 1 ? { start: hits[0], end: hits[0] + text.length } : null;
+}
+
+/**
+ * Replace the selected text with the result. When it can no longer be found for sure (deleted, or there twice), the
+ * result goes at the end of the note instead, so other writing is never overwritten.
  */
 export function replaceSelectionInText(
     content: string,
     selection: { from: { line: number; ch: number }; to: { line: number; ch: number }; text?: string },
     replacement: string
 ): string {
-    const lines = content.split('\n');
-    const offset = (pos: { line: number; ch: number }) => lines.slice(0, pos.line).reduce((sum, line) => sum + line.length + 1, 0) + pos.ch;
-    const start = offset(selection.from);
-    const end = offset(selection.to);
-    const text = selection.text;
-    if (text !== undefined && content.slice(start, end) !== text) {
-        let best = -1;
-        for (let at = text ? content.indexOf(text) : -1; at !== -1; at = content.indexOf(text, at + 1)) {
-            if (best === -1 || Math.abs(at - start) < Math.abs(best - start)) best = at;
-        }
-        if (best === -1) return `${content.replace(/\n*$/, '')}\n\n${replacement}\n`;
-        return content.slice(0, best) + replacement + content.slice(best + text.length);
-    }
-    const before = (lines[selection.from.line] ?? '').substring(0, selection.from.ch);
-    const after = (lines[selection.to.line] ?? '').substring(selection.to.ch);
-    return [
-        ...lines.slice(0, selection.from.line),
-        before + replacement + after,
-        ...lines.slice(selection.to.line + 1)
-    ].join('\n');
+    const at = locateSelection(content, selection);
+    if (!at) return `${content.replace(/\n*$/, '')}\n\n${replacement}\n`;
+    return content.slice(0, at.start) + replacement + content.slice(at.end);
 }
