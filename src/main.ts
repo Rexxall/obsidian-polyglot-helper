@@ -27,7 +27,7 @@ import { Logger } from './shared/Logger';
 import { EncryptedSettings } from './shared/EncryptedSettings';
 import { KEY_FIELDS, LEGACY_KEY_FIELDS, bindKeys, moveKeysToStorage } from './secrets';
 import { JapaneseProcessor } from './japanese-processor';
-import { handlePriorityOutput, addQueryToHistory, setNoteCssClass } from './utils';
+import { captureSelection, handlePriorityOutput, addQueryToHistory, setNoteCssClass, type QuerySelection } from './utils';
 import { PolyglotHelperView, POLYGLOT_HELPER_VIEW_TYPE } from './view';
 import { PolyglotSettingTab } from './settings';
 import { entryCacheKey, getFromCache, saveToCache } from './cache';
@@ -314,7 +314,7 @@ export default class PolyglotHelper extends Plugin {
 			editorCallback: (editor: Editor, view: MarkdownView) => {
 				const query = editor.getSelection()?.trim();
 				if (query) {
-					void this.processEnglish(query, this.settings.forceRefresh, view.file, { from: editor.getCursor('from'), to: editor.getCursor('to'), text: editor.getSelection() });
+					void this.processEnglish(query, this.settings.forceRefresh, view.file, captureSelection(editor));
 				} else {
 					new Notice(tr("请先选中文本。", "Select some text first."));
 				}
@@ -327,7 +327,7 @@ export default class PolyglotHelper extends Plugin {
 			editorCallback: (editor: Editor, view: MarkdownView) => {
 				const query = editor.getSelection()?.trim();
 				if (query) {
-					void this.processJapanese(query, this.settings.forceRefresh, view.file, { from: editor.getCursor('from'), to: editor.getCursor('to'), text: editor.getSelection() });
+					void this.processJapanese(query, this.settings.forceRefresh, view.file, captureSelection(editor));
 				} else {
 					new Notice(tr("请先选中文本。", "Select some text first."));
 				}
@@ -683,7 +683,7 @@ export default class PolyglotHelper extends Plugin {
 
 	// 统一面板功能已移除
 
-	async processEnglish(query: string, force: boolean, file: TFile | null, selection?: { from: { line: number, ch: number }, to: { line: number, ch: number }, text?: string }, opts: ProcessOptions = {}): Promise<ProcessOutcome> {
+	async processEnglish(query: string, force: boolean, file: TFile | null, selection?: QuerySelection, opts: ProcessOptions = {}): Promise<ProcessOutcome> {
 		try {
 			if (!this.manifest.dir) {
 				new Notice(tr("致命错误：找不到插件目录。", "Fatal error: plugin folder not found."));
@@ -733,7 +733,7 @@ export default class PolyglotHelper extends Plugin {
 		}
 	}
 
-	async processJapanese(query: string, force: boolean, file: TFile | null, selection?: { from: { line: number, ch: number }, to: { line: number, ch: number }, text?: string }, opts: ProcessOptions = {}): Promise<ProcessOutcome> {
+	async processJapanese(query: string, force: boolean, file: TFile | null, selection?: QuerySelection, opts: ProcessOptions = {}): Promise<ProcessOutcome> {
 		if (!this.manifest.dir) {
 			this.logger.error("插件目录未定义，无法处理日语。");
 			new Notice(tr("致命错误：插件目录未找到。", "Fatal error: plugin folder not found."));
@@ -1994,40 +1994,73 @@ Input text: "${inputText}"`,
 		this.app.workspace.trigger('polyglot-settings-change');
 	}
 
+	// Keep the name check and write together so overlapping imports never own the same backup.
+	private llBackupWrite = Promise.resolve();
+
+	private async prunePendingLlBackups(current: string) {
+		const dir = this.manifest.dir;
+		if (!dir) return;
+		const adapter = this.app.vault.adapter;
+		const prefix = `${dir}/${LL_BACKUP_PREFIX}`;
+		const cutoff = Date.now() - 7 * 86_400_000;
+		// A cleanup error must not turn a saved import into a failure.
+		const listing = await adapter.list(dir).catch(() => null);
+		for (const path of listing?.files ?? []) {
+			if (path === current || !path.startsWith(prefix)) continue;
+			if (!/^\d{4}-\d{2}-\d{2}(?:-\d+)?-pending\.json$/.test(path.slice(prefix.length))) continue;
+			const stat = await adapter.stat(path).catch(() => null);
+			if (stat?.type === 'file' && stat.mtime > 0 && stat.mtime < cutoff) {
+				await adapter.remove(path).catch(() => undefined);
+			}
+		}
+	}
+
 	/**
 	 * Merges words read from Language Learner into the word list (settings page, button only; never runs
 	 * by itself). With nothing to import, nothing is written. Otherwise the word list is backed up to the
 	 * plugin folder first, with a record of what the import added and changed for undo; Language Learner's
 	 * data is only read.
 	 */
-	async importLanguageLearnerWords(words: LlWord[], options: LlImportOptions = {}): Promise<LlImportResult> {
+	async importLanguageLearnerWords(words: LlWord[], options: LlImportOptions = {}): Promise<LlImportResult & { pendingBackup?: string }> {
 		let backupPath = '';
-		// An import stopped after its backup was written (a word changed meanwhile) leaves no backup behind: it would
-		// hide the last import that did happen from "Undo last import".
-		const dropBackup = async () => { if (backupPath) await this.app.vault.adapter.remove(backupPath).catch(() => undefined); backupPath = ''; };
+		// Only a saved import gets a name recognized by "Undo last import".
+		const pending = (path: string) => path.replace(/\.json$/, '-pending.json');
+		const dropBackup = async () => { if (backupPath) await this.app.vault.adapter.remove(pending(backupPath)).catch(() => undefined); backupPath = ''; };
 		const result = await applyLlImport(words, this.settings.englishVocabItems, this.settings.japaneseVocabItems, async (backup) => {
 			const dir = this.manifest.dir;
 			if (!dir) return;
 			const adapter = this.app.vault.adapter;
-			const date = new Date().toISOString().slice(0, 10);
-			let path = `${dir}/${LL_BACKUP_PREFIX}${date}.json`;
-			for (let n = 2; await adapter.exists(path); n++) path = `${dir}/${LL_BACKUP_PREFIX}${date}-${n}.json`;
-			await adapter.write(path, JSON.stringify(backup, null, 2));
-			backupPath = path;
+			const write = this.llBackupWrite.then(async () => {
+				const date = new Date().toISOString().slice(0, 10);
+				let path = `${dir}/${LL_BACKUP_PREFIX}${date}.json`;
+				for (let n = 2; await adapter.exists(pending(path)) || await adapter.exists(path); n++) path = `${dir}/${LL_BACKUP_PREFIX}${date}-${n}.json`;
+				await adapter.write(pending(path), JSON.stringify(backup, null, 2));
+				backupPath = path;
+			});
+			this.llBackupWrite = write.catch(() => undefined);
+			await write;
 		}, Date.now(), options).catch(async (error: unknown) => { await dropBackup(); throw error; });
 		if (!llIncoming(result) || !result.backup) return result;
 		const counted = result.added + result.senses;
 		this.settings.learningStats.totalWords += counted;
 		try {
 			await this.saveSettings();
-		} catch (error) {
-			// Only what this import wrote goes back: words added or reviewed meanwhile stay, and only the words taken
-			// back leave the count. Its backup goes too, so "Undo last import" still means the last import that was
-			// saved, and Import really imports again.
+		} catch (error: unknown) {
+			// Another save may already have persisted the import. Keep its backup outside the undo list.
 			const undone = undoLlImport(result.backup, this.settings.englishVocabItems, this.settings.japaneseVocabItems);
 			this.settings.learningStats.totalWords = Math.max(0, this.settings.learningStats.totalWords - Math.min(counted, undone.removed));
-			if (backupPath) await this.app.vault.adapter.remove(backupPath).catch(() => undefined);
-			throw error;
+			if (!backupPath) throw error;
+			const reason = error && typeof error === 'object' && 'message' in error ? error.message : error;
+			const path = pending(backupPath);
+			throw new Error(`${errorMessage(reason)}\n${tr(`备份在 ${path}`, `Backup: ${path}`)}`);
+		}
+		if (backupPath) {
+			await this.prunePendingLlBackups(pending(backupPath));
+			try {
+				await this.app.vault.adapter.rename(pending(backupPath), backupPath);
+			} catch {
+				return { ...result, pendingBackup: pending(backupPath) };
+			}
 		}
 		return result;
 	}

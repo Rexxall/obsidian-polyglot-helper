@@ -988,7 +988,9 @@ export class PolyglotSettingTab extends PluginSettingTab {
 		cta.addEventListener('click', () => {
 			cta.disabled = true;
 			void this.plugin.importLanguageLearnerWords(words, { conflict: options.conflict, choices: { ...options.choices } }).then((result) => {
-				new Notice(tr(
+				if (result.pendingBackup) {
+					new Notice(tr(`导入已保存，但无法自动撤销。备份在 ${result.pendingBackup}。`, `Import saved, but undo is unavailable. Backup: ${result.pendingBackup}.`));
+				} else new Notice(tr(
 					`已导入：新增 ${result.added}，并入 ${result.merged}，新义项 ${result.senses}。可在这一行撤销。`,
 					`Imported: ${result.added} new, ${result.merged} merged, ${plural(result.senses, 'new meaning')}. You can undo it in this row.`,
 				));

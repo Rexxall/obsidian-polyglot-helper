@@ -1,4 +1,4 @@
-import { App, Notice, TFile } from 'obsidian';
+import { App, type Editor, type EditorPosition, Notice, TFile } from 'obsidian';
 import { PolyglotHelperSettings, HistoryItem } from './types';
 import { Logger } from './shared/Logger';
 import { MarkdownView } from 'obsidian';
@@ -327,7 +327,7 @@ export async function handlePriorityOutput(
     query: string,
     result: string,
     filePath: string,
-    selection?: { from: { line: number, ch: number }, to: { line: number, ch: number }, text?: string }
+    selection?: QuerySelection
 ): Promise<{
     destination: 'replace' | 'appendCurrent' | 'newFile' | 'sidebar' | 'fixedFile';
     filePath?: string;
@@ -377,9 +377,10 @@ export async function handlePriorityOutput(
             case 'replace':
                 if (file && selection) {
                     // 读和写放在同一步，查询期间的其他修改不会被整篇覆盖
-                    await app.vault.process(file, (content) =>
-                        replaceSelectionInText(content, selection, finalResult.trim())
-                    );
+                    if (!await processSelection(app, file, selection, finalResult.trim())) {
+                        app.workspace.trigger('polyglot-query-success', finalResult);
+                        return { destination: 'sidebar' };
+                    }
                     new Notice(tr(`已替换选中内容并保存到 ${file.name}`, `Replaced the selection and saved ${file.name}`));
                 }
                 return { destination: 'replace', filePath: file?.path, heading };
@@ -566,15 +567,42 @@ export async function handleOutput(
 
 // clearCache函数已移除，现在在main.ts中直接实现
 
-/**
- * Where the selected text is now, as offsets into the note, or null when that cannot be told for sure. The note may
- * have changed while the lookup ran: the old place is used when the same text is still there; otherwise the text
- * must appear exactly once as a whole word (not inside "card" for "car"). Without the selected text the old place is
- * taken as it is.
- */
+export interface QuerySelection {
+    from: EditorPosition;
+    to: EditorPosition;
+    text?: string;
+    count?: number;
+    nth?: number;
+}
+
+function isWholeWordAt(content: string, text: string, at: number): boolean {
+    const word = /[\p{L}\p{N}_]/u;
+    return (!word.test(text[0]) || !word.test(content[at - 1] ?? '')) &&
+        (!word.test(text[text.length - 1]) || !word.test(content[at + text.length] ?? ''));
+}
+
+function wholeWordOffsets(content: string, text: string): number[] {
+    if (!text) return [];
+    const hits: number[] = [];
+    for (let at = content.indexOf(text); at !== -1; at = content.indexOf(text, at + 1)) {
+        if (isWholeWordAt(content, text, at)) hits.push(at);
+    }
+    return hits;
+}
+
+export function captureSelection(editor: Editor): QuerySelection {
+    const from = editor.getCursor('from');
+    const to = editor.getCursor('to');
+    const text = editor.getSelection();
+    const hits = wholeWordOffsets(editor.getValue(), text);
+    // One-based. A selection inside another word has no whole-word match (nth = 0).
+    return { from, to, text, count: hits.length, nth: hits.indexOf(editor.posToOffset(from)) + 1 };
+}
+
+/** Prefer the original range. Older selections without counts require a unique whole-word match. */
 export function locateSelection(
     content: string,
-    selection: { from: { line: number; ch: number }; to: { line: number; ch: number }; text?: string }
+    selection: QuerySelection
 ): { start: number; end: number } | null {
     const lines = content.split('\n');
     const inside = (pos: { line: number; ch: number }) => pos.line >= 0 && pos.line < lines.length && pos.ch >= 0 && pos.ch <= lines[pos.line].length;
@@ -583,26 +611,49 @@ export function locateSelection(
     if (inside(selection.from) && inside(selection.to)) {
         const start = offset(selection.from);
         const end = offset(selection.to);
-        if (text === undefined || content.slice(start, end) === text) return { start, end };
+        if (text === undefined) return { start, end };
+        if (content.slice(start, end) === text && (!selection.nth || isWholeWordAt(content, text, start))) return { start, end };
     }
     if (!text) return null;
-    const word = /[\p{L}\p{N}_]/u;
-    const whole = (at: number) => (!word.test(text[0]) || !word.test(content[at - 1] ?? '')) && (!word.test(text[text.length - 1]) || !word.test(content[at + text.length] ?? ''));
-    const hits: number[] = [];
-    for (let at = content.indexOf(text); at !== -1; at = content.indexOf(text, at + 1)) if (whole(at)) hits.push(at);
-    return hits.length === 1 ? { start: hits[0], end: hits[0] + text.length } : null;
+    const hits = wholeWordOffsets(content, text);
+    const { count = 1, nth = 1 } = selection;
+    if (hits.length !== count || nth < 1 || nth > count) return null;
+    const start = hits[nth - 1];
+    return { start, end: start + text.length };
 }
 
-/**
- * Replace the selected text with the result. When it can no longer be found for sure (deleted, or there twice), the
- * result goes at the end of the note instead, so other writing is never overwritten.
- */
+function notifySelectionChanged() {
+    new Notice(tr('原选区已改变，未替换。请重新选择文本。', 'The original selection changed. Nothing was replaced. Select the text again.'));
+}
+
+async function processSelection(
+    app: App, file: TFile, selection: QuerySelection, result: string
+): Promise<boolean> {
+    // Abort the process callback before the vault writes even an unchanged file.
+    const changed = new Error('Selection changed');
+    try {
+        await app.vault.process(file, content => {
+            const at = locateSelection(content, selection);
+            if (!at) throw changed;
+            return replaceSelectionInText(content, selection, result, at);
+        });
+        return true;
+    } catch (error) {
+        if (error !== changed) throw error;
+        notifySelectionChanged();
+        return false;
+    }
+}
+
 export function replaceSelectionInText(
     content: string,
-    selection: { from: { line: number; ch: number }; to: { line: number; ch: number }; text?: string },
-    replacement: string
+    selection: QuerySelection,
+    replacement: string,
+    at = locateSelection(content, selection)
 ): string {
-    const at = locateSelection(content, selection);
-    if (!at) return `${content.replace(/\n*$/, '')}\n\n${replacement}\n`;
+    if (!at) {
+        if (selection.count !== undefined) return content;
+        return `${content.replace(/\n*$/, '')}\n\n${replacement}\n`;
+    }
     return content.slice(0, at.start) + replacement + content.slice(at.end);
 }
