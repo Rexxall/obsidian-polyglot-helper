@@ -22,15 +22,23 @@
 
 截图是英文界面。Obsidian 设为中文时，插件界面也是中文。
 
-遇到问题？[复制一段排查提示词](docs/troubleshooting.zh-CN.md) 给你的 AI 助手。
+## 其余内容
 
-## 让你的 AI agent 调用
+<details>
+<summary><b>让你的 AI agent 调用</b></summary>
 
 [`skills/polyglot-helper/`](skills/polyglot-helper/) 说明了 agent 可以调用的命令和读写的文件格式。
 把这个文件夹复制到 Claude Code 的 `~/.claude/skills/` 或 Codex 的 `~/.codex/skills/`。
 在 Obsidian 桌面版的「设置 → 通用」中启用命令行界面。
 
-## 其余内容
+</details>
+
+<details>
+<summary><b>遇到问题？</b></summary>
+
+遇到问题？[复制一段排查提示词](docs/troubleshooting.zh-CN.md) 给你的 AI 助手。
+
+</details>
 
 <details>
 <summary><b>第一次使用的完整步骤</b></summary>

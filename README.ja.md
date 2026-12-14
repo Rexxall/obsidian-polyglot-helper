@@ -20,15 +20,23 @@
 
 **動作環境** Obsidian <!-- DOCS-SYNC:START min -->1.11.4<!-- DOCS-SYNC:END --> 以降。<!-- DOCS-SYNC:START platform -->デスクトップとモバイルに対応<!-- DOCS-SYNC:END -->しています。**費用** プラグインと辞書は無料で、アカウントは不要です。詳しい単語情報、文中での意味、「Learn to say it」には自分の AI サービスを使います。OpenAI、Anthropic、Gemini、DeepSeek などの API キーなら、料金はそのサービスから従量で請求されます（単語の検索 1 回は短いリクエスト一つです）。パソコンでサインイン済みの Claude Code、Codex、Antigravity も使えます。
 
-うまく動かないときは、[AI アシスタントに貼る確認用プロンプト](docs/troubleshooting.ja.md)をどうぞ。
+## その他
 
-## AI エージェントから使う
+<details>
+<summary><b>AI エージェントから使う</b></summary>
 
 [`skills/polyglot-helper/`](skills/polyglot-helper/) に、エージェントから使えるコマンドとファイル形式をまとめています。
 このフォルダーを Claude Code の `~/.claude/skills/` または Codex の `~/.codex/skills/` にコピーしてください。
 Obsidian デスクトップ版の「設定 → 一般」でコマンドラインインターフェースを有効にしてください。
 
-## その他
+</details>
+
+<details>
+<summary><b>うまく動かないときは</b></summary>
+
+うまく動かないときは、[AI アシスタントに貼る確認用プロンプト](docs/troubleshooting.ja.md)をどうぞ。
+
+</details>
 
 <details>
 <summary><b>初回の使い方</b></summary>

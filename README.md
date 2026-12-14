@@ -20,15 +20,23 @@
 
 **Needs** Obsidian <!-- DOCS-SYNC:START min -->1.11.4<!-- DOCS-SYNC:END -->+, <!-- DOCS-SYNC:START platform -->desktop or mobile<!-- DOCS-SYNC:END -->. **Costs** nothing for the plugin and the dictionaries, no account. Full entries, the sentence meaning and Learn to say it use an AI service of your own: a key from OpenAI, Anthropic, Gemini, DeepSeek or another provider, billed by that provider (one lookup is a short request), or Claude Code, Codex or Antigravity already signed in on your computer.
 
-Something not working? [Copy a fix-it prompt](docs/troubleshooting.md) for your AI assistant.
+## Everything else
 
-## Use it from your AI agent
+<details>
+<summary><b>Use it from your AI agent</b></summary>
 
 [`skills/polyglot-helper/`](skills/polyglot-helper/) contains the commands and file formats your agent can use.
 Copy the folder into `~/.claude/skills/` for Claude Code or `~/.codex/skills/` for Codex.
 Enable **Settings → General → Command line interface** in Obsidian Desktop.
 
-## Everything else
+</details>
+
+<details>
+<summary><b>Something not working?</b></summary>
+
+Something not working? [Copy a fix-it prompt](docs/troubleshooting.md) for your AI assistant.
+
+</details>
 
 <details>
 <summary><b>First run, step by step</b></summary>
