@@ -234,14 +234,14 @@ export async function handleSpecificOutput(
     const finalResult = result + '\n\n\n';
 
     if (destination === 'sidebar') {
-        app.workspace.trigger('polyglot-query-success', finalResult);
+        app.workspace.trigger('polyglot-query-success', finalResult, query);
         new Notice(tr("结果已在语言助手侧栏显示。", "Shown in the Polyglot Helper side panel."));
         return;
     }
 
     // 对于新文件和固定文件模式，不需要当前文件路径
     if (!filePath && (destination === 'replace' || destination === 'appendCurrent')) {
-        app.workspace.trigger('polyglot-query-success', finalResult);
+        app.workspace.trigger('polyglot-query-success', finalResult, query);
         new Notice(tr("当前没有打开的文件，结果已在语言助手侧栏显示。\n提示：请打开一个文件，或在设置中更改输出位置。", "No file is open, so the result is shown in the side panel.\nOpen a file, or change the output location in settings."));
         return;
     }
@@ -314,7 +314,7 @@ export async function handleSpecificOutput(
         logger.error('输出处理失败', error);
         new Notice(tr(`输出失败: ${errorMessage(error)}`, `Output failed: ${errorMessage(error)}`));
         // 失败时回退到侧边栏
-        app.workspace.trigger('polyglot-query-success', finalResult);
+        app.workspace.trigger('polyglot-query-success', finalResult, query);
     }
 }
 
@@ -341,7 +341,7 @@ export async function handlePriorityOutput(
     const finalResult = result + '\n\n\n';
 
     if (destination === 'sidebar') {
-        app.workspace.trigger('polyglot-query-success', finalResult);
+        app.workspace.trigger('polyglot-query-success', finalResult, query);
         new Notice(tr("结果已在语言助手侧栏显示。", "Shown in the Polyglot Helper side panel."));
         return { destination: 'sidebar' };
     }
@@ -352,7 +352,7 @@ export async function handlePriorityOutput(
 
     // 对于新文件和固定文件模式，不需要当前文件路径
     if (!filePath && (destination === 'replace' || destination === 'appendCurrent')) {
-        app.workspace.trigger('polyglot-query-success', finalResult);
+        app.workspace.trigger('polyglot-query-success', finalResult, query);
         new Notice(tr("当前没有打开的文件，结果已在语言助手侧栏显示。\n提示：请打开一个文件，或在设置中更改输出位置。", "No file is open, so the result is shown in the side panel.\nOpen a file, or change the output location in settings."));
         return { destination: 'sidebar' };
     }
@@ -388,7 +388,7 @@ export async function handlePriorityOutput(
                             await leaf.setViewState({ type: POLYGLOT_HELPER_VIEW_TYPE, active: true });
                         }
                         await workspace.revealLeaf(leaf);
-                        app.workspace.trigger('polyglot-query-success', finalResult);
+                        app.workspace.trigger('polyglot-query-success', finalResult, query);
                         return { destination: 'sidebar' };
                     }
                     new Notice(tr(`已替换选中内容并保存到 ${file.name}`, `Replaced the selection and saved ${file.name}`));
@@ -448,7 +448,7 @@ export async function handlePriorityOutput(
         logger.error('优先级输出处理失败', error);
         new Notice(tr(`输出失败: ${errorMessage(error)}`, `Output failed: ${errorMessage(error)}`));
         // 失败时回退到侧边栏
-        app.workspace.trigger('polyglot-query-success', finalResult);
+        app.workspace.trigger('polyglot-query-success', finalResult, query);
         return { destination: 'sidebar' };
     }
     
@@ -469,14 +469,14 @@ export async function handleOutput(
     const finalResult = result + '\n\n\n';
 
     if (destination === 'sidebar') {
-        app.workspace.trigger('polyglot-query-success', finalResult);
+        app.workspace.trigger('polyglot-query-success', finalResult, query);
         new Notice(tr("结果已在语言助手侧栏显示。", "Shown in the Polyglot Helper side panel."));
         return;
     }
 
     // 对于新文件和固定文件模式，不需要当前文件路径
     if (!filePath && (destination === 'replace' || destination === 'appendCurrent')) {
-        app.workspace.trigger('polyglot-query-success', finalResult);
+        app.workspace.trigger('polyglot-query-success', finalResult, query);
         new Notice(tr("当前没有打开的文件，结果已在语言助手侧栏显示。\n提示：请打开一个文件，或在设置中更改输出位置。", "No file is open, so the result is shown in the side panel.\nOpen a file, or change the output location in settings."));
         return;
     }

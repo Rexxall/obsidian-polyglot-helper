@@ -321,7 +321,7 @@ export class PolyglotHelperView extends ItemView {
         );
         this.registerEvent(
             // @ts-ignore
-            this.app.workspace.on('polyglot-query-success', (result: unknown) => { if (typeof result === 'string') void this.renderResult(result); })
+            this.app.workspace.on('polyglot-query-success', (result: unknown, query: unknown) => { if (typeof result === 'string') void this.renderResult(result, false, undefined, typeof query === 'string' ? query : ''); })
         );
         this.registerEvent(
             this.app.workspace.on('active-leaf-change', () => {
@@ -358,7 +358,10 @@ export class PolyglotHelperView extends ItemView {
         if (which === 'learn') this.review?.renderHome();
     }
 
-    async renderResult(result: string, isHistory = false, historyItem?: HistoryItem) {
+    /** `query`：这个结果是查哪个词得来的；收词、找已存的词都靠它，不靠输入框里碰巧有什么。 */
+    async renderResult(result: string, isHistory = false, historyItem?: HistoryItem, query = '') {
+        if (query && query !== this.lastQuery?.text) this.lastQuery = { text: query, type: isJapaneseText(query) ? 'japanese' : 'english' };
+        else if (!query && !historyItem) this.lastQuery = null;
         this.displayContainer.empty();
         this.displayContainer.addClass('polyglot-results-active');
 
@@ -434,8 +437,7 @@ export class PolyglotHelperView extends ItemView {
         };
         setAdded(!!saved);
         add.addEventListener('click', fire(async (event: MouseEvent) => {
-            await this.addToVocabulary(result, historyItem, card, add.hasClass('is-done') ? event : undefined);
-            setAdded(true);
+            if (await this.addToVocabulary(result, historyItem, card, add.hasClass('is-done') ? event : undefined)) setAdded(true);
         }));
 
         if (card.pos.length || card.gloss) {
@@ -1432,7 +1434,7 @@ export class PolyglotHelperView extends ItemView {
         const addToVocabButton = actionsRow.createEl('button', { cls: 'polyglot-action-btn secondary' });
         setIcon(addToVocabButton, 'bookmark-plus');
         addToVocabButton.setAttribute('aria-label', tr('添加到词汇库', 'Add to word list'));
-        addToVocabButton.addEventListener('click', () => void this.addToVocabulary(result, historyItem));
+        addToVocabButton.addEventListener('click', fire(async () => { await this.addToVocabulary(result, historyItem); }));
 
         // 创建新笔记按钮
         const newNoteButton = actionsRow.createEl('button', { cls: 'polyglot-action-btn secondary' });
@@ -1510,16 +1512,16 @@ export class PolyglotHelperView extends ItemView {
     /**
      * 添加到词汇库
      */
-    /** `senseEvent`：词已经在生词本里时，在这里弹出“加到哪个义项／新义项”。 */
-    private async addToVocabulary(result: string, historyItem?: HistoryItem, card?: WordCard, senseEvent?: MouseEvent): Promise<void> {
-        const word = (historyItem?.query || this.lastQuery?.text || this.queryInput.getValue()).trim();
+    /** `senseEvent`：词已经在生词本里时，在这里弹出“加到哪个义项／新义项”。返回这个词现在是不是在生词本里。 */
+    private async addToVocabulary(result: string, historyItem?: HistoryItem, card?: WordCard, senseEvent?: MouseEvent): Promise<boolean> {
+        const word = (historyItem?.query || this.lastQuery?.text || card?.headword || '').trim();
         if (!word) {
             new Notice(tr('无法确定要添加的词汇', 'Cannot tell which word to add'));
-            return;
+            return false;
         }
         const japanese = historyItem
             ? historyItem.type === 'japanese' || historyItem.type === 'quick_to_japanese'
-            : this.lastQuery?.type === 'japanese';
+            : this.lastQuery ? this.lastQuery.type === 'japanese' : isJapaneseText(word);
 
         // Same store as the lookup popover and the review page.
         const settings = this.plugin.settings;
@@ -1551,12 +1553,13 @@ export class PolyglotHelperView extends ItemView {
         const base = japanese ? `${word}_${word}` : englishWord;
         if (senseEvent && store[base] && spelledAs(store[base], base)) {
             showSenseMenu(senseEvent, store, base, [firstMeaning, ...senses], (target, meaning) => void save(meaning, target));
-            return;
+            return true;
         }
         await save(firstMeaning);
         new Notice(firstWord
             ? FIRST_WORD_NOTICE()
             : tr(`已把 "${card?.headword || word}" 加入生词本`, `Added "${card?.headword || word}" to the word list`));
+        return true;
     }
 
     /**

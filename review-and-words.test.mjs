@@ -140,3 +140,30 @@ test('a word renamed by an earlier version does not swallow its old spelling', a
   // Editing only the meaning moves nothing.
   assert.equal(await t.editEntry('ja', settings.japaneseVocabItems['犬_犬'], { foreign: '犬', native: '小狗' }), '犬_犬');
 });
+
+function view(settings, t) {
+  const v = Object.create(PolyglotHelperView.prototype);
+  Object.assign(v, { plugin: { settings, learningTracker: t }, lastQuery: null, queryInput: { getValue: () => 'something typed' }, collectionContext: () => ({ note: '', examples: [] }) });
+  return v;
+}
+
+test('saving from a full entry saves the word of that entry, and says no when there is none', async () => {
+  const { settings, t } = setup();
+  const v = view(settings, t);
+  const card = { headword: 'bank', gloss: '银行', phonetic: '', pos: [], sections: [] };
+  assert.equal(await v.addToVocabulary('## bank', undefined, card), true);
+  assert.deepEqual(Object.keys(settings.englishVocabItems), ['bank']);
+  assert.equal(await v.addToVocabulary('no heading'), false);
+  assert.deepEqual(Object.keys(settings.englishVocabItems), ['bank']);
+});
+
+test('the full entry opened from the word card is saved under the word looked up, not the last search', async () => {
+  const { settings, t } = setup();
+  const v = view(settings, t);
+  v.lastQuery = { text: 'river', type: 'english' };
+  // The rest of renderResult needs a DOM; the query is taken before it is touched.
+  await v.renderResult('## 猫', false, undefined, '猫').catch(() => {});
+  assert.deepEqual(plain(v.lastQuery), { text: '猫', type: 'japanese' });
+  assert.equal(await v.addToVocabulary('- 动物'), true);
+  assert.deepEqual(Object.keys(settings.japaneseVocabItems), ['猫_猫']);
+});
