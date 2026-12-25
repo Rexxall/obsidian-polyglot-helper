@@ -170,12 +170,15 @@ test('a repeated word is replaced only at the original selection', () => {
     getSelection: () => 'car',
     getCursor: which => ({ line: 1, ch: which === 'from' ? 0 : 3 }),
     posToOffset: pos => note.indexOf('\n') + 1 + pos.ch,
+    getLine: line => note.split('\n')[line],
   });
   assert.equal(selection.count, 3);
   assert.equal(selection.nth, 2);
   assert.equal(utils.replaceSelectionInText('KEEP\n' + note, selection, 'CAR'), 'KEEP\n' + note);
   assert.equal(utils.locateSelection('KEEP\n' + note + ' car', selection), null);
-  assert.equal(utils.replaceSelectionInText(note + ' car', selection, 'CAR'), 'card car\nCAR car car');
+  assert.equal(utils.replaceSelectionInText('card car!\ncar car', selection, 'CAR'), 'card car!\nCAR car');
+  // The word's own line changed while waiting: which copy was meant is no longer sure.
+  assert.equal(utils.replaceSelectionInText(note + ' car', selection, 'CAR'), note + ' car');
 });
 
 test('deleted selection leaves the other whole word alone and shows a notice', async () => {
@@ -419,6 +422,7 @@ test('reordered paragraphs never redirect a moved selection to another occurrenc
     getSelection: () => 'car',
     getCursor: which => ({ line: 0, ch: which === 'from' ? 2 : 5 }),
     posToOffset: pos => pos.ch,
+    getLine: () => 'A car',
   });
   const changed = 'Title\nB car\nA car';
   assert.equal(utils.replaceSelectionInText(changed, selection, 'CAR'), changed);
@@ -578,4 +582,28 @@ test('a stale undo button cannot undo an earlier import after a failed backup re
   await run('river');
   await plugin.undoLanguageLearnerImport(previous.path, previous.backup);
   assert.deepEqual(Object.keys(plugin.settings.englishVocabItems), ['bank', 'river']);
+});
+
+test('swapped paragraphs that put another copy of the word in the same place are left alone', () => {
+  const utils = load('src/utils.ts', obsidianStub());
+  const selection = utils.captureSelection({
+    getValue: () => 'A car\nB car',
+    getSelection: () => 'car',
+    getCursor: which => ({ line: 0, ch: which === 'from' ? 2 : 5 }),
+    posToOffset: pos => pos.ch,
+    getLine: () => 'A car',
+  });
+  assert.equal(utils.replaceSelectionInText('B car\nA car', selection, 'CAR'), 'B car\nA car');
+  assert.equal(utils.replaceSelectionInText('A car\nB car!', selection, 'CAR'), 'A CAR\nB car!');
+});
+
+test('several Japanese lines that all fail are reported as a failure, not as done', async () => {
+  const obsidian = obsidianStub();
+  const notices = [];
+  obsidian.Notice = class { constructor(message) { notices.push(message); } hide() {} setMessage() {} };
+  const ai = load('ai-entry.test-only.mjs', obsidian);
+  const processor = new ai.JapaneseProcessor({}, ai.freshDefaultSettings(), logger, 'plugins/polyglot-helper');
+  processor.runSingleLineJapaneseProcess = async () => null;
+  assert.equal(await processor.runMultiLineJapaneseProcess(['猫', '犬'], true), null);
+  assert.ok(notices.some(message => /None of the 2 lines|2 行都没有/.test(message)));
 });

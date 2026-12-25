@@ -104,7 +104,7 @@ export class JapaneseProcessor {
         return this.audioCacheManager.getCacheStats();
     }
 
-    async runJapaneseProcess(query: string, force: boolean, apiConfig?: ApiConfig, saveSettings?: () => Promise<void>, currentFilePath?: string): Promise<{ original: string; colloquial: string; markdown: string } | null> {
+    async runJapaneseProcess(query: string, force: boolean, apiConfig?: ApiConfig, saveSettings?: () => Promise<void>, currentFilePath?: string): Promise<{ original: string; colloquial: string; markdown: string; batch?: true } | null> {
         const sentence = query;
         if (!sentence) {
             new Notice(tr("查询内容为空。", "Nothing to look up."));
@@ -167,8 +167,9 @@ export class JapaneseProcessor {
     /**
      * 处理多行日语输入，按每行单独处理并显示进度
      */
-    private async runMultiLineJapaneseProcess(lines: string[], force: boolean, apiConfig?: ApiConfig, saveSettings?: () => Promise<void>, currentFilePath?: string): Promise<{ original: string; colloquial: string; markdown: string } | null> {
+    private async runMultiLineJapaneseProcess(lines: string[], force: boolean, apiConfig?: ApiConfig, saveSettings?: () => Promise<void>, currentFilePath?: string): Promise<{ original: string; colloquial: string; markdown: string; batch?: true } | null> {
         const total = lines.length;
+        let done = 0;
         
         // 创建进度通知
         const progressNotice = new Notice(tr(`正在处理 ${total} 个日语单词/短语... (0/${total})`, `Processing ${total} Japanese words or phrases... (0/${total})`), 0);
@@ -184,6 +185,7 @@ export class JapaneseProcessor {
                 const singleResult = await this.runSingleLineJapaneseProcess(line, force, apiConfig);
                 
                 if (singleResult) {
+                    done++;
                     // 立即输出到设置好的位置，并添加到查询历史
                     await this.outputSingleResultWithHistory(singleResult, line, saveSettings, currentFilePath);
                 } else {
@@ -210,13 +212,19 @@ export class JapaneseProcessor {
             }
             
             progressNotice.hide();
-            new Notice(tr(`已完成 ${total} 个日语单词/短语的处理`, `Processed ${total} Japanese words or phrases`));
+            if (done === 0) {
+                new Notice(tr(`${total} 行都没有分析成功，笔记没有改动。`, `None of the ${total} lines could be analysed. The note was not changed.`));
+                return null;
+            }
+            new Notice(done === total ? tr(`已完成 ${total} 个日语单词/短语的处理`, `Processed ${total} Japanese words or phrases`)
+                : tr(`${total} 行里完成了 ${done} 行，其余没有分析成功。`, `Processed ${done} of ${total} lines; the rest could not be analysed.`));
             
             // 不返回合并结果，因为每个结果都已经单独输出了
             return {
+                batch: true,
                 original: lines.join('\n'),
                 colloquial: '',
-                markdown: tr(`已处理 ${total} 个日语单词/短语，每个结果都已单独输出。`, `Processed ${total} Japanese words or phrases; each result was written separately.`)
+                markdown: tr(`已处理 ${done} 个日语单词/短语，每个结果都已单独输出。`, `Processed ${done} Japanese words or phrases; each result was written separately.`)
             };
             
         } catch (error) {

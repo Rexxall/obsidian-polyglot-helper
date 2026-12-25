@@ -751,7 +751,7 @@ export default class PolyglotHelper extends Plugin {
 				const { original, colloquial, markdown } = resultObj;
 				
 				// 检查是否是批量处理的结果（批量处理时每个单词/短语都已经单独处理了）
-				if (markdown.includes('已处理') && markdown.includes('个日语单词/短语')) {
+				if (resultObj.batch) {
 					// 批量处理完成，不需要再输出或添加查询历史
 					return { status: 'done' };
 				}

@@ -583,6 +583,8 @@ export interface QuerySelection {
     text?: string;
     count?: number;
     nth?: number;
+    /** The first line of the selection as it was, to tell repeated words apart. */
+    line?: string;
 }
 
 function isWholeWordAt(content: string, text: string, at: number): boolean {
@@ -606,7 +608,7 @@ export function captureSelection(editor: Editor): QuerySelection {
     const text = editor.getSelection();
     const hits = wholeWordOffsets(editor.getValue(), text);
     // One-based. A selection inside another word has no whole-word match (nth = 0).
-    return { from, to, text, count: hits.length, nth: hits.indexOf(editor.posToOffset(from)) + 1 };
+    return { from, to, text, count: hits.length, nth: hits.indexOf(editor.posToOffset(from)) + 1, line: editor.getLine(from.line) };
 }
 
 /** After a move, the order of repeated words can change even when the count stays the same. */
@@ -622,7 +624,9 @@ export function locateSelection(
         const start = offset(selection.from);
         const end = offset(selection.to);
         if (text === undefined) return { start, end };
-        if (content.slice(start, end) === text && (!selection.nth || isWholeWordAt(content, text, start))) return { start, end };
+        // Paragraphs swapped while waiting can put another copy of the word at the same place.
+        const moved = (selection.count ?? 1) > 1 && selection.line !== undefined && lines[selection.from.line] !== selection.line;
+        if (!moved && content.slice(start, end) === text && (!selection.nth || isWholeWordAt(content, text, start))) return { start, end };
     }
     if (!text) return null;
     const hits = wholeWordOffsets(content, text);
