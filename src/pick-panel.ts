@@ -8,6 +8,11 @@ import type { ApiConfig } from './types';
 import { errorMessage } from './shared/errors';
 import { isChinese, tr } from './shared/i18n';
 
+/** Who gets the text: the service and, if set, its server. The model and the configuration's name do not change that. */
+function recipient(config: ApiConfig): string {
+	return [config.ai.provider, config.ai.baseUrl?.trim()].filter(Boolean).join(' ');
+}
+
 /** One note's picks, kept for this session so reopening after a jump costs nothing. */
 interface PickResult {
 	picks: Pick[];
@@ -23,6 +28,8 @@ export interface PickSource {
 	file: TFile;
 	note: string;
 	selection?: string;
+	/** Where the selection starts in the note. */
+	selectionFrom?: number;
 	cursorLine?: number;
 }
 
@@ -35,6 +42,7 @@ export async function currentPickSource(plugin: PolyglotHelper): Promise<PickSou
 			file: view.file,
 			note: editor ? editor.getValue() : await plugin.app.vault.cachedRead(view.file),
 			selection: editor?.getSelection() || undefined,
+			selectionFrom: editor?.posToOffset(editor.getCursor('from')),
 			cursorLine: editor?.getCursor().line,
 		};
 	}
@@ -114,8 +122,6 @@ export class PickPanel {
 	private show() {
 		const cached = results.get(this.key);
 		if (cached) return this.renderResult(cached);
-		// Asked once, and once more the first time Antigravity is used, since it also keeps a copy.
-		if (!this.plugin.settings.pickConsent || (keepsConversations(this.configFor()) && !this.plugin.settings.pickConsentAgy)) return this.renderConsent();
 		void this.run();
 	}
 
@@ -148,6 +154,18 @@ export class PickPanel {
 		return chosen;
 	}
 
+	/** Asked once for each service the text goes to: a phone, or a changed setting, can mean another one. */
+	private agreed(config: ApiConfig): boolean {
+		return this.plugin.settings.pickConsentFor?.includes(recipient(config)) === true;
+	}
+
+	private agree(config: ApiConfig) {
+		const { settings } = this.plugin;
+		settings.pickConsent = true;
+		if (keepsConversations(config)) settings.pickConsentAgy = true;
+		settings.pickConsentFor = [...new Set([...(settings.pickConsentFor ?? []), recipient(config)])];
+	}
+
 	private renderConsent() {
 		this.setMeta();
 		this.body.empty();
@@ -161,8 +179,8 @@ export class PickPanel {
 		text.createEl('p', {
 			cls: 'ap-section-note',
 			text: tr(
-				`AI 要读整篇正文才能挑词：选中了一段就只发那一段，否则发正文（最多 ${PICK_MAX_CHARS} 字，frontmatter、代码块和 %% 注释不发），发给${where}。只在你点“开始”时发送，打开笔记时不会。`,
-				`To pick phrases the AI reads the text: only the selection if you selected some, otherwise the note body (up to ${PICK_MAX_CHARS} characters; frontmatter, code blocks and %% comments are left out), sent to ${where}. It is sent only when you press Start, never when a note opens.`,
+				`AI 要读整篇正文才能挑词：选中了一段就只发那一段，否则发正文，都最多 ${PICK_MAX_CHARS} 字，frontmatter、代码块、注释和链接地址不发。发给${where}，以后每次运行这个命令就直接发；换了服务会再问一次。打开笔记时不会发。`,
+				`To pick phrases the AI reads the text: only the selection if you selected some, otherwise the note body, up to ${PICK_MAX_CHARS} characters either way; frontmatter, code blocks, comments and link targets are left out. It goes to ${where}, from now on each time you run this command; you are asked again when the service changes. Nothing is sent when a note opens.`,
 			),
 		});
 		if (keepsConversations(config)) {
@@ -181,19 +199,26 @@ export class PickPanel {
 		}
 		this.button(this.foot, tr('取消', 'Cancel'), '', () => this.close());
 		this.button(this.foot, tr('开始', 'Start'), 'is-primary', fire(async () => {
-			this.plugin.settings.pickConsent = true;
-			if (keepsConversations(config)) this.plugin.settings.pickConsentAgy = true;
+			if (config) this.agree(config);
 			await this.plugin.saveSettings();
 			await this.run();
 		}));
 	}
 
 	private async run() {
-		const prepared = prepareNoteText(this.source.note, { selection: this.source.selection, cursorLine: this.source.cursorLine });
+		const config = this.configFor();
+		if (config && !this.agreed(config)) return this.renderConsent();
+		await this.send(config);
+	}
+
+	private async send(config: ApiConfig | null) {
+		const { note, selection, selectionFrom, cursorLine } = this.source;
+		const prepared = prepareNoteText(note, { selection, selectionFrom, cursorLine });
 		this.setMeta(prepared);
 		this.foot.empty();
 		if (!prepared.text.trim()) {
-			this.renderEmpty(tr('这篇笔记还没有正文', 'This note has no text yet'), tr('写几句再来，或者打开另一篇笔记。', 'Write a few lines first, or open another note.'));
+			if (selection) this.renderEmpty(tr('选中的部分没有可以发送的文字', 'Nothing in the selection can be sent'), tr('注释、代码块和 frontmatter 不会发给 AI。', 'Comments, code blocks and frontmatter are not sent to the AI.'));
+			else this.renderEmpty(tr('这篇笔记还没有正文', 'This note has no text yet'), tr('写几句再来，或者打开另一篇笔记。', 'Write a few lines first, or open another note.'));
 			this.button(this.foot, tr('关闭', 'Close'), 'is-primary', () => this.close());
 			return;
 		}
@@ -203,7 +228,6 @@ export class PickPanel {
 			this.button(this.foot, tr('关闭', 'Close'), 'is-primary', () => this.close());
 			return;
 		}
-		const config = this.configFor();
 		if (!isUsable(config)) {
 			return this.renderError(tr('还没有可用的 AI 配置。', 'No AI configuration is ready.'), true);
 		}

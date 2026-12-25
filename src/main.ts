@@ -41,8 +41,8 @@ import { PhraseMarginView, PHRASE_MARGIN_VIEW_TYPE } from './margin-view';
 import { PhrasebookView, PHRASEBOOK_VIEW_TYPE } from './phrasebook-view';
 import { EntryCache, PhraseSearchModal } from './phrase-actions';
 import { CacheCleanupModal } from './cache-cleanup-modal';
-import { LookupPopover, sentenceAround } from './lookup-popover';
-import { cleanLine } from './note-picks';
+import { LookupPopover } from './lookup-popover';
+import { sentenceInNote } from './note-picks';
 import { readLegacyPluginData } from './legacy-migration';
 import { collectCards, toAnkiText, toFlashcardNote } from './vocab-export';
 import { ankiConnectInvoke, syncToAnki } from './anki-connect';
@@ -540,6 +540,13 @@ export default class PolyglotHelper extends Plugin {
 		this.addSettingTab(this.settingTab);
 	}
 
+	/** The sentence the lookup card sends to the AI with the selected word, comments and code left out. */
+	lookupSentence(editor: Editor): string {
+		const selection = editor.getSelection();
+		const from = editor.posToOffset(editor.getCursor('from')) + selection.length - selection.trimStart().length;
+		return sentenceInNote(editor.getValue(), from, selection.trim().length);
+	}
+
 	/**
 	 * 在选中的词旁边弹出查词小卡。位置取浏览器选区，取不到时用编辑器光标坐标。
 	 */
@@ -550,7 +557,7 @@ export default class PolyglotHelper extends Plugin {
 			return;
 		}
 		const from = editor.getCursor('from');
-		const sentence = sentenceAround(cleanLine(editor.getLine(from.line)), word);
+		const sentence = this.lookupSentence(editor);
 		let rect: DOMRect | null = null;
 		const sel = window.getSelection();
 		if (sel && sel.rangeCount > 0) {

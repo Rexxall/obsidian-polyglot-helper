@@ -76,6 +76,7 @@ export interface PolyglotHelperSettings {
 	pickTarget?: 'ja' | 'en'; // “从笔记学说法”默认翻成哪种语言
 	pickConfig?: string; // “从笔记学说法”用哪套 AI；留空跟随日语／英语分析
 	pickConsent?: boolean; // 第一次运行时已经同意把笔记发给 AI 服务
+	pickConsentFor?: string[]; // 已经同意发给哪些服务（服务商加服务器地址）；不在里面的先问
 	pickConsentAgy?: boolean; // 用本机 Antigravity 时，已经知道它会存对话
 	agyCleanup?: boolean; // 用完删除 agy 对话记录，留空当作开
 	phrasebookMode?: 'shelf' | 'tide' | 'topics'; // 说法本上次用的看法

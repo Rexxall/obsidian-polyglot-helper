@@ -37,95 +37,233 @@ export interface PreparedText {
 	truncated: boolean;
 }
 
-/**
- * What is sent: the selection if there is one, otherwise the note without frontmatter, code blocks,
- * comments, embeds and link targets. A note over the limit is cut at paragraph boundaries, starting
- * from the paragraph the cursor is in, so a long note is read where the user is reading.
- */
-export function prepareNoteText(note: string, opts: { selection?: string; cursorLine?: number; maxChars?: number } = {}): PreparedText {
-	const max = opts.maxChars ?? PICK_MAX_CHARS;
-	const lines = note.split('\n');
-	if (opts.selection?.trim()) {
-		const sel = cleanLine(opts.selection.trim().replace(/\n{3,}/g, '\n\n'));
-		const at = note.indexOf(opts.selection.trim());
-		const fromLine = at >= 0 ? note.slice(0, at).split('\n').length - 1 : 0;
-		const text = sel.length > max ? cutAt(sel, max) : sel;
-		return { text, fromLine, toLine: fromLine + text.split('\n').length - 1, truncated: sel.length > max };
-	}
+/** Stands for a character that is not sent, so positions and line breaks stay those of the note. */
+const HIDDEN = '\u0000';
+const hide = (text: string) => HIDDEN.repeat(text.length);
 
-	// Mark the lines that carry prose; everything else is left out but keeps its line number.
-	const keep: boolean[] = lines.map(() => true);
+const QUOTE = /^(?: {0,3}>[ \t]?)*/;
+const LIST_MARK = /^(?:[-*+]|\d{1,9}[.)])(?:[ \t]{1,4}(?=\S)|[ \t]|$)/;
+
+/** Columns of blank space before the text; a tab goes to the next multiple of four. */
+function indentOf(line: string): number {
+	let column = 0;
+	for (const ch of line) {
+		if (ch === '\t') column += 4 - (column % 4);
+		else if (ch === ' ') column++;
+		else break;
+	}
+	return column;
+}
+
+/** The line without its first `depth` quote marks; null when it has fewer. */
+function unquote(line: string, depth: number): string | null {
+	for (let n = 0; n < depth; n++) {
+		const mark = line.match(/^ {0,3}>[ \t]?/);
+		if (!mark) return null;
+		line = line.slice(mark[0].length);
+	}
+	return line;
+}
+
+/** Where links and tags point to: also gone when a selection starts or ends in the middle of one. */
+function hideTargets(line: string): string {
+	return line
+		.replace(/^(\s*(?:>\s*)*)(\[(?!\^)[^\]]+\]:\s.*)$/, (_, lead: string, rest: string) => lead + hide(rest))
+		.replace(/(\]\()(<[^>]*>|(?:\\.|[^()\\]|\([^()]*\))*)(?=\))/g, (_, open: string, target: string) => open + hide(target))
+		.replace(/(\[\[)([^\]|]+)(?=\|)/g, (_, open: string, target: string) => open + hide(target))
+		.replace(/(\[\[)([^\]|#]*\/)/g, (_, open: string, folder: string) => open + hide(folder))
+		.replace(/(\[\[[^\]|#]+)(#[^\]|]*)(?=\]\])/g, (_, name: string, heading: string) => name + hide(heading))
+		.replace(/https?:\/\/\S+|<[^>]+>/g, hide);
+}
+
+/**
+ * The note with everything that is never sent blanked out: frontmatter, code blocks (fenced, also inside quotes and
+ * lists, and indented), link targets and comments (`%% %%` and `<!-- -->`, wherever they start and end). A comment that is never
+ * closed hides the rest, as it does in Obsidian. Same length and line breaks as the note.
+ */
+function hideUnsent(note: string): string {
+	const lines = note.split('\n');
 	let i = 0;
 	if (lines[0]?.trim() === '---') {
-		const end = lines.findIndex((line, n) => n > 0 && line.trim() === '---');
-		if (end > 0) for (; i <= end; i++) keep[i] = false;
+		const end = lines.findIndex((line, n) => n > 0 && /^(?:---|\.\.\.)\s*$/.test(line));
+		for (; i <= end; i++) lines[i] = hide(lines[i]);
 	}
-	let fence = '';
-	let comment = false;
+	let fence: { mark: string; depth: number; column: number } | null = null;
+	let closes = '';
+	let depth = 0;
+	let blank = true; // an indented line is code only after a blank line (or more code)
+	const lists: number[][] = [[]]; // per quote depth: where the text of each open list item starts
 	for (; i < lines.length; i++) {
-		const t = lines[i].trim();
+		const line = lines[i];
 		if (fence) {
-			keep[i] = false;
-			if (t.startsWith(fence)) fence = '';
-			continue;
+			// The block ends at its closing fence, or where the quote or list item it is in ends.
+			const inner = unquote(line, fence.depth);
+			if (inner !== null && (!inner.trim() || indentOf(inner) >= fence.column)) {
+				lines[i] = hide(line);
+				const text = inner.trim();
+				if (text.length >= fence.mark.length && text === fence.mark[0].repeat(text.length) && indentOf(inner) <= fence.column + 3) fence = null;
+				blank = true;
+				continue;
+			}
+			fence = null;
 		}
-		const open = t.match(/^(`{3,}|~{3,})/);
-		if (open) { fence = open[1]; keep[i] = false; continue; }
-		if (comment || t.startsWith('%%')) {
-			keep[i] = false;
-			const closes = t.length > 2 && t.endsWith('%%');
-			comment = comment ? !t.endsWith('%%') : !closes;
-			continue;
+		if (!closes) {
+			const quote = line.match(QUOTE)![0];
+			const now = quote.split('>').length - 1;
+			if (now > depth) blank = true;
+			depth = now;
+			lists.length = depth + 1;
+			let list = (lists[depth] ??= []);
+			const body = line.slice(quote.length);
+			if (!body.trim()) {
+				blank = true;
+				continue;
+			}
+			let column = indentOf(body);
+			let rest = body.trimStart();
+			if (blank || LIST_MARK.test(rest)) while (list.length && list[list.length - 1] > column) list.pop();
+			const inside = list[list.length - 1] ?? 0;
+			if (blank && column >= inside + 4) {
+				lines[i] = hide(line);
+				continue;
+			}
+			blank = false;
+			if (/^([-*_])(?:\s*\1){2,}\s*$/.test(rest)) list = lists[depth] = [];
+			else {
+				for (let mark = rest.match(LIST_MARK); mark; mark = rest.match(LIST_MARK)) {
+					column += mark[0].length;
+					list.push(column);
+					rest = rest.slice(mark[0].length);
+				}
+			}
+			const open = rest.replace(/^(?:>\s?)+/, '').match(/^\s*(?:(`{3,})[^`]*$|(~{3,}))/);
+			if (open) {
+				fence = { mark: open[1] ?? open[2], depth, column: list[list.length - 1] ?? 0 };
+				lines[i] = hide(line);
+				continue;
+			}
 		}
+		blank = false;
+		let out = '';
+		for (let at = 0; at < line.length;) {
+			if (closes) {
+				const end = line.indexOf(closes, at);
+				const stop = end < 0 ? line.length : end + closes.length;
+				out += hide(line.slice(at, stop));
+				at = stop;
+				if (end >= 0) closes = '';
+				continue;
+			}
+			// A code span shows its text as it is, `%%` too.
+			const next = line.slice(at).match(/%%|<!--|`+/);
+			if (!next) {
+				out += line.slice(at);
+				break;
+			}
+			const from = at + next.index!;
+			out += line.slice(at, from);
+			at = from;
+			if (next[0].startsWith('`')) {
+				const run = next[0].length;
+				const span = [...line.slice(from + run).matchAll(/`+/g)].find((m) => m[0].length === run);
+				const stop = from + run + (span ? span.index + run : 0);
+				out += line.slice(from, stop);
+				at = stop;
+				continue;
+			}
+			closes = next[0] === '%%' ? '%%' : '-->';
+			out += hide(next[0]);
+			at = from + next[0].length;
+		}
+		lines[i] = hideTargets(out);
+	}
+	return lines.join('\n');
+}
+
+/** One line of hideUnsent's result as it is read and sent. */
+function visibleText(line: string): string {
+	if (!line.includes(HIDDEN)) return cleanLine(line);
+	return cleanLine(line.split(HIDDEN).map((part) => part.trim()).filter(Boolean).join(' '));
+}
+
+/** The sentence around the word at `from`, with the same things left out; '' when the word itself is in a part left out. */
+export function sentenceInNote(note: string, from: number, length: number): string {
+	const shown = hideUnsent(note);
+	if (shown.slice(from, from + length).includes(HIDDEN)) return '';
+	const start = shown.lastIndexOf('\n', from - 1) + 1;
+	const end = shown.indexOf('\n', from);
+	const line = shown.slice(start, end < 0 ? undefined : end);
+	// No lookbehind: WebKit before iOS 16.4 does not support it.
+	let at = start;
+	let sentence = '';
+	for (const part of line.match(/[^.!?。！？]*[.!?。！？]*/g) ?? []) {
+		if (at < from + length && at + part.length > from) sentence += part;
+		at += part.length;
+	}
+	return visibleText(sentence);
+}
+
+/**
+ * What is sent: the selection if there is one, otherwise the note, in both cases without frontmatter, code blocks,
+ * comments, embeds and link targets. A text over the limit is cut at paragraph boundaries, starting from the
+ * paragraph the cursor is in, so a long note is read where the user is reading. `selectionFrom` is where the
+ * selection starts in the note, so a selection inside a comment is known to be one.
+ */
+export function prepareNoteText(note: string, opts: { selection?: string; selectionFrom?: number; cursorLine?: number; maxChars?: number } = {}): PreparedText {
+	const max = opts.maxChars ?? PICK_MAX_CHARS;
+	let shown = hideUnsent(note);
+	let firstLine = 0;
+	const selected = opts.selection ?? '';
+	if (selected) {
+		const from = opts.selectionFrom ?? note.indexOf(selected);
+		const found = from >= 0 && note.startsWith(selected, from);
+		shown = found ? shown.slice(from, from + selected.length) : hideUnsent(selected);
+		if (found) firstLine = note.slice(0, from).split('\n').length - 1;
 	}
 
-	// Paragraphs of kept lines.
-	const paras: Array<{ from: number; to: number; text: string }> = [];
-	let start = -1;
-	const flush = (end: number) => {
-		if (start < 0) return;
-		const text = lines.slice(start, end + 1).filter((_, n) => keep[start + n]).map(cleanLine).filter(Boolean).join('\n');
-		if (text) paras.push({ from: start, to: end, text });
-		start = -1;
+	// Paragraphs of lines that carry prose; a line keeps its number in the note.
+	interface Para { rows: { line: number; text: string }[]; to: number }
+	const paras: Para[] = [];
+	let rows: Para['rows'] = [];
+	const flush = (to: number) => {
+		if (rows.length) paras.push({ rows, to });
+		rows = [];
 	};
-	for (let n = 0; n < lines.length; n++) {
-		if (!keep[n] || !lines[n].trim()) { flush(n - 1); continue; }
-		if (start < 0) start = n;
-	}
-	flush(lines.length - 1);
-	if (paras.length === 0) return { text: '', fromLine: 0, toLine: 0, truncated: false };
+	const lines = shown.split('\n');
+	lines.forEach((line, n) => {
+		if (!line.split(HIDDEN).join('').trim()) return flush(firstLine + n - 1);
+		const text = visibleText(line);
+		if (text) rows.push({ line: firstLine + n, text });
+	});
+	flush(firstLine + lines.length - 1);
+	if (paras.length === 0) return { text: '', fromLine: firstLine, toLine: firstLine, truncated: false };
 
-	const total = paras.reduce((sum, p) => sum + p.text.length + 2, 0);
+	const textOf = (p: Para) => p.rows.map((row) => row.text).join('\n');
+	const total = paras.reduce((sum, p) => sum + textOf(p).length + 2, 0) - 2;
 	let first = 0;
-	if (total > max && opts.cursorLine !== undefined) {
+	if (!selected && total > max && opts.cursorLine !== undefined) {
 		const at = paras.findIndex((p) => p.to >= opts.cursorLine!);
 		first = at >= 0 ? at : 0;
 	}
-	const chosen: typeof paras = [];
-	let used = 0;
-	let cut = false;
-	for (let n = first; n < paras.length; n++) {
-		const len = paras[n].text.length + 2;
-		if (used + len > max) {
-			if (chosen.length === 0) { chosen.push({ ...paras[n], text: cutAt(paras[n].text, max) }); cut = true; }
-			break;
-		}
-		chosen.push(paras[n]);
-		used += len;
+	if (textOf(paras[first]).length > max) {
+		// The paragraph alone is over the limit: a piece of it is all that is sent.
+		const text = cutAt(textOf(paras[first]), max);
+		const { rows: cut } = paras[first];
+		return { text, fromLine: cut[0].line, toLine: cut[text.trimEnd().split('\n').length - 1].line, truncated: true };
 	}
+	const chosen = [paras[first]];
+	let used = textOf(paras[first]).length;
+	const fits = (p: Para) => used + textOf(p).length + 2 <= max;
+	const take = (p: Para) => { used += textOf(p).length + 2; return p; };
+	for (let n = first + 1; n < paras.length && fits(paras[n]); n++) chosen.push(take(paras[n]));
 	// Room left after the end of the note: take paragraphs before the cursor too.
-	for (let n = first - 1; n >= 0 && chosen.length < paras.length; n--) {
-		const len = paras[n].text.length + 2;
-		if (used + len > max) break;
-		chosen.unshift(paras[n]);
-		used += len;
-	}
-	const truncated = cut || chosen.length < paras.length;
+	for (let n = first - 1; n >= 0 && fits(paras[n]); n--) chosen.unshift(take(paras[n]));
+	const lastRows = chosen[chosen.length - 1].rows;
 	return {
-		text: chosen.map((p) => p.text).join('\n\n'),
-		fromLine: chosen[0].from,
-		toLine: chosen[chosen.length - 1].to,
-		truncated,
+		text: chosen.map(textOf).join('\n\n'),
+		fromLine: chosen[0].rows[0].line,
+		toLine: lastRows[lastRows.length - 1].line,
+		truncated: chosen.length < paras.length,
 	};
 }
 
@@ -137,7 +275,7 @@ export function cleanLine(line: string): string {
 		.replace(/!\[[^\]]*\]\([^)]*\)/g, '')
 		.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
 		.replace(/\[\[([^\]]+)\]\]/g, '$1')
-		.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+		.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
 		.replace(/https?:\/\/\S+/g, '')
 		.replace(/<[^>]+>/g, '')
 		// Line marks can stack ("> 3. **x**" is a numbered item inside a quote): strip them all.
@@ -267,14 +405,15 @@ export function parsePicks(raw: string, opts: { target: PickTarget; note: string
  * The context is the sentence around it, cut to a readable length.
  */
 export function locateSource(note: string, source: string): { line: number; context: string } {
-	const lines = note.split('\n');
+	// The model saw the text without comments and marks; look for its words in the same text.
+	const lines = hideUnsent(note).split('\n').map(visibleText);
 	let line = lines.findIndex((l) => l.includes(source));
 	if (line < 0) {
 		const want = normalizePhrase(source);
 		if (want) line = lines.findIndex((l) => normalizePhrase(l).includes(want));
 	}
 	if (line < 0) return { line: -1, context: '' };
-	return { line, context: sentenceAround(cleanLine(lines[line]), source) };
+	return { line, context: sentenceAround(lines[line], source) };
 }
 
 function sentenceAround(text: string, source: string): string {

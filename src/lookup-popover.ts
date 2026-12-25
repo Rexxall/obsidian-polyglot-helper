@@ -186,7 +186,7 @@ export class LookupPopover {
         const [dict, llm] = await Promise.all([
             getDictionaryInfoTS(lower, this.plugin.logger).catch((): Partial<DictionaryInfo> => ({})),
             this.askModel(
-                `Word: "${this.word}"\nSentence: "${this.sentence}"\n` +
+                `Word: "${this.word}"\nSentence: "${this.sentence || this.word}"\n` +
                 'Return strict JSON: {"pos":"part of speech abbreviation like adj.","meaning":"简短中文释义，不超过20字","in_context":"这个词在这句话里具体指什么，中文，不超过30字"}'
             ),
         ]);
@@ -210,7 +210,7 @@ export class LookupPopover {
         const [jisho, llm] = await Promise.all([
             getJishoInfoTS(this.word, this.plugin.logger).catch(() => null),
             this.askModel(
-                `語: 「${this.word}」\n文: 「${this.sentence}」\n` +
+                `語: 「${this.word}」\n文: 「${this.sentence || this.word}」\n` +
                 'Return strict JSON: {"reading":"かな読み","pos":"品詞（中文，如 名词、动词）","meaning":"简短中文释义，不超过20字","in_context":"这个词在这句话里具体指什么，中文，不超过30字"}'
             ),
         ]);
@@ -276,9 +276,9 @@ export class LookupPopover {
         const tracker = this.plugin.learningTracker;
         const add = async (meaning: string, target?: string) => {
             if (this.japanese) {
-                await tracker.addJapaneseVocabularyItem(this.word, this.word, r.reading, meaning, note, [this.sentence], ['查词小卡'], target);
+                await tracker.addJapaneseVocabularyItem(this.word, this.word, r.reading, meaning, note, this.sentence ? [this.sentence] : [], ['查词小卡'], target);
             } else {
-                await tracker.addEnglishVocabularyItem(this.word.toLowerCase(), meaning, r.reading, r.pos, r.definitions, note, [this.sentence], ['查词小卡'], target);
+                await tracker.addEnglishVocabularyItem(this.word.toLowerCase(), meaning, r.reading, r.pos, r.definitions, note, this.sentence ? [this.sentence] : [], ['查词小卡'], target);
             }
             button.setText(tr('已收进生词本', 'Added to your word list'));
             button.disabled = true;
