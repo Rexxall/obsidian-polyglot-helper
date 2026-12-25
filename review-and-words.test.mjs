@@ -222,3 +222,76 @@ test('files from earlier exports, and new ones, need no question', async () => {
   assert.equal(dialog.asked, 0);
   assert.ok(toFlashcardNote([]) && toAnkiText([]));
 });
+
+function importer() {
+  const plugin = new Plugin();
+  const files = new Map();
+  const adapter = {
+    exists: async () => true, write: async (p, d) => { files.set(p, d); }, remove: async (p) => { files.delete(p); },
+    rename: async (a, b) => { files.set(b, files.get(a)); files.delete(a); }, list: async () => ({ files: [...files.keys()] }), read: async (p) => files.get(p),
+  };
+  plugin.manifest = { dir: 'p' };
+  plugin.settings = freshDefaultSettings();
+  plugin.app = { vault: { adapter }, workspace: { trigger() {} } };
+  plugin.saveData = async () => {};
+  const run = (expression, extra = {}) => plugin.importLanguageLearnerWords([{ expression, meaning: 'meaning', status: 2, phrase: false, date: 0, notes: [], tags: [], sentences: [], ...extra }]);
+  const undo = async () => { const last = await plugin.lastLanguageLearnerImport(); return last && plain(await plugin.undoLanguageLearnerImport(last.path, last.backup)); };
+  return { plugin, files, run, undo };
+}
+
+test('an import cut off before it was saved does not block undoing the one before', async () => {
+  const { plugin, files, run } = importer();
+  await run('bank');
+  const saved = plain(plugin.settings);
+  // Obsidian closed after the backup was written: the pending file is there, the words are not.
+  plugin.saveData = async () => { throw new Error('closed'); };
+  await assert.rejects(run('river'));
+  assert.ok([...files.keys()].some((p) => p.endsWith('-pending.json')));
+  const restarted = new Plugin();
+  Object.assign(restarted, { manifest: plugin.manifest, app: plugin.app, settings: saved, saveData: async () => {} });
+  const last = await restarted.lastLanguageLearnerImport();
+  assert.deepEqual(plain(last.backup.imported.en.added), ['bank']);
+  // The same for an import that only changed a word already there.
+  await assert.rejects(run('bank', { notes: ['new note'], sentences: [{ text: 'A new sentence.' }] }));
+  assert.ok(await restarted.lastLanguageLearnerImport());
+  // A pending file that cannot be read says nothing about that, so undo stays off.
+  files.set('p/word-list-before-ll-import-2099-01-01-pending.json', 'cut o');
+  assert.equal(await restarted.lastLanguageLearnerImport(), null);
+});
+
+test('an import that was saved still blocks, also after its word was edited', async () => {
+  const { plugin, run } = importer();
+  plugin.settings.englishVocabItems.bank = { id: 'pg-1', word: 'bank', translation: '银行', notes: 'mine', examples: [], tags: [], createdAt: 5, reviewCount: 0, difficulty: 2, reviewHistory: [] };
+  await run('river');
+  plugin.app.vault.adapter.rename = async () => { throw new Error('closed'); };
+  await run('bank', { meaning: '银行', notes: ['imported'] });
+  assert.equal(await plugin.lastLanguageLearnerImport(), null);
+  plugin.settings.englishVocabItems.bank.notes += '\nlater';
+  assert.equal(await plugin.lastLanguageLearnerImport(), null);
+});
+
+test('undo takes an imported note back after the word was reviewed or renamed', async () => {
+  for (const after of [
+    async (p) => { p.settings.englishVocabItems.bank.notes += ' EF:2.36'; },
+    async (p) => { await new LearningTracker({}, p.settings, async () => {}).editEntry('en', p.settings.englishVocabItems.bank, { foreign: 'banks', native: '银行' }); },
+  ]) {
+    const { plugin, run, undo } = importer();
+    plugin.settings.enableLearningTracker = true;
+    plugin.settings.englishVocabItems.bank = { id: 'pg-1', word: 'bank', translation: '银行', notes: 'mine', examples: [], tags: [], createdAt: 5, reviewCount: 0, difficulty: 2, reviewHistory: [] };
+    await run('bank', { meaning: '银行', notes: ['imported note'] });
+    assert.match(plugin.settings.englishVocabItems.bank.notes, /imported note/);
+    await after(plugin);
+    const ease = Object.values(plugin.settings.englishVocabItems)[0].notes.match(/ EF.*/)?.[0] ?? '';
+    assert.equal((await undo()).restored, 1);
+    const [item] = Object.values(plugin.settings.englishVocabItems);
+    assert.equal(item.notes, 'mine' + ease);
+  }
+});
+
+test('undo gives the old notes back exactly when an imported note only looks like a review mark', async () => {
+  const { plugin, run, undo } = importer();
+  plugin.settings.englishVocabItems.bank = { id: 'pg-1', word: 'bank', translation: '银行', notes: 'mine', examples: [], tags: [], createdAt: 5, reviewCount: 0, difficulty: 2, reviewHistory: [] };
+  await run('bank', { meaning: '银行', notes: ['lesson EF:2.50'] });
+  await undo();
+  assert.equal(plugin.settings.englishVocabItems.bank.notes, 'mine');
+});

@@ -412,6 +412,42 @@ const WHOLE: readonly string[] = [...IMPORT_FIELDS, ...IDENTITY_FIELDS, ...REVIE
 /** Marks a record of a whole card: any field it does not list, set since, is a change too. */
 const WHOLE_MARK = '__whole';
 
+/** Notes as a person sees them: earlier versions wrote the ease of a review into them (" EF:2.50"). */
+const EASE = /\s*EF:[\d.]+/;
+const sameField = (field: string, a: unknown, b: unknown) => {
+	const plain = (value: unknown) => (field === 'notes' && typeof value === 'string' ? value.replace(EASE, '') || null : (value ?? null));
+	return JSON.stringify(plain(a)) === JSON.stringify(plain(b));
+};
+
+/** Where the card the import wrote under `key` is now: renaming a card moves it to another key, its id stays. */
+function keyNow(store: Record<string, Entry>, key: string, was: Record<string, unknown> | undefined): string {
+	if (!was?.id || store[key]?.id === was.id) return key;
+	return Object.keys(store).find((other) => store[other].id === was.id) ?? key;
+}
+
+/**
+ * Is anything this import wrote in the word list? A backup left by an import that never got saved (the app closed
+ * half-way) has nothing to undo and must not stand in the way of the import before it. Without a full record: yes.
+ */
+export function llImportLanded(backup: LlBackup | null | undefined, english: Record<string, Entry>, japanese: Record<string, Entry>): boolean {
+	if (!backup?.imported || !backup.wrote) return true;
+	const lists = [
+		[english, backup.englishVocabItems ?? {}, backup.imported.en, backup.wrote.en],
+		[japanese, backup.japaneseVocabItems ?? {}, backup.imported.ja, backup.wrote.ja],
+	] as const;
+	return lists.some(([store, old, touched, wrote]) => {
+		if (touched.added.some((key) => !wrote[key]?.id || store[keyNow(store, key, wrote[key])]?.id === wrote[key].id)) return true;
+		return touched.changed.some((key) => {
+			const was = wrote[key];
+			const before = old[key] as unknown as Record<string, unknown> | undefined;
+			const now = store[keyNow(store, key, was)] as unknown as Record<string, unknown> | undefined;
+			if (!was || !before) return true;
+			// Any difference from before may be the import's, edited since; only a card exactly as it was proves nothing landed.
+			return !!now && IMPORT_FIELDS.some((field) => !sameField(field, before[field], was[field]) && !sameField(field, now[field], before[field]));
+		});
+	});
+}
+
 /**
  * Undoes an import from its backup: entries it added are removed, entries it changed get their old
  * version back. Everything else in the word list (words added or reviewed since) stays.
@@ -459,20 +495,24 @@ export function undoLlImport(
 		for (const key of touched.changed) {
 			// Only the fields an import writes go back, and only those still as the import wrote them; reviews done
 			// since stay, and a word deleted since stays deleted.
-			const before = old[key];
-			const now = store[key];
-			if (!before || !now || !sameCard(lang, key, now)) continue;
 			const was = wrote?.[lang][key];
+			const at = keyNow(store, key, was);
+			const before = old[key];
+			const now = store[at];
+			if (!before || !now || !sameCard(lang, key, now)) continue;
 			const back: Record<string, unknown> = { ...now };
 			let changed = false;
 			for (const field of IMPORT_FIELDS) {
-				if (was && !same((now as unknown as Record<string, unknown>)[field], was[field])) continue;
+				if (was && !sameField(field, (now as unknown as Record<string, unknown>)[field], was[field])) continue;
 				if (field in before) back[field] = (before as unknown as Record<string, unknown>)[field];
 				else delete back[field];
 				changed = true;
 			}
 			if (!changed) continue;
-			store[key] = back as unknown as Entry;
+			// The ease belongs to the reviews done since, not to the import.
+			const ease = was && !same(now.notes, was.notes) ? now.notes?.match(EASE)?.[0] : undefined;
+			if (ease) back.notes = (typeof back.notes === 'string' ? back.notes : '').replace(EASE, '') + ease;
+			store[at] = back as unknown as Entry;
 			restored++;
 		}
 	}

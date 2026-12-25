@@ -50,7 +50,7 @@ import { ankiConnectInvoke, syncToAnki } from './anki-connect';
 import { WordHighlight } from './word-highlight';
 import { ensureIds } from './vocab-senses';
 import { freeBackupPath, moveOldVocabulary } from './old-vocab-migration';
-import { applyLlImport, llBackupUndoable, llIncoming, LL_BACKUP_PREFIX, sortLlBackups, undoLlImport, type LlBackup, type LlImportOptions, type LlImportResult, type LlWord } from './ll-import';
+import { applyLlImport, llBackupUndoable, llImportLanded, llIncoming, LL_BACKUP_PREFIX, sortLlBackups, undoLlImport, type LlBackup, type LlImportOptions, type LlImportResult, type LlWord } from './ll-import';
 
 import { fire } from './shared/fire';
 import { errorMessage } from './shared/errors';
@@ -2085,13 +2085,15 @@ Input text: "${inputText}"`,
 		const adapter = this.app.vault.adapter;
 		try {
 			if (!(await adapter.exists(dir))) return null;
-			// A newer pending file blocks undo of an older batch, even after a restart.
+			// A newer pending file blocks undo of an older batch, even after a restart, unless its words never got into the list.
 			const paths = (await adapter.list(dir)).files.filter(path => !this.llRolledBack.has(path));
 			const files = sortLlBackups(paths, true);
-			const path = files[files.length - 1];
-			if (!path || path.endsWith('-pending.json')) return null;
-			const backup = JSON.parse(await adapter.read(path)) as LlBackup;
-			return llBackupUndoable(backup) ? { path, backup } : null;
+			for (const path of files.reverse()) {
+				const backup = JSON.parse(await adapter.read(path)) as LlBackup;
+				if (!path.endsWith('-pending.json')) return llBackupUndoable(backup) ? { path, backup } : null;
+				if (llImportLanded(backup, this.settings.englishVocabItems, this.settings.japaneseVocabItems)) return null;
+			}
+			return null;
 		} catch {
 			return null;
 		}
