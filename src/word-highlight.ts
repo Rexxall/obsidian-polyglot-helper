@@ -54,8 +54,8 @@ export class WordHighlight {
 		if (!this.enabled()) return 'off';
 		// Off: the same signature as before the option existed.
 		const parts: string[] = settings.highlightSplitPhrases === true ? ['split'] : [];
-		for (const [key, item] of Object.entries(settings.englishVocabItems || {})) parts.push(`${key}:${item.difficulty === 0 ? 0 : 1}:${item.translation}`);
-		for (const [key, item] of Object.entries(settings.japaneseVocabItems || {})) parts.push(`${key}:${item.difficulty === 0 ? 0 : 1}:${item.translation}:${item.reading ?? ''}`);
+		for (const [key, item] of Object.entries(settings.englishVocabItems || {})) parts.push(`${key}:${item.word}:${item.difficulty === 0 ? 0 : 1}:${item.translation}`);
+		for (const [key, item] of Object.entries(settings.japaneseVocabItems || {})) parts.push(`${key}:${item.japaneseText}:${item.difficulty === 0 ? 0 : 1}:${item.translation}:${item.reading ?? ''}`);
 		return parts.join('|');
 	}
 

@@ -91,3 +91,52 @@ test('a card whose old reviews were only counted goes on from that count; due da
   await t.recordEnglishReview(item, 4);
   assert.equal(item.reviewHistory.length, 1);
 });
+
+test('a new spelling is what the reading view underlines, at once', async () => {
+  const { settings, t } = setup();
+  await t.addEnglishVocabularyItem('recieve', '收到');
+  const highlight = Object.create(WordHighlight.prototype);
+  Object.assign(highlight, { plugin: { settings }, matcher: null });
+  const before = highlight.currentSignature();
+  await t.editEntry('en', settings.englishVocabItems.recieve, { foreign: 'receive', native: '收到' });
+  assert.notEqual(highlight.currentSignature(), before);
+  // Also when only the item changed and its key did not (word lists from earlier versions).
+  const was = highlight.currentSignature();
+  settings.englishVocabItems.receive.word = 'received';
+  assert.notEqual(highlight.currentSignature(), was);
+});
+
+test('a renamed word keeps its card, and both spellings can be added afterwards', async () => {
+  const { settings, t } = setup();
+  await t.addEnglishVocabularyItem('apple', '苹果');
+  await t.addEnglishVocabularyItem('recieve', '收到');
+  await t.addEnglishVocabularyItem('zoo', '动物园');
+  settings.phraseGroups = { at: 1, groups: [{ name: 'g', keys: ['en:recieve', 'en:zoo'] }] };
+  const item = settings.englishVocabItems.recieve;
+  await t.recordEnglishReview(item, 4);
+  const kept = plain({ id: item.id, next: item.nextReview, history: item.reviewHistory });
+  assert.equal(await t.editEntry('en', item, { foreign: 'receive', native: '收到' }), 'receive');
+  assert.deepEqual(Object.keys(settings.englishVocabItems), ['apple', 'receive', 'zoo']);
+  const now = settings.englishVocabItems.receive;
+  assert.deepEqual(plain({ id: now.id, next: now.nextReview, history: now.reviewHistory }), kept);
+  assert.deepEqual(plain(settings.phraseGroups.groups[0].keys), ['en:receive', 'en:zoo']);
+  await t.addEnglishVocabularyItem('recieve', '错拼');
+  assert.equal(settings.englishVocabItems.recieve.translation, '错拼');
+  assert.equal(now.translation, '收到');
+  // Renaming to a word that is already saved keeps both cards.
+  assert.equal(await t.editEntry('en', settings.englishVocabItems.zoo, { foreign: 'apple', native: '另一个' }), 'apple#2');
+  assert.equal(settings.englishVocabItems.apple.translation, '苹果');
+});
+
+test('a word renamed by an earlier version does not swallow its old spelling', async () => {
+  const { settings, t } = setup();
+  await t.addEnglishVocabularyItem('recieve', '收到');
+  settings.englishVocabItems.recieve.word = 'receive';
+  await t.addEnglishVocabularyItem('recieve', '新的');
+  assert.equal(settings.englishVocabItems.recieve.translation, '新的');
+  assert.equal(settings.englishVocabItems.receive.translation, '收到');
+  await t.addJapaneseVocabularyItem('猫', '猫', '', '猫');
+  assert.equal(await t.editEntry('ja', settings.japaneseVocabItems['猫_猫'], { foreign: '犬', native: '狗' }), '犬_犬');
+  // Editing only the meaning moves nothing.
+  assert.equal(await t.editEntry('ja', settings.japaneseVocabItems['犬_犬'], { foreign: '犬', native: '小狗' }), '犬_犬');
+});

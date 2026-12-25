@@ -623,7 +623,10 @@ export class PhrasebookView extends ItemView {
 	private async save(e: SavedEntry | null, kind: 'ja' | 'en', patch: { foreign: string; reading: string; native: string; context?: string }) {
 		const t = this.plugin.learningTracker;
 		try {
-			if (e) await t.editEntry(e.kind, e.item, patch);
+			if (e) {
+				const key = await t.editEntry(e.kind, e.item, patch);
+				if (this.selected === keyOf(e)) this.selected = `${e.kind}:${key}`;
+			}
 			else {
 				// Adding by hand means the word list is in use, even if it was switched off.
 				this.plugin.settings.enableLearningTracker = true;

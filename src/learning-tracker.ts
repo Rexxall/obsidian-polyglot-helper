@@ -206,6 +206,8 @@ export class LearningTracker {
 
         const base = `${originalText}_${japaneseText}`;
         const store = this.settings.japaneseVocabItems;
+        // A card renamed in an earlier version still sits under its old spelling; it must not take this word in.
+        this.fileUnderSpelling('ja', base);
         const key = target === 'new' ? nextSenseKey(store, base) : target && store[target] ? target : base;
 
         // 如果词汇已存在，只更新部分字段
@@ -261,6 +263,8 @@ export class LearningTracker {
         if (!this.settings.enableLearningTracker) return;
 
         const store = this.settings.englishVocabItems;
+        // A card renamed in an earlier version still sits under its old spelling; it must not take this word in.
+        this.fileUnderSpelling('en', word);
         const key = target === 'new' ? nextSenseKey(store, word) : target && store[target] ? target : word;
 
         // 如果词汇已存在，只更新部分字段
@@ -318,7 +322,9 @@ export class LearningTracker {
             const examples = card.context ? [card.context] : [];
             if (target === 'ja') {
                 const store = this.settings.japaneseVocabItems;
-                const key = produceKey(store, `${card.source}_${card.target}`);
+                const base = `${card.source}_${card.target}`;
+                this.fileUnderSpelling('ja', produceKey(store, base));
+                const key = produceKey(store, base);
                 if (store[key]) {
                     const item = mergeVocabEntry(store[key], { translation: card.source, notes: note, examples, tags });
                     if (card.reading && !item.reading) item.reading = card.reading;
@@ -335,7 +341,9 @@ export class LearningTracker {
                 };
             } else {
                 const store = this.settings.englishVocabItems;
-                const key = produceKey(store, card.target.toLowerCase());
+                const base = card.target.toLowerCase();
+                this.fileUnderSpelling('en', produceKey(store, base));
+                const key = produceKey(store, base);
                 if (store[key]) {
                     const item = mergeVocabEntry(store[key], { translation: card.source, notes: note, examples, tags });
                     if (card.why && !item.why) item.why = card.why;
@@ -545,15 +553,18 @@ export class LearningTracker {
     }
 
     /**
-     * Change what a card says, from the phrasebook. The key stays, so its schedule and history stay.
+     * Change what a card says, from the phrasebook. Its schedule, history and id stay; with a new spelling it moves to
+     * that spelling's key, so adding either spelling later finds the right card. Returns the key it is under now.
      * `native` is your own words: the front of a saying card, the meaning of a looked-up word.
      */
-    async editEntry(kind: 'ja' | 'en', item: JapaneseVocabularyItem | EnglishVocabularyItem, patch: { foreign: string; reading?: string; native: string; context?: string }): Promise<void> {
+    async editEntry(kind: 'ja' | 'en', item: JapaneseVocabularyItem | EnglishVocabularyItem, patch: { foreign: string; reading?: string; native: string; context?: string }): Promise<string> {
         const store: Record<string, JapaneseVocabularyItem | EnglishVocabularyItem> = kind === 'ja' ? this.settings.japaneseVocabItems : this.settings.englishVocabItems;
         const key = Object.keys(store).find((k) => store[k] === item);
         if (!key) throw new Error(tr('这一条已经不在词表里了。', 'This entry is no longer in the word list.'));
+        const respelled = patch.foreign !== ('japaneseText' in item ? item.japaneseText : item.word);
         if (kind === 'ja') {
             const ja = item as JapaneseVocabularyItem;
+            if (ja.originalText === ja.japaneseText) ja.originalText = patch.foreign;
             ja.japaneseText = patch.foreign;
             ja.reading = patch.reading ?? '';
             ja.translation = patch.native;
@@ -563,11 +574,33 @@ export class LearningTracker {
             en.word = patch.foreign;
             en.translation = patch.native;
         }
+        const now = respelled ? this.fileUnderSpelling(kind, key) : key;
         if (patch.context !== undefined) {
             const rest = (item.examples ?? []).slice(1);
             item.examples = patch.context ? [patch.context, ...rest] : rest;
         }
         await this.saveSettings();
+        return now;
+    }
+
+    /**
+     * Moves a card whose spelling no longer matches its key to the key of its spelling (a further meaning when that word
+     * is already saved). Everything on the card stays, and so does its place in the list and in the Topics groups.
+     */
+    private fileUnderSpelling(kind: 'ja' | 'en', key: string): string {
+        const store: Record<string, JapaneseVocabularyItem | EnglishVocabularyItem> = kind === 'ja' ? this.settings.japaneseVocabItems : this.settings.englishVocabItems;
+        const item = store[key];
+        if (!item || spelledAs(item, baseKey(key))) return key;
+        const base = 'japaneseText' in item ? `${item.originalText}_${item.japaneseText}` : item.word.trim().toLowerCase();
+        const to = nextSenseKey(store, base);
+        item.id ??= stableId(kind, key, item.createdAt || 0);
+        const entries = Object.entries(store);
+        for (const [name] of entries) delete store[name];
+        for (const [name, value] of entries) store[name === key ? to : name] = value;
+        for (const group of this.settings.phraseGroups?.groups ?? []) {
+            group.keys = group.keys.map((name) => (name === `${kind}:${key}` ? `${kind}:${to}` : name));
+        }
+        return to;
     }
 
     async removeJapaneseVocabularyItem(entry: JapaneseVocabularyItem): Promise<void> {

@@ -6,6 +6,7 @@ import { chat, isUsable } from "./ai/kit";
 import type { DictionaryInfo } from "./types";
 
 import { fire } from "./shared/fire";
+import { spelledAs } from './learning-tracker';
 import { tr } from './shared/i18n';
 import { showSenseMenu } from './ui/sense-menu';
 import { FIRST_WORD_NOTICE } from './shared/notices';
@@ -284,10 +285,10 @@ export class LookupPopover {
             button.disabled = true;
             if (firstWord) new Notice(FIRST_WORD_NOTICE());
         };
-        const store: Record<string, { translation: string }> = this.japanese ? settings.japaneseVocabItems : settings.englishVocabItems;
+        const store = this.japanese ? settings.japaneseVocabItems : settings.englishVocabItems;
         const base = this.japanese ? `${this.word}_${this.word}` : this.word.toLowerCase();
         // 已经收过：选并入哪个义项，或另存一个义项；不覆盖原来的释义和复习记录
-        if (store[base]) {
+        if (store[base] && spelledAs(store[base], base)) {
             showSenseMenu(event, store, base, [r.inContext, r.meaning, ...r.definitions], (target, meaning) => void add(meaning, target));
             return;
         }
