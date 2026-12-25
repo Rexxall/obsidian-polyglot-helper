@@ -2,9 +2,29 @@ import { mergeVocabEntry } from './vocab-merge';
 import { baseKey, keyOf, nextSenseKey, senseKeys, stableId } from './vocab-senses';
 import { produceKey } from './note-picks';
 import { App, Notice } from "obsidian";
+import { tr } from './shared/i18n';
 import { PolyglotHelperSettings, VocabularyItem, JapaneseVocabularyItem, EnglishVocabularyItem, ReviewRecord } from "./types";
 
-import { tr } from './shared/i18n';
+/** Is this card's spelling the one its key was made from? Saying cards keep their own words in the key too. */
+export function spelledAs(item: JapaneseVocabularyItem | EnglishVocabularyItem, base: string): boolean {
+    if ('japaneseText' in item) return base === item.japaneseText || base.endsWith(`_${item.japaneseText}`);
+    return base.trim().toLowerCase() === item.word.trim().toLowerCase();
+}
+
+/** 评分到这个分数算“记得”（忘了 1、模糊 3、记得 4）。 */
+const KNEW = 4;
+
+/** 上次忘了以后连着记得几次。旧条目有些复习只留了次数、没留评分，从没忘过时这些次数也算上。 */
+function knownInARow(item: { reviewCount: number; reviewHistory?: ReviewRecord[] }): number {
+    const history = item.reviewHistory ?? [];
+    let known = 0;
+    for (let i = history.length - 1; i >= 0; i--) {
+        if (history[i].performance <= 1) return known;
+        if (history[i].performance >= KNEW) known++;
+    }
+    return known + Math.max(0, item.reviewCount - history.length);
+}
+
 /**
  * 学习进度追踪器
  * 实现间隔重复系统(SRS)和学习统计功能
@@ -50,7 +70,7 @@ export class LearningTracker {
             timeSpent
         };
         
-        item.reviewHistory.push(review);
+        (item.reviewHistory ??= []).push(review);
         item.lastReviewed = review.timestamp;
         item.reviewCount++;
         
@@ -72,84 +92,22 @@ export class LearningTracker {
     }
 
     /**
-     * 计算下次复习时间 - 增强版SRS算法
-     * 基于SuperMemo 2算法的改进版本
+     * 下次复习时间：忘了 1 小时后再来，其余按设置里的间隔走。一周以上的间隔前后浮动一成，免得一批词总在同一天到期。
+     * 调用时这次评分已经记进 reviewHistory。
      */
     private calculateNextReview(item: VocabularyItem | JapaneseVocabularyItem | EnglishVocabularyItem, performance: number): number {
-        // 如果表现很差，安排在近期复习
-        if (performance <= 1) {
-            return Date.now() + 1000 * 60 * 60; // 1小时后
-        }
-
-        // 计算易度因子 (Ease Factor)
-        let easeFactor = this.getEaseFactor(item);
-
-        // 根据表现调整易度因子
-        easeFactor = this.adjustEaseFactor(easeFactor, performance);
-
-        // 保存易度因子到单词项中
-        if (!item.notes) item.notes = '';
-        const easeFactorMatch = item.notes.match(/EF:([\d.]+)/);
-        if (easeFactorMatch) {
-            item.notes = item.notes.replace(/EF:[\d.]+/, `EF:${easeFactor.toFixed(2)}`);
-        } else {
-            item.notes += ` EF:${easeFactor.toFixed(2)}`;
-        }
-
-        // 计算基础间隔
-        let interval = this.calculateBaseInterval(item.reviewCount, performance);
-
-        // 应用易度因子
-        if (item.reviewCount > 1) {
-            interval = Math.round(interval * easeFactor);
-        }
-
-        // 根据难度进一步调整
-        const difficultyFactor = [1.3, 1.15, 1.0, 0.85, 0.7][item.difficulty];
-        interval = Math.round(interval * difficultyFactor);
-
-        // 添加随机化因子，避免所有单词在同一天到期
-        const randomFactor = 0.9 + Math.random() * 0.2; // 0.9-1.1
-        interval = Math.round(interval * randomFactor);
-
-        // 确保最小间隔
-        interval = Math.max(interval, 1);
-
-        // 计算下次复习的时间戳
-        return Date.now() + interval * 24 * 60 * 60 * 1000;
+        if (performance <= 1) return Date.now() + 1000 * 60 * 60;
+        const days = this.intervalDays(knownInARow(item), performance);
+        const spread = days > 7 ? 0.9 + Math.random() * 0.2 : 1;
+        return Date.now() + Math.max(1, Math.round(days * spread)) * 24 * 60 * 60 * 1000;
     }
 
-    /**
-     * 获取单词的易度因子
-     */
-    private getEaseFactor(item: VocabularyItem | JapaneseVocabularyItem | EnglishVocabularyItem): number {
-        if (!item.notes) return 2.5; // 默认易度因子
-
-        const easeFactorMatch = item.notes.match(/EF:([\d.]+)/);
-        return easeFactorMatch ? parseFloat(easeFactorMatch[1]) : 2.5;
-    }
-
-    /**
-     * 根据表现调整易度因子
-     */
-    private adjustEaseFactor(currentEF: number, performance: number): number {
-        // SuperMemo 2算法的易度因子调整公式
-        const newEF = currentEF + (0.1 - (5 - performance) * (0.08 + (5 - performance) * 0.02));
-
-        // 确保易度因子在合理范围内
-        return Math.max(1.3, Math.min(2.5, newEF));
-    }
-
-    /**
-     * 计算基础间隔
-     */
-    private calculateBaseInterval(reviewCount: number, performance: number): number {
-        if (reviewCount === 0) return 1; // 第一次复习：1天
-        if (reviewCount === 1) return performance >= 3 ? 6 : 1; // 第二次复习：6天或1天
-
-        // 使用配置的间隔数组作为基础
-        const intervalIndex = Math.min(reviewCount - 2, this.settings.reviewIntervals.length - 1);
-        return this.settings.reviewIntervals[intervalIndex];
+    /** `known`：算上这次，上次忘了以后连着记得几次。第 1 次用设置里的第一个间隔；“模糊”不往前走，留在当前这一档。 */
+    private intervalDays(known: number, performance: number): number {
+        const { reviewIntervals } = this.settings;
+        const intervals = reviewIntervals?.length ? reviewIntervals : [1];
+        const step = performance >= KNEW ? known : Math.max(1, known);
+        return intervals[Math.min(step, intervals.length) - 1];
     }
 
     /**
@@ -487,17 +445,11 @@ export class LearningTracker {
     }
 
     /**
-     * 预估按某个评分记录后多久再见到这个词：与 calculateNextReview 同一套规则，不含随机扰动，不改条目。
+     * 预估按某个评分记录后多久再见到这个词：与 calculateNextReview 同一套规则，不含随机浮动，不改条目。
      */
     previewNextReview(item: VocabularyItem | JapaneseVocabularyItem | EnglishVocabularyItem, performance: number): { hours?: number; days?: number } {
         if (performance <= 1) return { hours: 1 };
-        const reviewCount = item.reviewCount + 1;
-        const difficulty = performance >= 4 ? Math.max(0, item.difficulty - 1) : item.difficulty;
-        const easeFactor = this.adjustEaseFactor(this.getEaseFactor(item), performance);
-        let interval = this.calculateBaseInterval(reviewCount, performance);
-        if (reviewCount > 1) interval = Math.round(interval * easeFactor);
-        interval = Math.round(interval * [1.3, 1.15, 1.0, 0.85, 0.7][difficulty]);
-        return { days: Math.max(interval, 1) };
+        return { days: this.intervalDays(knownInARow(item) + (performance >= KNEW ? 1 : 0), performance) };
     }
 
     /**
@@ -517,7 +469,7 @@ export class LearningTracker {
             timeSpent
         };
 
-        item.reviewHistory.push(review);
+        (item.reviewHistory ??= []).push(review);
         item.lastReviewed = review.timestamp;
         item.reviewCount++;
 
@@ -554,7 +506,7 @@ export class LearningTracker {
             timeSpent
         };
 
-        item.reviewHistory.push(review);
+        (item.reviewHistory ??= []).push(review);
         item.lastReviewed = review.timestamp;
         item.reviewCount++;
 
