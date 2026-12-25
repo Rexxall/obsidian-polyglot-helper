@@ -19,6 +19,7 @@ export interface ExportCard {
 }
 
 const SR_SCHEDULE = /<!--SR:[^>]*-->\s*$/;
+const ANKI_HEADER = ['#separator:tab', '#html:true', '#guid column:1', '#tags column:4'];
 const CARD_ID = /<!--pg:([\w-]+)-->/;
 
 function oneLine(value: string | undefined): string {
@@ -95,6 +96,20 @@ export function collectCards(
 	return cards.sort((a, b) => a.front.localeCompare(b.front) || a.id.localeCompare(b.id));
 }
 
+/** The line every flashcard export has had near its top. */
+const EXPORT_MARK = '%% 由 Polyglot Helper 从词库导出。';
+
+/**
+ * Was this file written by an export? An empty file has nothing to lose and counts too. The first Anki exports had
+ * no ids and look like any other text file for Anki: not recognized, so replacing one is asked about once.
+ */
+export function isOwnExport(format: 'flashcards' | 'anki', text: string): boolean {
+	const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((line) => line.trim());
+	if (!lines.length) return true;
+	if (format === 'flashcards') return lines[0] === '#flashcards/polyglot' && !!lines[1]?.startsWith(EXPORT_MARK);
+	return ANKI_HEADER.every((line, i) => lines[i] === line) && lines.slice(ANKI_HEADER.length).every((line) => /^(?:pg|en|ja)-[^\t]*\t/.test(line));
+}
+
 /** 读出旧导出文件里每张卡的排程注释：有稳定 ID 的按 ID，旧文件按正面文字。 */
 export function readSchedules(previous: string): Map<string, string> {
 	const schedules = new Map<string, string>();
@@ -139,7 +154,7 @@ export function toAnkiText(cards: ExportCard[], vaultName = ''): string {
 		vaultName
 			? `<a href="obsidian://open?vault=${encodeURIComponent(vaultName)}&amp;file=${encodeURIComponent(note)}">${escapeHtml(note)}</a>`
 			: escapeHtml(note);
-	const lines = ['#separator:tab', '#html:true', '#guid column:1', '#tags column:4'];
+	const lines = [...ANKI_HEADER];
 	for (const card of cards) {
 		const back = [escapeHtml(card.back), card.source ? link(card.source) : ''].filter(Boolean).join(' · ');
 		lines.push([cell(card.id), cell(escapeHtml(card.front)), cell(back), card.tags.map(tag).join(' ')].join('\t'));

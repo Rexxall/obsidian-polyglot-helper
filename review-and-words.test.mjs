@@ -167,3 +167,58 @@ test('the full entry opened from the word card is saved under the word looked up
   assert.equal(await v.addToVocabulary('- 动物'), true);
   assert.deepEqual(Object.keys(settings.japaneseVocabItems), ['猫_猫']);
 });
+
+function vaultWith(entries = {}) {
+  const files = new Map(Object.entries(entries).map(([p, text]) => [p, new TFile(p, text)]));
+  const plugin = new Plugin();
+  plugin.settings = freshDefaultSettings();
+  plugin.settings.englishVocabItems = { bank: { id: 'pg-1', word: 'bank', translation: '银行', createdAt: 1 } };
+  plugin.settings.vocabExportFolder = 'Out';
+  plugin.app = {
+    vault: {
+      getName: () => 'v', getAbstractFileByPath: (p) => (p === 'Out' ? {} : files.get(p) ?? null), createFolder: async () => {},
+      read: async (f) => f.text, process: async (f, fn) => { f.text = fn(f.text); }, create: async (p, text) => { files.set(p, new TFile(p, text)); },
+    },
+    workspace: { getLeaf: () => ({ openFile: async () => {} }) },
+  };
+  return { plugin, text: (p) => files.get(p)?.text };
+}
+
+test('an export asks before it replaces a file it did not write', async () => {
+  for (const [format, path, mine] of [
+    ['flashcards', 'Out/词库闪卡.md', '# 我的笔记\n#flashcards/polyglot\n甲::乙'],
+    ['flashcards', 'Out/词库闪卡.md', '说明里有一句 %% 由 Polyglot Helper 从词库导出 %%'],
+    ['anki', 'Out/词库-Anki.txt', '#separator:tab\n#html:true\n#guid column:1\n#notetype column:2\n#deck column:3\n#tags column:6\nx'],
+    ['anki', 'Out/词库-Anki.txt', '#separator:tab\n#html:true\n#guid column:1\n#tags column:4\nmine\triver\t河\tx'],
+    // The header of the first exports is one anybody could write, so it is asked about once.
+    ['anki', 'Out/词库-Anki.txt', '#separator:tab\n#html:false\n#tags column:3\nriver\t河流\tenglish\n'],
+  ]) {
+    const { plugin, text } = vaultWith({ [path]: mine });
+    Object.assign(dialog, { asked: 0, answer: false });
+    await plugin.exportVocabulary(format);
+    assert.deepEqual([dialog.asked, text(path)], [1, mine]);
+    dialog.answer = true;
+    await plugin.exportVocabulary(format);
+    assert.match(text(path), /bank/);
+    // Now it is an export of ours: no question again.
+    await plugin.exportVocabulary(format);
+    assert.equal(dialog.asked, 2);
+  }
+});
+
+test('files from earlier exports, and new ones, need no question', async () => {
+  dialog.asked = 0;
+  for (const [format, path, old] of [
+    ['flashcards', 'Out/词库闪卡.md', '#flashcards/polyglot\n\n%% 由 Polyglot Helper 从词库导出。重新导出会覆盖本文件，但保留 Spaced Repetition 的复习排程。 %%\n\nbank::银行'],
+    ['anki', 'Out/词库-Anki.txt', '#separator:tab\n#html:true\n#guid column:1\n#tags column:4\npg-1\tbank\t银行\tenglish\n'],
+  ]) {
+    const { plugin, text } = vaultWith({ [path]: old });
+    await plugin.exportVocabulary(format);
+    assert.match(text(path), format === 'anki' ? /guid column:1/ : /<!--pg:pg-1-->/);
+    const fresh = vaultWith();
+    await fresh.plugin.exportVocabulary(format);
+    assert.match(fresh.text(path), /bank/);
+  }
+  assert.equal(dialog.asked, 0);
+  assert.ok(toFlashcardNote([]) && toAnkiText([]));
+});

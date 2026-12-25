@@ -65,7 +65,7 @@ Something not working? [Copy a fix-it prompt](docs/troubleshooting.md) for your 
 - **Review in the sentence:** set **Review card face** to *Sentence* and a word card asks what the word means in a sentence you saved it from, the word marked. Each review takes the next saved sentence; words with none show the word.
 - **Saved words while reading:** in reading view, words from your list are underlined, Japanese verbs and adjectives in any conjugated form too (食べた for 食べる); point at one for its reading and meaning.
 - **Send to Anki** in one command through the AnkiConnect add-on: new words become cards in your deck, changed ones are updated, nothing is duplicated.
-- **Export** to a Spaced Repetition flashcard note or an Anki import file. Each card has a stable id and a link back to its note, so re-exporting keeps the schedule and re-importing into Anki updates the same cards.
+- **Export** to a Spaced Repetition flashcard note or an Anki import file. Each card has a stable id and a link back to its note, so re-exporting keeps the schedule and re-importing into Anki updates the same cards. It asks before replacing a file it did not write.
 - **Cache:** the same lookup costs nothing the second time; the cleanup panel only touches the plugin's own cache.
 
 <table>

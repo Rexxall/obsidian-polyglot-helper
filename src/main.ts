@@ -44,7 +44,8 @@ import { CacheCleanupModal } from './cache-cleanup-modal';
 import { LookupPopover } from './lookup-popover';
 import { sentenceInNote } from './note-picks';
 import { readLegacyPluginData } from './legacy-migration';
-import { collectCards, toAnkiText, toFlashcardNote } from './vocab-export';
+import { collectCards, isOwnExport, toAnkiText, toFlashcardNote } from './vocab-export';
+import { confirmAction } from './shared/confirm-modal';
 import { ankiConnectInvoke, syncToAnki } from './anki-connect';
 import { WordHighlight } from './word-highlight';
 import { ensureIds } from './vocab-senses';
@@ -1728,6 +1729,18 @@ Input text: "${inputText}"`,
 		if (!vault.getAbstractFileByPath(folder)) await vault.createFolder(folder);
 		const existing = vault.getAbstractFileByPath(path);
 		if (existing instanceof TFile) {
+			// Only a file this export wrote is written over without asking.
+			if (!isOwnExport(format, await vault.read(existing))) {
+				const replace = await confirmAction(
+					this.app,
+					tr(
+						`${path} 已经存在，而且不是从词库导出的。替换后，里面现在的内容就没有了。\n想留着它，请先取消，改掉它的名字，或者在设置里换一个导出文件夹。`,
+						`${path} already exists and was not exported from the word list. Replacing it removes what is in it now.\nTo keep it, cancel, then rename it or choose another export folder in settings.`,
+					),
+					tr('替换', 'Replace'),
+				);
+				if (!replace) return;
+			}
 			await vault.process(existing, previous => format === 'flashcards' ? toFlashcardNote(cards, previous) : toAnkiText(cards, vault.getName()));
 		} else {
 			await vault.create(path, format === 'flashcards' ? toFlashcardNote(cards) : toAnkiText(cards, vault.getName()));
