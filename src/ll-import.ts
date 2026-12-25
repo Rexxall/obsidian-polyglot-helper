@@ -480,11 +480,11 @@ export function undoLlImport(
 }
 
 /** Backup file names in the plugin folder, newest last ("…-2026-12-10.json" before "…-2026-12-10-2.json"). */
-export function sortLlBackups(paths: string[]): string[] {
+export function sortLlBackups(paths: string[], includePending = false): string[] {
 	const rank = (path: string) => {
 		// The whole file name, so a copy someone saved as "my-archive-word-list-before-…" is never picked.
-		const match = path.match(/(?:^|\/)word-list-before-ll-import-(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.json$/);
-		return match ? `${match[1]}-${(match[2] ?? '1').padStart(6, '0')}` : '';
+		const match = path.match(/(?:^|\/)word-list-before-ll-import-(\d{4}-\d{2}-\d{2})(?:-(\d+))?(-pending)?\.json$/);
+		return match && (includePending || !match[3]) ? `${match[1]}-${(match[2] ?? '1').padStart(6, '0')}` : '';
 	};
 	return paths.filter((path) => rank(path)).sort((a, b) => rank(a).localeCompare(rank(b)));
 }

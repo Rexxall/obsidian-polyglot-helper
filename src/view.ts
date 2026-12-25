@@ -6,7 +6,7 @@ import { ReviewSession, sourceNote } from './review-session';
 import { parseWordCards, WordCard, CardLine } from './word-card';
 import { sentenceAround } from './lookup-popover';
 import { cleanLine } from './note-picks';
-import { getAudioUrl } from './utils';
+import { getAudioUrl, POLYGLOT_HELPER_VIEW_TYPE } from './utils';
 import { createObsidianPicker } from './ui/obsidian-picker';
 
 import { fire } from './shared/fire';
@@ -16,7 +16,7 @@ import { AiError, describeAiError, isSetupError, isUsable } from './ai/kit';
 import { tr } from './shared/i18n';
 import { showSenseMenu } from './ui/sense-menu';
 import { FIRST_WORD_NOTICE } from './shared/notices';
-export const POLYGLOT_HELPER_VIEW_TYPE = "polyglot-helper-view";
+export { POLYGLOT_HELPER_VIEW_TYPE };
 
 export class PolyglotHelperView extends ItemView {
     plugin: PolyglotHelper;

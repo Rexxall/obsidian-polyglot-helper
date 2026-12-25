@@ -907,6 +907,7 @@ export class PolyglotSettingTab extends PluginSettingTab {
 					if (!ok) return;
 					try {
 						const done = await this.plugin.undoLanguageLearnerImport(last.path, last.backup);
+						if (!done) { this.redraw(); return; }
 						new Notice(tr(`已撤销：删掉 ${done.removed}，恢复 ${done.restored}。`, `Undone: ${done.removed} removed, ${done.restored} restored.`));
 						this.redraw();
 					} catch (error) {

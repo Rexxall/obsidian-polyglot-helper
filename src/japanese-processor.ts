@@ -135,7 +135,6 @@ export class JapaneseProcessor {
                     this.app, this.pluginDir, 'japanese', cacheKey
                 );
                 if (cachedResult) {
-                    notice.hide();
                     this.logger.info(`使用缓存结果: "${sentence}"`);
                     new Notice(tr("从缓存加载日语分析。", "Japanese analysis loaded from cache."));
                     return cachedResult;
@@ -159,14 +158,9 @@ export class JapaneseProcessor {
             if (isUsable(apiConfig)) await saveToCache(this.app, this.pluginDir, 'japanese', cacheKey, result);
             this.logger.info(`日语分析结果已缓存: "${sentence}"`);
 
-            notice.hide();
             return result;
-
-        } catch (error) {
+        } finally {
             notice.hide();
-            this.logger.error("处理日语时出错", error);
-            new Notice(tr(`处理失败: ${errorMessage(error)}`, `Failed: ${errorMessage(error)}`));
-            return null;
         }
     }
 

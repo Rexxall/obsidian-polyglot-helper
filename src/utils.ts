@@ -318,6 +318,8 @@ export async function handleSpecificOutput(
     }
 }
 
+export const POLYGLOT_HELPER_VIEW_TYPE = 'polyglot-helper-view';
+
 // 新的优先级输出处理函数
 export async function handlePriorityOutput(
     app: App,
@@ -378,6 +380,14 @@ export async function handlePriorityOutput(
                 if (file && selection) {
                     // 读和写放在同一步，查询期间的其他修改不会被整篇覆盖
                     if (!await processSelection(app, file, selection, finalResult.trim())) {
+                        // A closed or deferred panel has no result listener until it opens.
+                        const workspace = app.workspace;
+                        let leaf = workspace.getLeavesOfType(POLYGLOT_HELPER_VIEW_TYPE)[0];
+                        if (!leaf) {
+                            leaf = workspace.getRightLeaf(false) ?? workspace.getLeaf('tab');
+                            await leaf.setViewState({ type: POLYGLOT_HELPER_VIEW_TYPE, active: true });
+                        }
+                        await workspace.revealLeaf(leaf);
                         app.workspace.trigger('polyglot-query-success', finalResult);
                         return { destination: 'sidebar' };
                     }
@@ -599,7 +609,7 @@ export function captureSelection(editor: Editor): QuerySelection {
     return { from, to, text, count: hits.length, nth: hits.indexOf(editor.posToOffset(from)) + 1 };
 }
 
-/** Prefer the original range. Older selections without counts require a unique whole-word match. */
+/** After a move, the order of repeated words can change even when the count stays the same. */
 export function locateSelection(
     content: string,
     selection: QuerySelection
@@ -617,8 +627,8 @@ export function locateSelection(
     if (!text) return null;
     const hits = wholeWordOffsets(content, text);
     const { count = 1, nth = 1 } = selection;
-    if (hits.length !== count || nth < 1 || nth > count) return null;
-    const start = hits[nth - 1];
+    if (count !== 1 || nth !== 1 || hits.length !== 1) return null;
+    const start = hits[0];
     return { start, end: start + text.length };
 }
 

@@ -1997,23 +1997,9 @@ Input text: "${inputText}"`,
 	// Keep the name check and write together so overlapping imports never own the same backup.
 	private llBackupWrite = Promise.resolve();
 
-	private async prunePendingLlBackups(current: string) {
-		const dir = this.manifest.dir;
-		if (!dir) return;
-		const adapter = this.app.vault.adapter;
-		const prefix = `${dir}/${LL_BACKUP_PREFIX}`;
-		const cutoff = Date.now() - 7 * 86_400_000;
-		// A cleanup error must not turn a saved import into a failure.
-		const listing = await adapter.list(dir).catch(() => null);
-		for (const path of listing?.files ?? []) {
-			if (path === current || !path.startsWith(prefix)) continue;
-			if (!/^\d{4}-\d{2}-\d{2}(?:-\d+)?-pending\.json$/.test(path.slice(prefix.length))) continue;
-			const stat = await adapter.stat(path).catch(() => null);
-			if (stat?.type === 'file' && stat.mtime > 0 && stat.mtime < cutoff) {
-				await adapter.remove(path).catch(() => undefined);
-			}
-		}
-	}
+	// A pending backup can be the only recovery copy of a saved import. Only a rollback
+	// witnessed in this session is known not to have changed the live word list.
+	private llRolledBack = new Set<string>();
 
 	/**
 	 * Merges words read from Language Learner into the word list (settings page, button only; never runs
@@ -2032,8 +2018,15 @@ Input text: "${inputText}"`,
 			const adapter = this.app.vault.adapter;
 			const write = this.llBackupWrite.then(async () => {
 				const date = new Date().toISOString().slice(0, 10);
-				let path = `${dir}/${LL_BACKUP_PREFIX}${date}.json`;
-				for (let n = 2; await adapter.exists(pending(path)) || await adapter.exists(path); n++) path = `${dir}/${LL_BACKUP_PREFIX}${date}-${n}.json`;
+				const prefix = `${dir}/${LL_BACKUP_PREFIX}${date}`;
+				// A cancelled import can leave a gap. Pending and finished imports both reserve their number.
+				let next = 1;
+				for (const file of (await adapter.list(dir)).files) {
+					if (!file.startsWith(prefix)) continue;
+					const match = file.slice(prefix.length).match(/^(?:-(\d+))?(?:-pending)?\.json$/);
+					if (match) next = Math.max(next, Number(match[1] ?? 1) + 1);
+				}
+				const path = next === 1 ? `${prefix}.json` : `${prefix}-${next}.json`;
 				await adapter.write(pending(path), JSON.stringify(backup, null, 2));
 				backupPath = path;
 			});
@@ -2052,10 +2045,10 @@ Input text: "${inputText}"`,
 			if (!backupPath) throw error;
 			const reason = error && typeof error === 'object' && 'message' in error ? error.message : error;
 			const path = pending(backupPath);
+			this.llRolledBack.add(path);
 			throw new Error(`${errorMessage(reason)}\n${tr(`备份在 ${path}`, `Backup: ${path}`)}`);
 		}
 		if (backupPath) {
-			await this.prunePendingLlBackups(pending(backupPath));
 			try {
 				await this.app.vault.adapter.rename(pending(backupPath), backupPath);
 			} catch {
@@ -2072,9 +2065,11 @@ Input text: "${inputText}"`,
 		const adapter = this.app.vault.adapter;
 		try {
 			if (!(await adapter.exists(dir))) return null;
-			const files = sortLlBackups((await adapter.list(dir)).files);
+			// A newer pending file blocks undo of an older batch, even after a restart.
+			const paths = (await adapter.list(dir)).files.filter(path => !this.llRolledBack.has(path));
+			const files = sortLlBackups(paths, true);
 			const path = files[files.length - 1];
-			if (!path) return null;
+			if (!path || path.endsWith('-pending.json')) return null;
 			const backup = JSON.parse(await adapter.read(path)) as LlBackup;
 			return llBackupUndoable(backup) ? { path, backup } : null;
 		} catch {
@@ -2083,7 +2078,9 @@ Input text: "${inputText}"`,
 	}
 
 	/** Undoes the last Language Learner import from its backup; the backup is kept and marked as undone. */
-	async undoLanguageLearnerImport(path: string, backup: LlBackup): Promise<{ removed: number; restored: number }> {
+	async undoLanguageLearnerImport(path: string, backup: LlBackup): Promise<{ removed: number; restored: number } | null> {
+		// Another import may have finished while the confirmation was open.
+		if ((await this.lastLanguageLearnerImport())?.path !== path) return null;
 		const undone = undoLlImport(backup, this.settings.englishVocabItems, this.settings.japaneseVocabItems);
 		this.settings.learningStats.totalWords = Math.max(0, this.settings.learningStats.totalWords - undone.removed);
 		await this.saveSettings();

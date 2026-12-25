@@ -44,8 +44,8 @@ test('without a usable configuration nothing is sent', async () => {
 
 test('a failed analysis says which service failed and what to do next', async () => {
   const m = withAi(async () => ({ status: 402, text: JSON.stringify({ error: { message: 'Insufficient Balance' } }) }), { 'deepseek-api-key': 'fake-d' });
-  const text = await m.getJapaneseTranslationTS('猫', { japaneseSections: {} }, logger, config({ provider: 'deepseek', model: 'deepseek-flash' }));
-  assert.match(text, /^DeepSeek：余额或额度不足。去服务商后台充值，或换一家服务商。/);
+  await assert.rejects(m.getJapaneseTranslationTS('猫', { japaneseSections: {} }, logger, config({ provider: 'deepseek', model: 'deepseek-flash' })),
+    { message: /^DeepSeek：余额或额度不足。去服务商后台充值，或换一家服务商。/ });
 });
 
 test('translation returns null when the reply has no text', async () => {
@@ -162,7 +162,7 @@ test('moving the old word list counts its new cards in the statistics', async ()
   assert.match(fs.readFileSync(path.join(import.meta.dirname, 'src/main.ts'), 'utf8'), /this\.settings\.learningStats\.totalWords \+= Math\.max\(0, count\(\) - entriesBefore\);/);
 });
 
-test('a moved selection follows its whole-word ordinal only while the count matches', () => {
+test('a repeated word is replaced only at the original selection', () => {
   const utils = load('src/utils.ts', obsidianStub(async () => ({})));
   const note = 'card car\ncar car';
   const selection = utils.captureSelection({
@@ -173,7 +173,7 @@ test('a moved selection follows its whole-word ordinal only while the count matc
   });
   assert.equal(selection.count, 3);
   assert.equal(selection.nth, 2);
-  assert.equal(utils.replaceSelectionInText('KEEP\n' + note, selection, 'CAR'), 'KEEP\ncard car\nCAR car');
+  assert.equal(utils.replaceSelectionInText('KEEP\n' + note, selection, 'CAR'), 'KEEP\n' + note);
   assert.equal(utils.locateSelection('KEEP\n' + note + ' car', selection), null);
   assert.equal(utils.replaceSelectionInText(note + ' car', selection, 'CAR'), 'card car\nCAR car car');
 });
@@ -189,9 +189,14 @@ test('deleted selection leaves the other whole word alone and shows a notice', a
   const content = '\nI own a car.';
   const writes = [];
   const events = [];
+  const panel = {};
   const app = {
     vault: { getAbstractFileByPath: () => file, process: async (_, fn) => writes.push(fn(content)) },
-    workspace: { trigger: (event, text) => events.push([event, text]) },
+    workspace: {
+      getLeavesOfType: () => [panel],
+      revealLeaf: async leaf => { assert.equal(leaf, panel); },
+      trigger: (event, text) => events.push([event, text]),
+    },
   };
   const settings = { outputDestination: 'replace' };
   const args = [logger, 'car', '[译]', file.path, sel];
@@ -276,6 +281,7 @@ function importFixture() {
   const files = new Map();
   const adapter = {
     exists: async p => p === dir || files.has(p),
+    stat: async p => files.has(p) ? { type: 'file', mtime: Date.now() } : null,
     write: async (p, data) => { files.set(p, data); },
     remove: async p => { files.delete(p); },
     rename: async (from, to) => {
@@ -380,7 +386,7 @@ test('failed import reports the retained pending backup path and save error', as
   });
 });
 
-test('only a successful import prunes its own pending backups older than seven days', async () => {
+test('old pending backups of unknown status survive later imports', async () => {
   const { plugin, files, run } = importFixture();
   const prefix = plugin.manifest.dir + '/word-list-before-ll-import-2025-01-01';
   const old = prefix + '-pending.json';
@@ -402,8 +408,174 @@ test('only a successful import prunes its own pending backups older than seven d
   plugin.saveData = async () => {};
   const result = await run('river');
   assert.equal(result.added, 1);
-  assert.equal(files.has(old), false);
-  assert.equal(files.has(numbered), false);
-  for (const path of keep) assert.equal(files.get(path), 'original');
+  for (const path of [...keep, old, numbered]) assert.equal(files.get(path), 'original');
   assert.deepEqual([...(await plugin.lastLanguageLearnerImport()).backup.imported.en.added], ['river']);
+});
+
+test('reordered paragraphs never redirect a moved selection to another occurrence', () => {
+  const utils = load('src/utils.ts', obsidianStub());
+  const selection = utils.captureSelection({
+    getValue: () => 'A car\nB car',
+    getSelection: () => 'car',
+    getCursor: which => ({ line: 0, ch: which === 'from' ? 2 : 5 }),
+    posToOffset: pos => pos.ch,
+  });
+  const changed = 'Title\nB car\nA car';
+  assert.equal(utils.replaceSelectionInText(changed, selection, 'CAR'), changed);
+});
+
+test('an empty Antigravity final answer fails Japanese analysis without replacing the note or cache', async () => {
+  const obsidian = obsidianStub();
+  const notices = [];
+  obsidian.Notice = class { constructor(message) { notices.push(message); } hide() {} };
+  obsidian.TFile = class {};
+  const ai = load('ai-entry.test-only.mjs', obsidian);
+  const client = ai.initAi({ getSecret: () => null });
+  let calls = 0;
+  client.o.cli = {
+    find: async () => 'agy',
+    deleteConversation: async () => {},
+    run: async (_, line) => {
+      calls++;
+      line(JSON.stringify({ event: 'step_update', step_update: { step_type: 'agent_response', text_delta: 'partial' } }));
+      line(JSON.stringify({ event: 'result', conversation_id: '12345678-1234-1234-1234-123456789abc', result: { status: 'SUCCESS', response: '' } }));
+      return { code: 0, stderr: '' };
+    },
+  };
+  const plugin = new ai.Plugin();
+  const file = Object.assign(new obsidian.TFile(), { path: 'note.md', name: 'note.md' });
+  let note = '猫';
+  let cache = 'previous entry';
+  plugin.app = {
+    vault: {
+      getAbstractFileByPath: () => file,
+      process: async (_, fn) => { note = fn(note); },
+      adapter: { mkdir: async () => {}, write: async (_, data) => { cache = data; } },
+    },
+    workspace: { trigger() {} },
+  };
+  plugin.manifest = { dir: 'plugins/polyglot-helper' };
+  plugin.settings = { ...ai.freshDefaultSettings(), outputDestination: 'replace', disableJapaneseVoiceDuringAnalysis: true, enableLearningTracker: false };
+  plugin.logger = logger;
+  plugin.getApiConfig = () => config({ provider: 'antigravity', model: 'gemini-4-neon-low' });
+  plugin.saveSettings = async () => {};
+  plugin.japaneseProcessor = new ai.JapaneseProcessor(plugin.app, plugin.settings, logger, plugin.manifest.dir);
+  const outcome = await plugin.processJapanese(note, true, file, {
+    from: { line: 0, ch: 0 }, to: { line: 0, ch: 1 }, text: note, count: 1, nth: 1,
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual([outcome.status, note, cache, plugin.settings.queryHistory.length], ['failed', '猫', 'previous entry', 0]);
+  assert.ok(notices.some(message => /处理失败.*Antigravity/.test(message)));
+});
+
+test('a saved import with a pending backup blocks undo of the previous batch after restart', async () => {
+  const { plugin, run } = importFixture();
+  let disk;
+  plugin.saveData = async settings => { disk = JSON.parse(JSON.stringify(settings)); };
+  await run('bank');
+  assert.ok(await plugin.lastLanguageLearnerImport());
+  plugin.app.vault.adapter.rename = async () => { throw new Error('read only'); };
+  assert.ok((await run('river')).pendingBackup);
+  const restarted = importFixture().plugin;
+  restarted.app = plugin.app;
+  restarted.settings = disk;
+  assert.deepEqual(Object.keys(disk.englishVocabItems), ['bank', 'river']);
+  assert.equal((await restarted.lastLanguageLearnerImport())?.path ?? null, null);
+  assert.equal(await plugin.lastLanguageLearnerImport(), null);
+});
+
+test('a gap left by a conflicting import does not redirect undo to the second batch', async () => {
+  const { plugin, run } = importFixture();
+  const adapter = plugin.app.vault.adapter;
+  const write = adapter.write;
+  const remove = adapter.remove;
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  adapter.write = async (path, data) => {
+    await write(path, data);
+    if (!plugin.settings.englishVocabItems.bank) plugin.settings.englishVocabItems.bank = { word: 'bank', translation: 'edited' };
+  };
+  adapter.remove = async path => { await wait; await remove(path); };
+  const first = assert.rejects(run('bank'), /word list changed/i);
+  await run('river');
+  release();
+  await first;
+  assert.match((await plugin.lastLanguageLearnerImport()).path, /-2\.json$/);
+  await run('lake');
+  const last = await plugin.lastLanguageLearnerImport();
+  await plugin.undoLanguageLearnerImport(last.path, last.backup);
+  assert.deepEqual(Object.keys(plugin.settings.englishVocabItems), ['bank', 'river']);
+  assert.match(last.path, /-3\.json$/);
+});
+
+test('a saved import keeps its recovery copy eight days after a failed backup rename', async () => {
+  const { plugin, files, run } = importFixture();
+  const adapter = plugin.app.vault.adapter;
+  const rename = adapter.rename;
+  adapter.rename = async () => { throw new Error('read only'); };
+  const { pendingBackup } = await run('bank');
+  const original = files.get(pendingBackup);
+  assert.ok(original);
+  adapter.rename = rename;
+  adapter.stat = async () => ({ type: 'file', mtime: Date.now() - 8 * 86_400_000 });
+  await run('river');
+  assert.equal(files.get(pendingBackup), original);
+  assert.deepEqual([...(await plugin.lastLanguageLearnerImport()).backup.imported.en.added], ['river']);
+});
+
+test('a lost selection opens the closed panel before delivering the result', async () => {
+  const obsidian = obsidianStub();
+  obsidian.TFile = class {};
+  const utils = load('src/utils.ts', obsidian);
+  const file = Object.assign(new obsidian.TFile(), { path: 'note.md' });
+  const shown = [];
+  const writes = [];
+  let ready = false;
+  const leaf = { setViewState: async state => { leaf.type = state.type; } };
+  const app = {
+    vault: { getAbstractFileByPath: () => file, process: async (_, fn) => writes.push(fn('gone')) },
+    workspace: {
+      getLeavesOfType: type => leaf.type === type ? [leaf] : [],
+      getRightLeaf: () => leaf,
+      revealLeaf: async target => {
+        await Promise.resolve();
+        ready = target === leaf && leaf.type === 'polyglot-helper-view';
+      },
+      trigger: (event, text) => { if (ready && event === 'polyglot-query-success') shown.push(text); },
+    },
+  };
+  const selection = { from: { line: 0, ch: 0 }, to: { line: 0, ch: 3 }, text: 'car', count: 1, nth: 1 };
+  const output = await utils.handlePriorityOutput(app, { outputDestination: 'replace' }, {}, logger, 'car', 'CAR', file.path, selection);
+  assert.deepEqual(writes, []);
+  assert.equal(output.destination, 'sidebar');
+  assert.deepEqual(shown, ['CAR\n\n\n']);
+});
+
+test('a blank Japanese analysis is an error, not an entry', async () => {
+  const m = load('ai-entry.test-only.mjs', obsidianStub());
+  const client = m.initAi({ getSecret: () => null });
+  client.complete = async () => ({ text: '  ' });
+  await assert.rejects(m.getJapaneseTranslationTS('猫', { japaneseSections: {} }, logger, config({ provider: 'antigravity' })),
+    { message: /模型没有返回内容/ });
+});
+
+test('a pending backup above a gap reserves its number for the next import', async () => {
+  const { plugin, files, run } = importFixture();
+  const date = new Date().toISOString().slice(0, 10);
+  const prefix = plugin.manifest.dir + '/word-list-before-ll-import-' + date;
+  files.set(prefix + '-10-pending.json', 'recovery');
+  files.set(prefix + '-2.json', 'earlier');
+  await run('lake');
+  assert.equal((await plugin.lastLanguageLearnerImport())?.path, prefix + '-11.json');
+  assert.equal(files.get(prefix + '-10-pending.json'), 'recovery');
+});
+
+test('a stale undo button cannot undo an earlier import after a failed backup rename', async () => {
+  const { plugin, run } = importFixture();
+  await run('bank');
+  const previous = await plugin.lastLanguageLearnerImport();
+  plugin.app.vault.adapter.rename = async () => { throw new Error('read only'); };
+  await run('river');
+  await plugin.undoLanguageLearnerImport(previous.path, previous.backup);
+  assert.deepEqual(Object.keys(plugin.settings.englishVocabItems), ['bank', 'river']);
 });

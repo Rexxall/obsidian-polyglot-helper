@@ -117,21 +117,22 @@ export async function getJapaneseTranslationTS(
         分析対象: "${text}"
     `;
 
+    let content: string;
     try {
-        const content = await chat(apiConfig, {
+        content = await chat(apiConfig, {
             system: "You are a Japanese language teacher who provides analysis in Markdown format.",
             user: prompt,
             temperature: 0.3,
             maxTokens: 8192,
             timeoutMs: ANALYSIS_TIMEOUT_MS,
         });
-        if (content.trim()) return content;
-        logger.error('获取日语分析时模型返回了空内容');
-        return tr("模型没有返回内容。换一个模型再试。", "The model returned nothing. Try another model.");
     } catch (error) {
         logger.error("调用LLM进行日语分析时出错", errorMessage(error));
-        return describeAiError(error);
+        throw new Error(describeAiError(error));
     }
+    if (content.trim()) return content;
+    logger.error('获取日语分析时模型返回了空内容');
+    throw new Error(tr("模型没有返回内容。换一个模型再试。", "The model returned nothing. Try another model."));
 }
 
 export async function getJapaneseSimpleTranslationTS(
