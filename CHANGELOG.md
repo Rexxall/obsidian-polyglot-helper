@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.14.2
+
+- **A failed analysis is never written into the note.** When the AI gives an error or an empty answer, a Japanese analysis stops with a message; the selected text, the cache and the history stay as they were. When only some of several lines fail, the notice says how many were done.
+- **Replacing a selection is stricter about repeated words.** If the note changed while the lookup ran and the word is there more than once, the note is left alone and the result goes to the side panel, which opens if it was closed.
+- **Undo last import undoes the last import only.** It is not offered for an earlier one when the newest import's backup could not be finished. Imports made at the same time each keep their own backup, and an unfinished backup is kept instead of being deleted after a week.
+- If saving an import fails, the message says where its backup is.
+- **Errors from Claude Code, Codex and Antigravity (agy) no longer show keys or passwords** that the program printed. An agy run that ends without a full answer now fails with a clear message instead of being used.
+
 ## 1.14.1
 
 - **Clearing the cache never deletes your files.** *Clear audio cache* and *Clear translation cache* used to delete whole folders (the Japanese audio folder you set, `Audio/Japanese`, a `voice-cache` folder in the vault) with everything in them; they now move only the audio files the plugin made (`…_<code>.mp3`) to the trash and leave folders and anything else alone.
