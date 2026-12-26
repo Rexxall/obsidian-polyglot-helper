@@ -1,4 +1,4 @@
-// The word list on two devices that share one synced data.json.
+// The word list on two devices that share one synced data.json, and moving words an earlier version scheduled too late.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
@@ -235,4 +235,45 @@ test('devices end up with the same list whatever order files arrive in, and then
     assert.deepEqual(byKey(lists[2]), byKey(lists[0]), `round ${round}`);
     assert.equal(new Set(Object.values(lists[0]).map((i) => i.id)).size, Object.keys(lists[0]).length);
   }
+});
+
+const late = (w, history, days, extra = {}) => {
+  const last = history.length ? history.at(-1).timestamp : Date.now() - 10 * DAY;
+  return word(w, w, { reviewHistory: history, reviewCount: history.length, lastReviewed: last, nextReview: last + days * DAY, ...extra });
+};
+const knew = (ago, ...performances) => performances.map((performance, i) => ({ timestamp: Date.now() - ago * DAY - (performances.length - i) * 1000, performance }));
+
+test('words an earlier version put too far off: counted first, moved only on request, after a backup', async () => {
+  const start = shared(
+    late('far', knew(2, 4, 4), 400),
+    late('forgot', knew(5, 4, 1), 60),
+    late('fine', knew(2, 4, 4), 3),
+    late('spread', knew(2, 4, 4, 4, 4), 15.4),
+    late('counted', [], 300, { reviewCount: 3 }),
+    word('imported', '没复习过', { nextReview: Date.now() + 200 * DAY }),
+    word('fresh', '新词'),
+  );
+  const a = await device(start);
+  const before = plain(a.p.settings.englishVocabItems);
+  const found = plain(a.p.lateReviews());
+  assert.deepEqual(found, { total: 3, due: 2 });
+  assert.deepEqual(plain(a.p.settings.englishVocabItems), before, 'counting changes nothing');
+
+  a.noFiles = true;
+  await assert.rejects(a.p.moveLateReviews());
+  assert.deepEqual(plain(a.p.settings.englishVocabItems), before, 'no backup, no change');
+  a.noFiles = false;
+
+  const done = plain(await a.p.moveLateReviews());
+  assert.equal(done.moved, 3);
+  assert.deepEqual(JSON.parse(a.files.get(done.backup)).englishVocabItems, before);
+  const now = a.disk.englishVocabItems;
+  for (const [w, days] of [['far', 3], ['forgot', 1 / 24], ['counted', 7]]) assert.equal(Math.round(now[w].nextReview - before[w].lastReviewed), Math.round(days * DAY), w);
+  for (const w of ['fine', 'spread', 'imported', 'fresh']) assert.equal(now[w].nextReview, before[w].nextReview, w);
+  assert.equal(now.far.reviewCount, 2);
+  assert.deepEqual(plain(a.p.lateReviews()), { total: 0, due: 0 });
+  // The other device still has the old dates: the moved ones win there too.
+  const b = await device(start);
+  await b.receive(a);
+  assert.equal(b.p.settings.englishVocabItems.far.nextReview, now.far.nextReview);
 });

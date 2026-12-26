@@ -110,6 +110,8 @@ export const SETTINGS_SEARCH_TERMS: string[] = [
 	'Daily goal',
 	'复习间隔设置',
 	'Review intervals',
+	'提前排得太晚的词',
+	'Bring late reviews forward',
 	'学习统计',
 	'Statistics',
 	'从 Language Learner 导入',

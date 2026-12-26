@@ -815,6 +815,34 @@ export class PolyglotSettingTab extends PluginSettingTab {
 						}
 					}));
 			
+			new Setting(containerEl)
+				.setName(tr('提前排得太晚的词', 'Bring late reviews forward'))
+				.setDesc(tr('1.14.2 和更早的版本会把一些词排到很久以后。先告诉你有几个，再按上面的间隔改。', 'Version 1.14.2 and earlier put some words off for too long. Shows how many first, then sets them by the intervals above.'))
+				.addButton(button => button
+					.setButtonText(tr('查找', 'Find words'))
+					.onClick(async () => {
+						const { total, due } = this.plugin.lateReviews();
+						if (!total) {
+							new Notice(tr('没有排得太晚的词。', 'No word is scheduled too late.'));
+							return;
+						}
+						const confirmed = await confirmAction(
+							this.app,
+							tr(
+								`有 ${total} 个词的下次复习排得太晚，改完后其中 ${due} 个现在就该复习。\n改之前先把词表备份到插件文件夹。复习记录不变。`,
+								`${plural(total, 'word')} scheduled too late; ${due} of them will be due now.\nThe word list is backed up to the plugin folder first. Review history stays.`,
+							),
+							tr('提前', 'Bring forward'),
+						);
+						if (!confirmed) return;
+						try {
+							const { moved, backup } = await this.plugin.moveLateReviews();
+							new Notice(tr(`已提前 ${moved} 个词。备份在 ${backup}。`, `${plural(moved, 'word')} brought forward. Backup: ${backup}.`));
+						} catch (error) {
+							new Notice(tr(`没有改成：${errorMessage(error)}`, `Not changed: ${errorMessage(error)}`));
+						}
+					}));
+
 			// 学习数据管理
 			const statsInfo = createFragment();
 			statsInfo.append(

@@ -1848,6 +1848,21 @@ Input text: "${inputText}"`,
 		return path;
 	}
 
+	/** Words an earlier version put off for longer than the intervals say, and how many would be due at once. */
+	lateReviews(): { total: number; due: number } {
+		const late = this.learningTracker.findLateReviews();
+		return { total: late.length, due: late.filter(({ at }) => at <= Date.now()).length };
+	}
+
+	/** Brings those words forward (settings page, button only). The word list is backed up first; without a backup nothing changes. */
+	async moveLateReviews(): Promise<{ moved: number; backup: string }> {
+		const backup = await this.backUpWords('word-list-before-reschedule', this.wordLists());
+		const late = this.learningTracker.findLateReviews();
+		for (const { item, at } of late) item.nextReview = at;
+		await this.saveSettings();
+		return { moved: late.length, backup };
+	}
+
 	private dueStatusEl: HTMLElement | null = null;
 	/** The sentence the last looked-up word sat in, so the word card can lead with it. Never saved. */
 	lookupContext: { word: string; sentence: string } | null = null;

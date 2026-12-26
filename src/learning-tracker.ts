@@ -111,6 +111,22 @@ export class LearningTracker {
     }
 
     /**
+     * 旧版本排得太晚的词：从上次复习算起，按现在的规则早该到了（留出一成浮动和取整的一天）。没复习过的词不算。
+     * 只找，不改；`at` 是按现在的规则该到的时间。
+     */
+    findLateReviews(): Array<{ item: JapaneseVocabularyItem | EnglishVocabularyItem; at: number }> {
+        const out: Array<{ item: JapaneseVocabularyItem | EnglishVocabularyItem; at: number }> = [];
+        for (const item of [...Object.values(this.settings.englishVocabItems), ...Object.values(this.settings.japaneseVocabItems)]) {
+            if (!item.lastReviewed || !item.nextReview) continue;
+            const performance = item.reviewHistory?.at(-1)?.performance ?? KNEW;
+            const wait = performance <= 1 ? 1000 * 60 * 60 : this.intervalDays(knownInARow(item), performance) * 24 * 60 * 60 * 1000;
+            const slack = performance <= 1 ? 0 : wait * 0.1 + 24 * 60 * 60 * 1000;
+            if (item.nextReview > item.lastReviewed + wait + slack) out.push({ item, at: item.lastReviewed + wait });
+        }
+        return out;
+    }
+
+    /**
      * 更新每日统计数据
      */
     private updateDailyStats(newWord: boolean, review: boolean, correct: boolean, incorrect: boolean): void {
