@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.15.0
+
+- **Learn to say it** and the quick word card never send comments (`%% %%`, `<!-- -->`), code blocks or link targets, wherever they are in a line or a selection, and never more than 6,000 characters. You are asked once for each AI service, and again when it changes, for example on a phone. After this update it asks once more.
+- Reviews follow the intervals in the settings: 1, 3, 7, 14, 30, 90, 180 days by default. **Forgot** starts a word over. Due dates already set stay as they are; **Bring late reviews forward** in the settings counts the words earlier versions put off for too long and, after a backup, moves them.
+- Changing a word's spelling updates its underline at once, and adding the old spelling later makes a new card.
+- The save button in a full entry shows a word as saved only when it was, and saves the word you looked up.
+- Exporting asks before it replaces a file it did not write.
+- Undoing a Language Learner import works after an import that was cut off, and restores the notes of words you have reviewed since.
+- **Several devices keep one word list.** Words added, changed, reviewed or deleted on each device are merged when `data.json` syncs, instead of the last device to save wiping the others' words. Update the plugin on every device: one still on 1.14.2 or earlier can drop words or bring deleted ones back. The first time, the list is backed up in the plugin folder.
+
 ## 1.14.2
 
 - **A failed analysis is never written into the note.** When the AI gives an error or an empty answer, a Japanese analysis stops with a message; the selected text, the cache and the history stay as they were. When only some of several lines fail, the notice says how many were done.
