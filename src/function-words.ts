@@ -59,15 +59,28 @@ export function autoAddMeaning(full: string, english: boolean, word = '', severa
 
 /**
  * The first run of Chinese in an entry's plain text: not from a heading, callout title or bold label (核心释义, 例句),
- * a link's text (查看图片) or a line with kana or ruby (Japanese, not a gloss).
+ * a link's text (查看图片), a line that gives something else (词性: 动词) or a line with kana or ruby (Japanese, not a gloss).
  */
+const NOT_A_GLOSS = /\*\*(?:词性|基本形|读音|场景|中文句子|参考答案)/;
 function plainChinese(entry: string): string {
 	const body = entry.split('\n')
-		.filter((l) => !/^\s*(?:#|>\s*\[!)/.test(l) && !/[\u3040-\u30ff]|<ruby>/.test(l))
+		.filter((l) => !/^\s*(?:#|>\s*\[!)/.test(l) && !/[\u3040-\u30ff]|<ruby>/.test(l) && !NOT_A_GLOSS.test(l))
 		.join('\n')
 		.replace(/!?\[[^\]]*\]\([^)]*\)/g, '')
 		.replace(/\*\*[^*\n]+\*\*/g, '');
 	return body.match(/[一-龥]{2,}[、，；：。！？]*[一-龥]*/)?.[0] ?? '';
+}
+
+/**
+ * The Japanese word of an entry that was looked up from Chinese (告别 → 別れる), or none when the query is Japanese itself.
+ * Kanji alone can be either: it is Chinese when the entry's dictionary form is another word written with kana.
+ */
+export function japaneseForChinese(query: string, result: string): string {
+	const word = query.trim();
+	if (!/^[一-龥]+$/.test(word)) return '';
+	const form = result.match(/^> - \*\*(?:基本形|Dictionary form):\*\*\s*(.+)$/m)?.[1]
+		.replace(/<rt>.*?<\/rt>|<[^>]*>|[*`]/g, '').replace(/[（(].*$/, '').trim() ?? '';
+	return /^[一-龥々ぁ-ヿ]+$/.test(form) && /[ぁ-ヿ]/.test(form) && ![...word].some((c) => form.includes(c)) ? form : '';
 }
 
 /**

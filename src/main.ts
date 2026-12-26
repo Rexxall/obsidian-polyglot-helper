@@ -58,7 +58,7 @@ import { applyLlImport, llBackupUndoable, llImportLanded, llIncoming, LL_BACKUP_
 import { fire } from './shared/fire';
 import { errorMessage } from './shared/errors';
 import { tr } from './shared/i18n';
-import { autoAddEnglishWord, autoAddJapaneseMeaning, autoAddMeaning } from './function-words';
+import { autoAddEnglishWord, autoAddJapaneseMeaning, autoAddMeaning, japaneseForChinese } from './function-words';
 import { isPluginAudioFile } from './audio-cache';
 // --- Interfaces and Defaults ---
 const DEFAULT_SETTINGS: PolyglotHelperSettings = {
@@ -1208,7 +1208,9 @@ export default class PolyglotHelper extends Plugin {
 		try {
 			// 从结果中提取日语文本
 			const japaneseMatch = result.match(/## (.+?) -/);
-			const japaneseText = japaneseMatch ? japaneseMatch[1].trim() : originalText;
+			// Looked up from Chinese: the entry's Japanese word is what to learn, and the query is what it means.
+			const fromChinese = japaneseForChinese(originalText, result);
+			const japaneseText = fromChinese || (japaneseMatch ? japaneseMatch[1].trim() : originalText);
 
 			// 提取读音
 			const readingMatch = result.match(/\*\*(?:读音|Reading)[：:]\*\*\s*([^\n]+)/);
@@ -1216,7 +1218,7 @@ export default class PolyglotHelper extends Plugin {
 
 			// 提取翻译
 			// The 中文翻译 line, else plain Chinese that is not the word itself; never a part of speech or a section name.
-			const translation = autoAddJapaneseMeaning(result, japaneseText, entryLanguage(this.settings) === 'en');
+			const translation = fromChinese ? originalText : autoAddJapaneseMeaning(result, japaneseText, entryLanguage(this.settings) === 'en');
 
 			// 提取例句
 			const examples: string[] = [];

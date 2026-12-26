@@ -65,3 +65,14 @@ test('auto-add never saves a link text, another word\'s meaning, a part of speec
   assert.equal(autoAddJapaneseMeaning('## 学校\n> [!success] 翻译结果\n> - **敬语型:** <ruby>学校<rt>がっこう</rt></ruby>\n', '学校', false), '', 'not a section name');
   assert.equal(autoAddJapaneseMeaning('**中文翻译:** 学校\n', '学校', false), '学校', 'the labelled line wins');
 });
+
+test('auto-add never takes a part of speech for a meaning, and learns the Japanese of a Chinese query', () => {
+  const { autoAddJapaneseMeaning, japaneseForChinese } = load('src/function-words.ts');
+  const entry = (form) => `> [!info] 词汇分析\n> - **词性:** 动词\n> - **基本形:** ${form}\n> - **读音:** わかれる\n`;
+  assert.equal(autoAddJapaneseMeaning(`## 別れる - 別れる\n\n${entry('別れる')}`, '別れる', false), '');
+  assert.equal(autoAddJapaneseMeaning(`## 別れる - 別れる\n\n${entry('別れる')}> - **解说:** 表示分手\n`, '別れる', false), '表示分手');
+  assert.equal(japaneseForChinese('告别', entry('<ruby>別<rt>わか</rt></ruby>れる')), '別れる');
+  assert.equal(japaneseForChinese('学校', entry('<ruby>学校<rt>がっこう</rt></ruby>')), '', 'Japanese itself');
+  assert.equal(japaneseForChinese('勉強', entry('勉強する')), '', 'a form of the same word');
+  assert.equal(japaneseForChinese('別れた', entry('別れる')), '');
+});
