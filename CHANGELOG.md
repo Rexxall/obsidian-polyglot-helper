@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Recommended models are up to date: Claude Sonnet 5.6, Claude Opus 5.6 and GPT-6.2 Sol. A model you already chose stays as it is.
+
 ## 1.15.0
 
 - **Learn to say it** and the quick word card never send comments (`%% %%`, `<!-- -->`), code blocks or link targets, wherever they are in a line or a selection, and never more than 6,000 characters. You are asked once for each AI service, and again when it changes, for example on a phone. After this update it asks once more.

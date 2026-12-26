@@ -99,8 +99,8 @@ AI の設定一つは、プロバイダー、Obsidian のキーチェーン（**
 
 | プロバイダー | おすすめのモデル | キー |
 | --- | --- | --- |
-| OpenAI | `gpt-6-luna`、`gpt-6.1-terra`、`gpt-6.1-sol` | [platform.openai.com](https://platform.openai.com/api-keys) |
-| Anthropic（Claude） | `claude-haiku-5-5`、`claude-sonnet-5-5`、`claude-opus-5-5` | [platform.claude.com](https://platform.claude.com/settings/keys) |
+| OpenAI | `gpt-6-luna`、`gpt-6.1-terra`、`gpt-6.2-sol` | [platform.openai.com](https://platform.openai.com/api-keys) |
+| Anthropic（Claude） | `claude-haiku-5-5`、`claude-sonnet-5-6`、`claude-opus-5-6` | [platform.claude.com](https://platform.claude.com/settings/keys) |
 | Google Gemini | `gemini-3.5-flash-lite`、`gemini-3.8-flash` | [aistudio.google.com](https://aistudio.google.com/apikey) |
 | DeepSeek | `deepseek-flash` | [platform.deepseek.com](https://platform.deepseek.com/api_keys) |
 | OpenRouter | サービス側の一覧から選ぶ | [openrouter.ai](https://openrouter.ai/keys) |
