@@ -847,6 +847,8 @@ export default class PolyglotHelper extends Plugin {
 	}
 
 	async processQuickEnglish(query: string, force: boolean) {
+		// The note open now, not the one open when the answer comes.
+		const filePath = this.app.workspace.getActiveFile()?.path;
 		try {
 			// 使用性能优化器进行翻译
 			const result = await this.performanceOptimizer.optimizedTranslation(query, {
@@ -862,10 +864,6 @@ export default class PolyglotHelper extends Plugin {
 				}
 
 				this.logger.info(`快捷翻译成功: ${query} -> ${result}`);
-
-				// 获取当前活动文件路径
-				const activeFile = this.app.workspace.getActiveFile();
-				const filePath = activeFile?.path;
 
 				// 使用优先级输出处理：侧边栏选择优先，固定文件和新文件时使用语言特定路径
 				const outputInfo = await handlePriorityOutput(
@@ -952,6 +950,8 @@ export default class PolyglotHelper extends Plugin {
 	}
 
 	async processQuickJapanese(query: string, force: boolean) {
+		// The note open now, not the one open when the answer comes.
+		const filePath = this.app.workspace.getActiveFile()?.path;
 		// 创建一个持续的处理状态提示
 		const processingNotice = new Notice(tr("正在翻译并生成语音...", "Translating and generating speech..."), 0);
 
@@ -1027,10 +1027,6 @@ export default class PolyglotHelper extends Plugin {
 				const useRomaji = (this.settings.quickTranslationOptions?.showRomaji ?? false) && !!precomputedRomaji && precomputedRomaji.trim().length > 0;
 				const header = `### ${query} - ${japaneseTranslation}${useRomaji ? ` （${precomputedRomaji}）` : ''}`;
 				const markdownResult = `${header}\n---\n`;
-
-				// 获取当前活动文件路径
-				const activeFile = this.app.workspace.getActiveFile();
-				const filePath = activeFile?.path;
 
 				// 使用优先级输出处理
 				const outputInfo = await handlePriorityOutput(

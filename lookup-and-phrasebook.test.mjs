@@ -67,6 +67,31 @@ function setup() {
   return { settings, t: new LearningTracker({}, settings, async () => {}) };
 }
 
+for (const lang of ['English', 'Japanese']) {
+  test(`quick translation (${lang}) is added to the note that was open when it was asked for`, async () => {
+    const appended = [];
+    const p = new Plugin();
+    let active = { path: 'A.md' };
+    const file = (path) => Object.assign(new known.TFile(), { path, name: path });
+    p.app = {
+      workspace: { getActiveFile: () => active, getLeavesOfType: () => [], trigger() {} },
+      vault: { getAbstractFileByPath: file, append: async (f) => { appended.push(f.path); } },
+    };
+    p.manifest = {};
+    p.settings = { ...freshDefaultSettings(), outputDestination: 'appendCurrent' };
+    p.saveSettings = async () => {};
+    p.logger = { info() {}, warn() {}, error(...e) { throw e.at(-1); } };
+    const answer = async (text) => { await tick(); active = { path: 'B.md' }; return text; };
+    p.performanceOptimizer = { optimizedTranslation: () => answer('银行') };
+    initAi({ getSecret: () => 'made-up', setSecret() {} });
+    p.tryGetApiConfig = () => ({ name: 'x', enabled: true, ai: { provider: 'openai', model: 'm' } });
+    p.translateToJapaneseRich = async () => ({ jp: await answer('銀行'), romaji: 'ginkou' });
+    p.getJapaneseReading = async () => 'ぎんこう';
+    await p[`processQuick${lang}`]('bank', false);
+    assert.deepEqual(appended, ['A.md'], notices.join());
+  });
+}
+
 test('a word every object has a property for can be saved like any other', async () => {
   const { settings, t } = setup();
   await t.addEnglishVocabularyItem('constructor', '构造函数');
