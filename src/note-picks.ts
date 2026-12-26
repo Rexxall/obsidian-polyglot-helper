@@ -4,6 +4,7 @@
  * where a phrase sits in the note, which key a card is stored under) so they can be tested without
  * Obsidian. Nothing here runs unless the user starts the command.
  */
+import { nextSenseKey } from './vocab-senses';
 
 export type PickTarget = 'ja' | 'en';
 
@@ -447,8 +448,5 @@ export function produceKey(store: Record<string, { direction?: string }>, base: 
 	const keys = Object.keys(store).filter((k) => k === base || k.replace(/#\d+$/, '') === base);
 	const existing = keys.find((k) => store[k].direction === 'produce');
 	if (existing) return existing;
-	if (!(base in store)) return base;
-	let n = 2;
-	while (`${base}#${n}` in store) n++;
-	return `${base}#${n}`;
+	return nextSenseKey(store, base);
 }

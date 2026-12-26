@@ -6,6 +6,7 @@ import { ReviewSession, sourceNote } from './review-session';
 import { parseWordCards, WordCard, CardLine } from './word-card';
 import { isJapaneseText, sentenceAround } from './lookup-popover';
 import { spelledAs } from './learning-tracker';
+import { hasKey } from './vocab-senses';
 import { cleanLine } from './note-picks';
 import { getAudioUrl, POLYGLOT_HELPER_VIEW_TYPE } from './utils';
 import { createObsidianPicker } from './ui/obsidian-picker';
@@ -501,7 +502,7 @@ export class PolyglotHelperView extends ItemView {
     private findVocabItem(word: string) {
         const s = this.plugin.settings;
         if (!word) return undefined;
-        return [s.englishVocabItems[word.toLowerCase()], s.englishVocabItems[word]].find(item => item && spelledAs(item, word))
+        return [word.toLowerCase(), word].filter(key => hasKey(s.englishVocabItems, key)).map(key => s.englishVocabItems[key]).find(item => spelledAs(item, word))
             || Object.values(s.japaneseVocabItems).find(v => v.japaneseText === word || v.originalText === word);
     }
 
@@ -1551,7 +1552,7 @@ export class PolyglotHelperView extends ItemView {
         };
         const store = japanese ? settings.japaneseVocabItems : settings.englishVocabItems;
         const base = japanese ? `${word}_${word}` : englishWord;
-        if (senseEvent && store[base] && spelledAs(store[base], base)) {
+        if (senseEvent && hasKey(store, base) && spelledAs(store[base], base)) {
             showSenseMenu(senseEvent, store, base, [firstMeaning, ...senses], (target, meaning) => void save(meaning, target));
             return true;
         }

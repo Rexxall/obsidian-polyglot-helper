@@ -1,5 +1,5 @@
 import { mergeVocabEntry } from './vocab-merge';
-import { baseKey, keyOf, nextSenseKey, senseKeys, stableId } from './vocab-senses';
+import { baseKey, hasKey, keyOf, nextSenseKey, senseKeys, stableId } from './vocab-senses';
 import { produceKey } from './note-picks';
 import { App, Notice } from "obsidian";
 import { tr } from './shared/i18n';
@@ -224,10 +224,10 @@ export class LearningTracker {
         const store = this.settings.japaneseVocabItems;
         // A card renamed in an earlier version still sits under its old spelling; it must not take this word in.
         this.fileUnderSpelling('ja', base);
-        const key = target === 'new' ? nextSenseKey(store, base) : target && store[target] ? target : base;
+        const key = target === 'new' ? nextSenseKey(store, base) : target && hasKey(store, target) ? target : base;
 
         // 如果词汇已存在，只更新部分字段
-        if (store[key]) {
+        if (hasKey(store, key)) {
             const existingItem = mergeVocabEntry(store[key], { translation, notes, examples, tags });
             if (reading && !existingItem.reading) existingItem.reading = reading;
             store[key] = existingItem;
@@ -281,10 +281,10 @@ export class LearningTracker {
         const store = this.settings.englishVocabItems;
         // A card renamed in an earlier version still sits under its old spelling; it must not take this word in.
         this.fileUnderSpelling('en', word);
-        const key = target === 'new' ? nextSenseKey(store, word) : target && store[target] ? target : word;
+        const key = target === 'new' ? nextSenseKey(store, word) : target && hasKey(store, target) ? target : word;
 
         // 如果词汇已存在，只更新部分字段
-        if (store[key]) {
+        if (hasKey(store, key)) {
             const existingItem = mergeVocabEntry(store[key], { translation, notes, examples, tags });
             if (phonetics && !existingItem.phonetics) existingItem.phonetics = phonetics;
             if (partOfSpeech && !existingItem.partOfSpeech) existingItem.partOfSpeech = partOfSpeech;
@@ -341,7 +341,7 @@ export class LearningTracker {
                 const base = `${card.source}_${card.target}`;
                 this.fileUnderSpelling('ja', produceKey(store, base));
                 const key = produceKey(store, base);
-                if (store[key]) {
+                if (hasKey(store, key)) {
                     const item = mergeVocabEntry(store[key], { translation: card.source, notes: note, examples, tags });
                     if (card.reading && !item.reading) item.reading = card.reading;
                     if (card.why && !item.why) item.why = card.why;
@@ -360,7 +360,7 @@ export class LearningTracker {
                 const base = card.target.toLowerCase();
                 this.fileUnderSpelling('en', produceKey(store, base));
                 const key = produceKey(store, base);
-                if (store[key]) {
+                if (hasKey(store, key)) {
                     const item = mergeVocabEntry(store[key], { translation: card.source, notes: note, examples, tags });
                     if (card.why && !item.why) item.why = card.why;
                     store[key] = item;
@@ -605,7 +605,7 @@ export class LearningTracker {
      */
     private fileUnderSpelling(kind: 'ja' | 'en', key: string): string {
         const store: Record<string, JapaneseVocabularyItem | EnglishVocabularyItem> = kind === 'ja' ? this.settings.japaneseVocabItems : this.settings.englishVocabItems;
-        const item = store[key];
+        const item = hasKey(store, key) ? store[key] : undefined;
         if (!item || spelledAs(item, baseKey(key))) return key;
         const base = 'japaneseText' in item ? `${item.originalText}_${item.japaneseText}` : item.word.trim().toLowerCase();
         const to = nextSenseKey(store, base);
