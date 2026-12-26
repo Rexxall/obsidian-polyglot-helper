@@ -121,3 +121,47 @@ test('sending to Anki twice at once runs once', async () => {
   await p.sendToAnki();
   assert.equal(runs, 2);
 });
+
+async function book() {
+  const { settings, t } = setup();
+  await t.addEnglishVocabularyItem('bank', '银行', '', '', [], '', ['By the bank.']);
+  const plugin = { settings, learningTracker: t };
+  const view = new PhrasebookView({}, plugin, new EntryCache(plugin));
+  view.cache.all = () => new EntryCache(plugin).all();
+  view.app = { workspace: { trigger: () => view.schedule() }, metadataCache: { getFirstLinkpathDest: () => null } };
+  view.render();
+  const inputs = () => view.contentEl.querySelector('.polyglot-book-form')?.all().filter((e) => e.tag === 'input' || e.tag === 'textarea');
+  return { settings, t, view, inputs, item: settings.englishVocabItems.bank };
+}
+
+test('a form being filled in survives a save elsewhere, and does not undo it', async () => {
+  const { view, inputs, item } = await book();
+  view.startEdit('en:bank');
+  const [, , native] = inputs();
+  native.value = '河岸';
+  item.examples = ['From the other device.'];
+  view.schedule();
+  await tick();
+  assert.equal(inputs()?.[2], native, 'the same form, with what was typed');
+  view.contentEl.querySelector('.polyglot-book-form').fire('submit');
+  await tick();
+  assert.deepEqual(plain([item.word, item.translation, item.examples]), ['bank', '河岸', ['From the other device.']]);
+  assert.equal(inputs(), undefined);
+});
+
+test('the search box is not replaced while an input method is composing', async () => {
+  const { view } = await book();
+  const box = () => view.contentEl.querySelector('.polyglot-book-search');
+  const first = box();
+  first.fire('compositionstart');
+  first.value = 'yin';
+  first.fire('input', { isComposing: true });
+  view.schedule();
+  await tick();
+  assert.equal(box(), first);
+  first.value = '银行';
+  first.fire('compositionend');
+  assert.notEqual(box(), first);
+  assert.equal(view.query, '银行');
+  assert.equal(view.contentEl.querySelectorAll('.polyglot-book-row').length, 1);
+});

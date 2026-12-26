@@ -69,6 +69,10 @@ export class PhrasebookView extends ItemView {
 	private query = '';
 	/** The entry being edited (its key), or 'new' while adding one; the detail shows a form. */
 	private editing: string | null = null;
+	/** An input method is composing in the search box. */
+	private composing = false;
+	/** The page was not drawn again after a change, because of an open form or a search being composed. */
+	private behind = false;
 
 	constructor(leaf: WorkspaceLeaf, private plugin: PolyglotHelper, private cache: EntryCache) {
 		super(leaf);
@@ -100,7 +104,9 @@ export class PhrasebookView extends ItemView {
 		if (!this.containerEl.isShown() || this.frame) return;
 		const run = () => {
 			this.frame = 0;
-			this.render();
+			// Drawing the page again would empty a form being filled in, or break off what is being composed. Both draw it when done.
+			this.behind = this.composing || (!!this.editing && !!this.contentEl.querySelector('.polyglot-book-form'));
+			if (!this.behind) this.render();
 		};
 		this.frame = window.requestIdleCallback ? window.requestIdleCallback(run, { timeout: 500 }) : window.setTimeout(run, 150);
 	}
@@ -132,11 +138,20 @@ export class PhrasebookView extends ItemView {
 			value: this.query,
 			attr: { placeholder: tr('找一条…', 'Find…'), 'aria-label': tr('在说法本里找', 'Search the phrasebook'), 'data-key': '__search', spellcheck: 'false' },
 		});
+		this.composing = false;
 		search.addEventListener('input', () => {
+			this.query = search.value;
+			if (!this.composing) this.render();
+		});
+		// A new search box in the middle of composing would drop the pinyin or kana typed so far.
+		search.addEventListener('compositionstart', () => (this.composing = true));
+		search.addEventListener('compositionend', () => {
+			this.composing = false;
 			this.query = search.value;
 			this.render();
 		});
 		search.addEventListener('keydown', (e) => {
+			if (e.isComposing) return;
 			if (e.key === 'Escape' && search.value) {
 				e.preventDefault();
 				this.query = '';
@@ -385,6 +400,7 @@ export class PhrasebookView extends ItemView {
 			this.editing = null;
 			this.redrawChip(key);
 			if (prev && prev !== key) this.redrawChip(prev);
+			if (this.behind) this.schedule();
 			this.contentEl.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)?.focus();
 		});
 		if (open && this.editing === key) this.form(card.createDiv({ cls: 'polyglot-chip-more' }), e);
@@ -503,6 +519,7 @@ export class PhrasebookView extends ItemView {
 		this.contentEl.querySelectorAll('.polyglot-book-row[aria-current]').forEach((r) => r.removeAttribute('aria-current'));
 		if (this.selected) row.setAttr('aria-current', 'true');
 		this.renderDetail(this.selected ? e : null);
+		if (this.behind) this.schedule();
 		// One column (narrow window): bring the detail into view, or picking looks like nothing happened.
 		if (this.selected && this.detail.offsetTop > row.offsetTop + row.offsetHeight) this.detail.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 	}
@@ -610,14 +627,21 @@ export class PhrasebookView extends ItemView {
 				new Notice(tr('外语和意思都要填。', 'Fill in both the phrase and its meaning.'));
 				return;
 			}
-			void this.save(e, kind, { foreign: f, reading: kind === 'ja' ? reading.el.value.trim() : '', native: n, context: context?.el.value.trim() });
+			// What was not touched here stays as it is now: another device may have changed it while the form was open.
+			const now = e ? this.entries().find((x) => x.item === e.item) : undefined;
+			const value = (el: { value: string }, was = '', current = was) => (el.value.trim() === was.trim() ? current : el.value.trim());
+			void this.save(e, kind, {
+				foreign: value(foreign.el, e?.foreign, now?.foreign),
+				reading: kind === 'ja' ? value(reading.el, e?.reading, now?.reading) : '',
+				native: value(native.el, e?.native, now?.native),
+				context: context ? value(context.el, e?.context, now?.context) : undefined,
+			});
 		});
 	}
 
 	private stopEdit(e: SavedEntry | null) {
 		this.editing = null;
-		if (e && this.mode === 'tide' && !this.query.trim()) this.redrawChip(keyOf(e));
-		else this.render();
+		this.render();
 	}
 
 	private async save(e: SavedEntry | null, kind: 'ja' | 'en', patch: { foreign: string; reading: string; native: string; context?: string }) {
