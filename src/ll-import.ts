@@ -409,7 +409,7 @@ const REVIEW_FIELDS = ['reviewCount', 'lastReviewed', 'nextReview', 'difficulty'
 /** Fields a person may set on a card after an import: with the card's own fields, the whole record of an added card. */
 const EDITABLE_FIELDS = ['phonetics', 'partOfSpeech', 'definitions', 'audioUrl', 'context', 'source'] as const;
 const WHOLE: readonly string[] = [...IMPORT_FIELDS, ...IDENTITY_FIELDS, ...REVIEW_FIELDS, ...EDITABLE_FIELDS];
-/** Marks a record of a whole card: any field it does not list, set since, is a change too. */
+/** Marks a record of a whole card (`changedAt` aside, which saving sets): any field it does not list, set since, is a change too. */
 const WHOLE_MARK = '__whole';
 
 /** Notes as a person sees them: earlier versions wrote the ease of a review into them (" EF:2.50"). */
@@ -474,7 +474,7 @@ export function undoLlImport(
 		const now = entry as unknown as Record<string, unknown>;
 		// Older backups have no record: a card with any review on it is kept.
 		if (!was) return !wrote && !now.reviewCount && !now.lastReviewed;
-		const fields = was[WHOLE_MARK] ? [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((field) => field !== WHOLE_MARK) : Object.keys(was);
+		const fields = was[WHOLE_MARK] ? [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((field) => field !== WHOLE_MARK && field !== 'changedAt') : Object.keys(was);
 		return fields.every((field) => same(now[field], was[field]));
 	};
 	// The same card the import changed, not one made since under the same word (deleted and added again).

@@ -46,6 +46,8 @@ import { sentenceInNote } from './note-picks';
 import { readLegacyPluginData } from './legacy-migration';
 import { collectCards, isOwnExport, toAnkiText, toFlashcardNote } from './vocab-export';
 import { confirmAction } from './shared/confirm-modal';
+import { applyLists, mergeWordLists, noteChanges, sameLists, seenIn, type Seen, type WordLists } from './word-sync';
+import { wordCopy, type WordCopy } from './word-copy';
 import { ankiConnectInvoke, syncToAnki } from './anki-connect';
 import { WordHighlight } from './word-highlight';
 import { ensureIds } from './vocab-senses';
@@ -246,6 +248,8 @@ export default class PolyglotHelper extends Plugin {
 			this.learningTracker = new LearningTracker(this.app, this.settings, this.saveSettings.bind(this));
 			// 旧“词汇库”里的词搬进正式词表（只在有旧词时写一次）
 			this.app.workspace.onLayoutReady(() => void this.moveOldSimpleVocabulary().catch((e) => this.logger.error('搬旧词汇库失败', e)));
+			// Words the sync tool dropped with this device's file; read once the workspace is drawn.
+			this.app.workspace.onLayoutReady(() => void this.recoverWords());
 			this.performanceOptimizer = new PerformanceOptimizer(this.app, this);
 			// Not needed to draw the workspace: build it once the layout is ready.
 			this.app.workspace.onLayoutReady(() => {
@@ -1590,6 +1594,9 @@ Input text: "${inputText}"`,
 			}
 		}
 		this.settings = Object.assign(freshDefaultSettings(), stored);
+		this.freshStart = !stored;
+		const idsAdded = this.identifyWords();
+		this.seenWords = seenIn(this.wordLists());
 		// Entries explained in Chinese before the choice existed; a new install follows the interface language.
 		const entryLang = entryLanguageFromSaved(stored);
 		// A new install says so in its first save, or the next start would read it as settings from before 1.14.
@@ -1607,14 +1614,6 @@ Input text: "${inputText}"`,
 		if (this.settingsNeedSave) {
 			this.settingsNeedSave = false;
 			await this.saveSettings();
-		}
-
-		// 确保分离词库字段存在
-		if (!this.settings.japaneseVocabItems) {
-			this.settings.japaneseVocabItems = {};
-		}
-		if (!this.settings.englishVocabItems) {
-			this.settings.englishVocabItems = {};
 		}
 
 		// 迁移现有词汇数据到分离的词库
@@ -1676,19 +1675,177 @@ Input text: "${inputText}"`,
 		}
 
 		// 1.9.0：每个条目一个稳定 ID，导出靠它对应同一张卡
-		if (ensureIds(this.settings.englishVocabItems, 'en') + ensureIds(this.settings.japaneseVocabItems, 'ja') > 0) {
+		if (idsAdded + this.identifyWords() > 0) {
 			await this.saveSettings();
 		}
 	}
 
 	async saveSettings() {
 		setNoteCssClass(this.settings.noteCssClass);
-		// A configuration added since the last save gets its key getter too; keys are never written.
-		bindKeys(this.settings, this.app.secretStorage);
-		if (this.ai) this.settings.modelCache = this.ai.cache.toJSON();
-		await this.saveData(this.settings);
+		await this.writeSettings();
+		this.wordsChanged();
+	}
+
+	private wordsChanged() {
 		this.updateDueStatus();
 		this.app.workspace.trigger('polyglot-settings-change');
+	}
+
+	/** This device's own copy of the word list (see word-copy.ts). */
+	wordCopy: WordCopy | null = null;
+	/** The word list as this device last read or wrote it. */
+	private seenWords: Seen | null = null;
+	/** There was no data.json at the start: a new install, or one the user cleared. */
+	private freshStart = false;
+	/** Until the copy was read it must not be written over. */
+	private copyRead = false;
+	private copied = '';
+	/** The word lists as text after the last merge: what data.json holds unless another device wrote it. */
+	private wordsText = '';
+
+	/** Reading, merging and writing data.json happen one at a time. */
+	private dataQueue: Promise<unknown> = Promise.resolve();
+	private nextWrite: Promise<void> | null = null;
+	private inTurn<T>(job: () => Promise<T>): Promise<T> {
+		const run = this.dataQueue.then(job);
+		this.dataQueue = run.catch(() => undefined);
+		return run;
+	}
+
+	/** Saves without telling the views. Calls made while another save runs share the next one. */
+	writeSettings(): Promise<void> {
+		this.nextWrite ??= this.inTurn(async () => {
+			this.nextWrite = null;
+			const disk = await this.readData();
+			const merged = await this.mergeWords(disk);
+			// A configuration added since the last save gets its key getter too; keys are never written.
+			bindKeys(this.settings, this.app.secretStorage);
+			if (this.ai) this.settings.modelCache = this.ai.cache.toJSON();
+			await this.saveData(this.settings);
+			if (merged?.changedHere) this.wordsChanged();
+			this.copyWords();
+		});
+		return this.nextWrite;
+	}
+
+	/** Obsidian calls this when a sync tool replaced data.json: take in the other device's words, put back what it lacks. */
+	async onExternalSettingsChange() {
+		await this.inTurn(async () => {
+			const disk = await this.readData();
+			if (disk) await this.takeIn(disk);
+		});
+	}
+
+	/** Once per start: puts back words that are in this device's copy but were dropped from data.json. */
+	async recoverWords() {
+		await this.inTurn(async () => {
+			try {
+				this.wordCopy ??= wordCopy(this.app);
+				const copy = await this.wordCopy.read();
+				this.copyRead = true;
+				const disk = copy && !this.freshStart ? await this.readData() : null;
+				if (copy && disk) await this.takeIn(disk, copy);
+				else this.copyWords();
+			} catch (error) {
+				this.logger?.error('Reading the copy of the word list failed', error);
+			}
+		});
+	}
+
+	private async takeIn(disk: Partial<PolyglotHelperSettings>, copy?: WordLists) {
+		const merged = await this.mergeWords(disk, copy);
+		if (!merged) return;
+		// Only the words: the other settings in the file are the other device's, and newer.
+		if (merged.missingOnDisk) {
+			const { en, ja, deleted } = this.wordLists();
+			await this.saveData({ ...disk, englishVocabItems: en, japaneseVocabItems: ja, deletedVocab: deleted });
+		}
+		if (merged.changedHere) this.wordsChanged();
+		this.copyWords();
+	}
+
+	/** data.json as it is now; null when there is none or it cannot be read, such as one half synced. */
+	private async readData(): Promise<Partial<PolyglotHelperSettings> | null> {
+		try {
+			const data: unknown = await this.loadData();
+			return data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+		} catch {
+			return null;
+		}
+	}
+
+	/** The live word lists. */
+	private wordLists(): WordLists {
+		return { en: this.settings.englishVocabItems, ja: this.settings.japaneseVocabItems, deleted: this.settings.deletedVocab ?? {} };
+	}
+
+	private identifyWords(): number {
+		this.settings.englishVocabItems ??= {};
+		this.settings.japaneseVocabItems ??= {};
+		return ensureIds(this.settings.englishVocabItems, 'en') + ensureIds(this.settings.japaneseVocabItems, 'ja');
+	}
+
+	/** Merges the words in data.json (and in this device's copy) into the live list. Null: left alone, for want of a backup. */
+	private async mergeWords(disk: Partial<PolyglotHelperSettings> | null, copy?: WordLists): Promise<{ changedHere: boolean; missingOnDisk: boolean } | null> {
+		const theirs: WordLists = { en: { ...disk?.englishVocabItems }, ja: { ...disk?.japaneseVocabItems }, deleted: { ...disk?.deletedVocab } };
+		// The first time deletions are recorded, the list as it was is kept beside data.json.
+		if (disk && !disk.deletedVocab && !this.settings.deletedVocab && Object.keys(theirs.en).length + Object.keys(theirs.ja).length) {
+			try {
+				await this.backUpWords('word-list-before-sync', theirs);
+			} catch (error) {
+				this.logger?.error('No backup of the word list, so it is saved without merging', error);
+				return null;
+			}
+		}
+		this.settings.deletedVocab ??= {};
+		ensureIds(theirs.en, 'en');
+		ensureIds(theirs.ja, 'ja');
+
+		// From here to the end nothing waits, so no change made meanwhile is missed.
+		const now = Date.now();
+		this.identifyWords();
+		const live = this.wordLists();
+		if (this.seenWords) noteChanges(live, this.seenWords, now);
+		// Usually nobody else wrote the file since: then there is nothing to merge, only to save.
+		const known = this.wordsText;
+		if (!copy && known && known === JSON.stringify(theirs)) {
+			this.wordsText = JSON.stringify(live);
+			return { changedHere: false, missingOnDisk: this.wordsText !== known };
+		}
+		const before = Object.keys(live.en).length + Object.keys(live.ja).length;
+		let merged = mergeWordLists(live, theirs, now);
+		if (copy) merged = mergeWordLists(merged, copy, now, 'mine');
+		const changedHere = !sameLists(live, merged, now);
+		if (changedHere) {
+			const moved = applyLists(live, merged);
+			for (const group of this.settings.phraseGroups?.groups ?? []) group.keys = group.keys.map((key) => moved.get(key) ?? key);
+			const stats = this.settings.learningStats;
+			if (stats) stats.totalWords = Math.max(0, (stats.totalWords || 0) + Object.keys(live.en).length + Object.keys(live.ja).length - before);
+		}
+		if (changedHere || !this.seenWords) this.seenWords = seenIn(live);
+		this.wordsText = JSON.stringify(live);
+		return { changedHere, missingOnDisk: !sameLists(live, theirs, now) };
+	}
+
+	private copyWords() {
+		if (!this.wordCopy || !this.copyRead) return;
+		const text = this.wordsText || JSON.stringify(this.wordLists());
+		if (text === this.copied) return;
+		this.copied = text;
+		void this.wordCopy.write(text).catch((error: unknown) => {
+			this.copied = '';
+			this.logger?.error('Writing the copy of the word list failed', error);
+		});
+	}
+
+	/** Writes the word lists to a new file in the plugin folder and returns its path; throws when it cannot. */
+	private async backUpWords(name: string, lists: WordLists): Promise<string> {
+		const dir = this.manifest.dir;
+		if (!dir) throw new Error(tr('找不到插件文件夹，没法备份。', 'No plugin folder to write a backup to.'));
+		const { adapter } = this.app.vault;
+		const path = await freeBackupPath(dir, new Date().toISOString().slice(0, 10), (file) => adapter.exists(file), name);
+		await adapter.write(path, JSON.stringify({ englishVocabItems: lists.en, japaneseVocabItems: lists.ja }, null, 2));
+		return path;
 	}
 
 	private dueStatusEl: HTMLElement | null = null;

@@ -30,12 +30,19 @@ export function stableId(kind: 'en' | 'ja', key: string, createdAt: number): str
 	return `pg-${hash(text, 0x811c9dc5)}${hash(text, 0x01000193)}`;
 }
 
-/** Adds ids to entries that have none. Returns how many were added. */
+/** Adds ids to entries that have none, and a new one to a second entry with the same id. Returns how many were added. */
 export function ensureIds(store: Record<string, SenseEntry>, kind: 'en' | 'ja'): number {
 	let added = 0;
+	const used = new Set<string>();
 	for (const [key, item] of Object.entries(store)) {
-		if (item.id) continue;
-		item.id = stableId(kind, key, item.createdAt || 0);
+		if (item.id && !used.has(item.id)) {
+			used.add(item.id);
+			continue;
+		}
+		let id = stableId(kind, key, item.createdAt || 0);
+		for (let n = 2; used.has(id); n++) id = stableId(kind, `${key}|${n}`, item.createdAt || 0);
+		item.id = id;
+		used.add(id);
 		added++;
 	}
 	return added;

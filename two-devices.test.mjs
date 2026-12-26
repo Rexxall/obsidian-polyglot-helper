@@ -1,0 +1,238 @@
+// The word list on two devices that share one synced data.json.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import esbuild from 'esbuild';
+
+const notices = [];
+const obsidian = new Proxy({ Notice: class { constructor(m) { notices.push(String(m)); } }, Platform: { isDesktopApp: true }, normalizePath: (p) => p }, { get: (t, k) => (k in t ? t[k] : class {}) });
+const code = esbuild.buildSync({
+  stdin: { contents: `
+export { LearningTracker } from './src/learning-tracker';
+export { default as Plugin, freshDefaultSettings } from './src/main';
+`, resolveDir: import.meta.dirname, loader: 'ts' },
+  bundle: true, write: false, platform: 'node', format: 'cjs', external: ['obsidian', 'openai'],
+}).outputFiles[0].text;
+let ahead = 0;
+class Clock extends Date { constructor(...a) { if (a.length) super(...a); else super(Clock.now()); } static now() { return Date.now() + ahead; } }
+const module = { exports: {} };
+vm.runInNewContext(code, { module, exports: module.exports, require: () => obsidian, console, setTimeout, clearTimeout, window: { setTimeout, clearTimeout }, document: {}, navigator: {}, AbortController, URL, structuredClone, crypto, Date: Clock });
+const { LearningTracker, Plugin, freshDefaultSettings } = module.exports;
+const plain = (v) => JSON.parse(JSON.stringify(v));
+const DAY = 86_400_000;
+const T0 = Date.now() - 100 * DAY;
+
+/** One device: its own disk (data.json), its own copy of the word list, and the plugin running on it. */
+async function device(data, { copy = null, load = true } = {}) {
+  const d = { disk: data ? plain(data) : null, copy, files: new Map(), events: 0, writes: 0 };
+  d.start = async () => {
+    const p = new Plugin();
+    p.manifest = { dir: 'p' };
+    p.app = {
+      vault: {
+        configDir: '.obsidian',
+        adapter: { exists: async (f) => d.files.has(f), write: async (f, text) => { if (d.noFiles) throw new Error('read only'); d.files.set(f, text); }, list: async () => ({ files: [...d.files.keys()], folders: [] }), read: async (f) => d.files.get(f) },
+      },
+      workspace: { trigger() { d.events++; } }, secretStorage: { getSecret: () => null, setSecret() {} }, loadLocalStorage: () => null, saveLocalStorage() {},
+    };
+    p.loadData = async () => { if (d.broken) throw new Error('half written'); return d.disk && plain(d.disk); };
+    p.saveData = async (s) => { if (d.full) throw new Error('disk full'); d.disk = plain(s); d.writes++; };
+    p.learningTracker = null;
+    p.wordCopy = { read: async () => d.copy && plain(d.copy), write: async (text) => { d.copy = JSON.parse(text); } };
+    await p.loadSettings();
+    p.settings.enableLearningTracker = true;
+    d.p = p;
+    d.t = p.learningTracker = new LearningTracker({}, p.settings, () => p.saveSettings());
+    await p.recoverWords?.();
+  };
+  d.words = () => Object.fromEntries(Object.entries(d.p.settings.englishVocabItems).map(([k, v]) => [k, v.translation]));
+  d.onDisk = () => Object.keys(d.disk.englishVocabItems).sort();
+  /** The sync tool brings another device's file, whole; the plugin hears about it or is started later. */
+  d.receive = async (from, told = true) => { d.disk = plain(from.disk ?? from); if (told) await d.p.onExternalSettingsChange?.(); };
+  if (load) await d.start();
+  return d;
+}
+const word = (w, translation, extra = {}) => ({ id: `pg-${w}`, word: w, translation, notes: '', examples: [], tags: [], createdAt: T0, reviewCount: 0, difficulty: 2, reviewHistory: [], nextReview: T0, ...extra });
+const shared = (...items) => { const s = freshDefaultSettings(); s.entryLanguage = 'en'; for (const i of items) s.englishVocabItems[i.word] = i; return plain(s); };
+const wait = () => new Promise((r) => setTimeout(r, 3));
+
+test('a word saved on the other device survives the next save here', async () => {
+  const start = shared(word('bank', '银行'));
+  const [a, b] = [await device(start), await device(start)];
+  await a.t.addEnglishVocabularyItem('river', '河流');
+  await b.receive(a, false);
+  await b.t.addEnglishVocabularyItem('hill', '小山');
+  assert.deepEqual(b.onDisk(), ['bank', 'hill', 'river']);
+  assert.equal(b.words().river, '河流');
+  await a.receive(b);
+  assert.deepEqual(Object.keys(a.words()).sort(), ['bank', 'hill', 'river']);
+});
+
+test('a word deleted on one device goes on the other, and does not come back', async () => {
+  const start = shared(word('bank', '银行'), word('river', '河流'));
+  const [a, b] = [await device(start), await device(start)];
+  await a.t.removeEnglishVocabularyItem(a.p.settings.englishVocabItems.bank);
+  await b.receive(a, false);
+  await b.t.addEnglishVocabularyItem('hill', '小山');
+  assert.deepEqual(b.onDisk(), ['hill', 'river']);
+  await a.receive(b);
+  assert.deepEqual(Object.keys(a.words()).sort(), ['hill', 'river']);
+  // Added again on purpose: it stays.
+  await wait();
+  await a.t.addEnglishVocabularyItem('bank', '河岸');
+  await b.receive(a);
+  assert.equal(b.words().bank, '河岸');
+});
+
+test('a word deleted here but reviewed there afterwards stays', async () => {
+  const start = shared(word('bank', '银行'));
+  const [a, b] = [await device(start), await device(start)];
+  await a.t.removeEnglishVocabularyItem(a.p.settings.englishVocabItems.bank);
+  await wait();
+  await b.t.recordEnglishReview(b.p.settings.englishVocabItems.bank, 4);
+  await b.receive(a);
+  assert.deepEqual(b.onDisk(), ['bank']);
+  await a.receive(b);
+  assert.equal(a.words().bank, '银行');
+});
+
+test('both devices offline: the file the sync tool dropped is put back from this device', async () => {
+  for (const running of [true, false]) {
+    const start = shared(word('bank', '银行'), word('old', '旧'));
+    const [a, b] = [await device(start), await device(start)];
+    await a.t.addEnglishVocabularyItem('river', '河流');
+    await a.t.removeEnglishVocabularyItem(a.p.settings.englishVocabItems.old);
+    await b.t.addEnglishVocabularyItem('hill', '小山');
+    // The tool keeps b's file. a is running, or was closed and starts now.
+    await a.receive(b, running);
+    if (!running) await a.start();
+    assert.deepEqual(a.onDisk(), ['bank', 'hill', 'river'], running ? 'running' : 'restarted');
+    await b.receive(a);
+    assert.deepEqual(Object.keys(b.words()).sort(), ['bank', 'hill', 'river']);
+  }
+});
+
+test('the same word on both: reviews add up, the later review sets the date, the newer meaning wins', async () => {
+  const start = shared(word('bank', '银行', { reviewCount: 2, reviewHistory: [{ timestamp: T0 + 1, performance: 4 }], lastReviewed: T0 + 1 }));
+  const [a, b] = [await device(start), await device(start)];
+  await a.t.recordEnglishReview(a.p.settings.englishVocabItems.bank, 4);
+  await wait();
+  await b.t.recordEnglishReview(b.p.settings.englishVocabItems.bank, 1);
+  const later = b.p.settings.englishVocabItems.bank.nextReview;
+  await b.t.editEntry('en', b.p.settings.englishVocabItems.bank, { foreign: 'bank', native: '银行（旧）' });
+  await wait();
+  await a.t.editEntry('en', a.p.settings.englishVocabItems.bank, { foreign: 'bank', native: '河岸' });
+  const held = a.p.settings.englishVocabItems.bank;
+  await a.receive(b);
+  assert.equal(a.p.settings.englishVocabItems.bank, held, 'a card on screen stays the same object');
+  assert.deepEqual([held.translation, held.reviewCount, held.reviewHistory.length, held.nextReview], ['河岸', 4, 3, later]);
+  await b.receive(a);
+  assert.deepEqual(plain(b.p.settings.englishVocabItems), plain(a.p.settings.englishVocabItems));
+});
+
+test('a new spelling reaches the other device, with its group', async () => {
+  const start = shared(word('recieve', '收到'));
+  start.phraseGroups = { at: 1, groups: [{ name: 'g', keys: ['en:recieve'] }] };
+  const [a, b] = [await device(start), await device(start)];
+  await a.t.editEntry('en', a.p.settings.englishVocabItems.recieve, { foreign: 'receive', native: '收到' });
+  await b.receive(a);
+  assert.deepEqual(b.words(), { receive: '收到' });
+  assert.deepEqual(plain(b.p.settings.phraseGroups.groups[0].keys), ['en:receive']);
+});
+
+test('the same word added on both devices: one card for one meaning, two for two', async () => {
+  const [a, b] = [await device(shared()), await device(shared())];
+  await a.t.addEnglishVocabularyItem('bank', '银行', '', '', [], '收自 [[A]]');
+  await a.t.addEnglishVocabularyItem('run', '跑');
+  await wait();
+  await b.t.addEnglishVocabularyItem('bank', '银行', '', '', [], '收自 [[B]]');
+  await b.t.addEnglishVocabularyItem('run', '经营');
+  await a.receive(b);
+  await b.receive(a);
+  for (const d of [a, b]) {
+    assert.deepEqual(d.words(), { bank: '银行', run: '跑', 'run#2': '经营' });
+    assert.match(d.p.settings.englishVocabItems.bank.notes, /\[\[A\]\][^]*\[\[B\]\]/);
+  }
+});
+
+test('a list from before is backed up before the first write; without a backup it is saved as before', async () => {
+  const start = shared(word('bank', '银行'));
+  const a = await device(start);
+  assert.equal(a.files.size, 0, 'starting writes nothing');
+  await a.t.addEnglishVocabularyItem('river', '河流');
+  const [[path, text]] = a.files;
+  assert.match(path, /^p\/word-list-before-sync-\d{4}-\d\d-\d\d\.json$/);
+  assert.deepEqual(JSON.parse(text).englishVocabItems, start.englishVocabItems);
+  await a.t.addEnglishVocabularyItem('hill', '小山');
+  assert.equal(a.files.size, 1);
+  assert.ok(a.disk.deletedVocab);
+
+  const b = await device(start);
+  b.noFiles = true;
+  await b.t.addEnglishVocabularyItem('river', '河流');
+  assert.deepEqual([b.onDisk(), b.disk.deletedVocab], [['bank', 'river'], undefined]);
+});
+
+test('settings of the other device are kept when only words are put back; nothing is written when nothing is missing', async () => {
+  const start = shared(word('bank', '银行'));
+  const [a, b] = [await device(start), await device(start)];
+  await a.t.addEnglishVocabularyItem('river', '河流');
+  b.p.settings.dailyGoal = 33;
+  await b.p.saveSettings();
+  await a.receive(b);
+  assert.deepEqual([a.disk.dailyGoal, a.onDisk()], [33, ['bank', 'river']]);
+  const writes = a.writes;
+  await a.receive(a);
+  assert.equal(a.writes, writes);
+});
+
+test('a file that cannot be read, or a failed save, loses no word', async () => {
+  const a = await device(shared(word('bank', '银行')));
+  a.broken = true;
+  await a.p.onExternalSettingsChange();
+  await a.t.addEnglishVocabularyItem('river', '河流');
+  assert.deepEqual(a.onDisk(), ['bank', 'river']);
+  a.broken = false;
+  a.full = true;
+  await assert.rejects(a.t.removeEnglishVocabularyItem(a.p.settings.englishVocabItems.bank), /disk full/);
+  a.full = false;
+  await a.p.saveSettings();
+  assert.deepEqual(a.onDisk(), ['river'], 'the deletion is still known at the next save');
+});
+
+test('an empty data.json (a fresh start) is not filled from the copy on this device', async () => {
+  const a = await device(null, { copy: { en: { bank: word('bank', '银行') }, ja: {}, deleted: {} } });
+  assert.deepEqual(a.words(), {});
+});
+
+test('devices end up with the same list whatever order files arrive in, and then stop writing', async (t) => {
+  t.after(() => { ahead = 0; });
+  let seed = 7;
+  const rnd = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  const names = ['bank', 'run', 'set', 'go'];
+  for (let round = 0; round < 150; round++) {
+    const start = shared(...names.slice(0, 2).map((n) => word(n, n)));
+    const ds = [await device(start), await device(start), await device(start)];
+    for (let step = 0; step < 25; step++) {
+      const d = ds[rnd(3)];
+      ahead += 1 + rnd(3) * DAY;
+      const store = d.p.settings.englishVocabItems;
+      const item = Object.values(store)[rnd(Math.max(1, Object.keys(store).length))];
+      const what = rnd(7);
+      if (what === 0) await d.t.addEnglishVocabularyItem(names[rnd(4)], ['甲', '乙'][rnd(2)], '', '', [], '', [], [], rnd(2) ? 'new' : undefined);
+      else if (what === 1 && item) await d.t.removeEnglishVocabularyItem(item);
+      else if (what === 2 && item) await d.t.recordEnglishReview(item, [1, 3, 4][rnd(3)]);
+      else if (what === 3 && item) await d.t.editEntry('en', item, { foreign: names[rnd(4)], native: ['丙', '丁'][rnd(2)] });
+      else if (what === 4) { d.disk = plain(ds[rnd(3)].disk); await d.start(); } else await d.receive(ds[rnd(3)], rnd(2) === 0);
+    }
+    for (let i = 0; i < 4; i++) for (const d of ds) for (const from of ds) if (from !== d) await d.receive(from);
+    const writes = ds.map((d) => d.writes);
+    for (const d of ds) for (const from of ds) if (from !== d) await d.receive(from);
+    assert.deepEqual(ds.map((d) => d.writes), writes, `round ${round} settles`);
+    const lists = ds.map((d) => plain(d.p.settings.englishVocabItems));
+    const byKey = (l) => Object.fromEntries(Object.entries(l).sort(([x], [y]) => (x < y ? -1 : 1)));
+    assert.deepEqual(byKey(lists[1]), byKey(lists[0]), `round ${round}`);
+    assert.deepEqual(byKey(lists[2]), byKey(lists[0]), `round ${round}`);
+    assert.equal(new Set(Object.values(lists[0]).map((i) => i.id)).size, Object.keys(lists[0]).length);
+  }
+});

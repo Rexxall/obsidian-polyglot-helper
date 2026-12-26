@@ -214,7 +214,7 @@ export class PhrasebookView extends ItemView {
 			this.selected = null;
 			this.query = '';
 			this.plugin.settings.phrasebookMode = mode;
-			void this.plugin.saveData(this.plugin.settings);
+			void this.plugin.writeSettings();
 			this.render();
 			this.contentEl.querySelector<HTMLElement>('.polyglot-book-seg-btn[aria-checked="true"]')?.focus();
 		};

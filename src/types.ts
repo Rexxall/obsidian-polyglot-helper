@@ -145,6 +145,8 @@ export interface PolyglotHelperSettings {
 	// 分离的词库
 	japaneseVocabItems: Record<string, JapaneseVocabularyItem>;
 	englishVocabItems: Record<string, EnglishVocabularyItem>;
+	/** 删掉的词：条目 id → 删除时间。多台设备合并词表时，靠它分清“那边删了”和“那边没见过”。 */
+	deletedVocab?: Record<string, number>;
 	vocabItems: Record<string, VocabularyItem>; // 保留兼容性
 	/** The old vocabItems were copied into the two word lists; not copied again. */
 	vocabItemsMoved?: boolean;
@@ -280,6 +282,8 @@ export interface JapaneseVocabularyItem {
 	lastReviewed?: number;
 	nextReview?: number;
 	isFavorite?: boolean;
+	/** 文字（释义、拼写、备注、收藏……）上次在哪台设备上改过的时间；复习不算。多台设备合并时取较新的。 */
+	changedAt?: number;
 	/** 从别的插件导入时那边的释义；用户改了释义后再导入，仍能认出是同一条。 */
 	importedMeaning?: string;
 	/** 'produce'：反向卡（看中文，说外语）。没有这个字段的是普通的认读卡。 */
@@ -308,6 +312,8 @@ export interface EnglishVocabularyItem {
 	lastReviewed?: number;
 	nextReview?: number;
 	isFavorite?: boolean;
+	/** 文字（释义、拼写、备注、收藏……）上次在哪台设备上改过的时间；复习不算。多台设备合并时取较新的。 */
+	changedAt?: number;
 	/** 从别的插件导入时那边的释义；用户改了释义后再导入，仍能认出是同一条。 */
 	importedMeaning?: string;
 	/** 'produce'：反向卡（看中文，说外语）。没有这个字段的是普通的认读卡。 */

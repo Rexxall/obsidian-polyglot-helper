@@ -323,14 +323,14 @@ test('concurrent imports of different words keep both backups', async () => {
   assert.deepEqual([...files.values()].map(data => JSON.parse(data).imported.en.added), [['bank'], ['river']]);
 });
 
-test('failed import keeps its backup when another save wrote the word', async () => {
+test('failed import keeps its backup when the file was written anyway', async () => {
   const { plugin, files, run } = importFixture();
   await run('bank');
   const previous = await plugin.lastLanguageLearnerImport();
   let disk;
-  plugin.saveData = async () => {
-    plugin.saveData = async settings => { disk = JSON.parse(JSON.stringify(settings)); };
-    await plugin.saveSettings();
+  // The file is written, and the save still fails.
+  plugin.saveData = async settings => {
+    disk = JSON.parse(JSON.stringify(settings));
     throw new Error('save failed');
   };
   await assert.rejects(run('river'), /save failed/);
