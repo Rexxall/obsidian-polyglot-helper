@@ -1662,8 +1662,10 @@ Input text: "${inputText}"`,
 	private onDisk = false;
 	/** Set while data.json has not been readable since the start: the settings then in use, to tell which were changed since. */
 	private unread: Map<string, string | undefined> | null = null;
-	/** The unreadable file was copied and written over; only one that arrives from outside can still hold more. */
-	private wroteOver = false;
+	/** What was last written over the unreadable file, as text. A file that says anything else came from outside and can still hold more. */
+	private wroteOver = '';
+	/** A file read late was brought up to this version (its keys moved, for one), which is not in the file yet. */
+	private upgradeUnsaved = false;
 	/** A save is waiting, because data.json could neither be read nor copied. */
 	private held = false;
 	/** Until the copy was read it must not be written over. */
@@ -1696,10 +1698,9 @@ Input text: "${inputText}"`,
 			// A configuration added since the last save gets its key getter too; keys are never written.
 			bindKeys(this.settings, this.app.secretStorage);
 			if (this.ai) this.settings.modelCache = this.ai.cache.toJSON();
-			await this.saveData(this.settings);
-			this.onDisk = true;
+			await this.writeData(this.settings);
 			this.held = false;
-			if (this.unread) this.wroteOver = true;
+			this.upgradeUnsaved = false;
 			if (merged?.changedHere) this.wordsChanged();
 			this.copyWords();
 		});
@@ -1709,7 +1710,7 @@ Input text: "${inputText}"`,
 	/** Obsidian calls this when a sync tool replaced data.json: take in the other device's words, put back what it lacks. */
 	async onExternalSettingsChange() {
 		await this.inTurn(async () => {
-			const disk = await this.readData(true);
+			const disk = await this.readData();
 			if (disk) await this.takeIn(disk);
 		});
 	}
@@ -1740,19 +1741,26 @@ Input text: "${inputText}"`,
 		// Only the words: the other settings in the file are the other device's, and newer.
 		if (merged.missingOnDisk) {
 			const { en, ja, deleted } = this.wordLists();
-			await this.saveData({ ...disk, englishVocabItems: en, japaneseVocabItems: ja, deletedVocab: deleted });
+			await this.writeData({ ...disk, englishVocabItems: en, japaneseVocabItems: ja, deletedVocab: deleted });
 		}
 		if (merged.changedHere) this.wordsChanged();
 		this.copyWords();
 	}
 
-	/** data.json as it is now; null when there is none or it cannot be read. `outside`: something else has just written it. */
-	private async readData(outside = false): Promise<Partial<PolyglotHelperSettings> | null> {
+	private async writeData(data: Partial<PolyglotHelperSettings>) {
+		if (this.unread) this.wroteOver = JSON.stringify(data);
+		await this.saveData(data);
+		this.onDisk = true;
+	}
+
+	/** data.json as it is now; null when there is none or it cannot be read. */
+	private async readData(): Promise<Partial<PolyglotHelperSettings> | null> {
 		const read = await readDataFile(() => this.loadData(), this.onDisk);
 		if (read.state !== 'ok') return null;
 		this.onDisk = true;
-		if (outside) this.wroteOver = false;
-		return this.catchUp(read.data);
+		const disk = await this.catchUp(read.data);
+		if (this.upgradeUnsaved) void this.writeSettings().catch((error: unknown) => this.logger?.error('Saving the upgraded settings failed', error));
+		return disk;
 	}
 
 	/** Once a minute: a save that had to wait, or a file that could not be read at the start, gets another try. */
@@ -1791,8 +1799,9 @@ Input text: "${inputText}"`,
 	 * Returns the file as this version uses it; its words are merged by the caller.
 	 */
 	private async catchUp(disk: object): Promise<Partial<PolyglotHelperSettings>> {
-		if (!this.unread || this.wroteOver) return disk;
-		const { settings: theirs } = await this.upgradeSettings(disk);
+		if (!this.unread || JSON.stringify(disk) === this.wroteOver) return disk;
+		const { settings: theirs, changed } = await this.upgradeSettings(disk);
+		if (changed) this.upgradeUnsaved = true;
 		const start = this.unread;
 		this.unread = null;
 		const now = settingsAsText(this.settings);
@@ -1800,7 +1809,10 @@ Input text: "${inputText}"`,
 		const mine = this.settings as unknown as Record<string, unknown>;
 		for (const [key, value] of Object.entries(theirs)) if (!WORD_FIELDS.has(key) && now.get(key) === start.get(key)) mine[key] = value;
 		// A lookup or a new word made meanwhile adds to what the file holds, it does not replace it.
-		if (this.settings.queryHistory === history) this.settings.queryHistory = [...history, ...theirs.queryHistory].slice(0, 50);
+		if (this.settings.queryHistory === history) {
+			const here = new Set(history.map((item) => JSON.stringify(item)));
+			this.settings.queryHistory = [...history, ...theirs.queryHistory.filter((item) => !here.has(JSON.stringify(item)))].slice(0, 50);
+		}
 		this.settings.learningStats = theirs.learningStats;
 		// Merging the words adds the file's to this number.
 		const { en, ja } = this.wordLists();

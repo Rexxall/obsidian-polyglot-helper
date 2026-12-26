@@ -10,21 +10,22 @@ const code = esbuild.buildSync({
   stdin: { contents: `
 export { LearningTracker } from './src/learning-tracker';
 export { default as Plugin, freshDefaultSettings } from './src/main';
+export { EncryptedSettings } from './src/shared/EncryptedSettings';
 `, resolveDir: import.meta.dirname, loader: 'ts' },
   bundle: true, write: false, platform: 'node', format: 'cjs', external: ['obsidian', 'openai'],
 }).outputFiles[0].text;
 let ahead = 0;
 class Clock extends Date { constructor(...a) { if (a.length) super(...a); else super(Clock.now()); } static now() { return Date.now() + ahead; } }
 const module = { exports: {} };
-vm.runInNewContext(code, { module, exports: module.exports, require: () => obsidian, console, setTimeout, clearTimeout, window: { setTimeout, clearTimeout }, document: {}, navigator: {}, AbortController, URL, TextDecoder, structuredClone, crypto, Date: Clock });
-const { LearningTracker, Plugin, freshDefaultSettings } = module.exports;
+vm.runInNewContext(code, { module, exports: module.exports, require: () => obsidian, console, setTimeout, clearTimeout, window: { setTimeout, clearTimeout }, document: {}, navigator: {}, AbortController, URL, TextDecoder, structuredClone, crypto, TextEncoder, btoa, atob, Date: Clock });
+const { LearningTracker, Plugin, freshDefaultSettings, EncryptedSettings } = module.exports;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const DAY = 86_400_000;
 const T0 = Date.now() - 100 * DAY;
 
 /** One device: its own disk (data.json), its own copy of the word list, and the plugin running on it. */
 async function device(data, { copy = null, load = true } = {}) {
-  const d = { disk: data ? plain(data) : null, copy, files: new Map(), events: 0, writes: 0 };
+  const d = { disk: data ? plain(data) : null, copy, files: new Map(), secrets: new Map(), local: new Map(), events: 0, writes: 0 };
   d.start = async () => {
     const p = new Plugin();
     p.manifest = { dir: 'p' };
@@ -35,7 +36,7 @@ async function device(data, { copy = null, load = true } = {}) {
           readBinary: async (f) => { if (d.locked || !f.endsWith('/data.json')) throw new Error('locked'); return new TextEncoder().encode(d.broken ?? JSON.stringify(d.disk)); },
           writeBinary: async (f, bytes) => { d.files.set(f, new TextDecoder().decode(bytes)); } },
       },
-      workspace: { trigger() { d.events++; } }, secretStorage: { getSecret: () => null, setSecret() {} }, loadLocalStorage: () => null, saveLocalStorage() {},
+      workspace: { trigger() { d.events++; } }, secretStorage: { getSecret: (id) => d.secrets.get(id) ?? null, setSecret: (id, value) => { d.secrets.set(id, value); } }, loadLocalStorage: (id) => d.local.get(id) ?? null, saveLocalStorage: (id, value) => { d.local.set(id, value); },
     };
     p.loadData = async () => { d.reads?.(); if (d.broken !== undefined) return undefined; return d.disk && plain(d.disk); };
     p.saveData = async (s) => { if (d.full) throw new Error('disk full'); d.disk = plain(s); d.broken = undefined; d.writes++; };
@@ -265,6 +266,41 @@ test('settings also come back when the damaged file was saved over and sync then
   await a.receive(start);
   await a.p.saveSettings();
   assert.deepEqual([a.disk.dailyGoal, a.onDisk()], [33, ['bank', 'lake', 'river']]);
+});
+
+test('settings also come back when the next save here comes before word of the whole file', async () => {
+  const start = { ...shared(word('bank', '银行')), dailyGoal: 33 };
+  const a = await device(start, { load: false });
+  a.broken = '{';
+  await a.start();
+  await a.t.addEnglishVocabularyItem('river', '河流');
+  await a.t.addEnglishVocabularyItem('lake', '湖');
+  assert.equal(a.disk.dailyGoal, freshDefaultSettings().dailyGoal);
+  await a.receive(start, false);
+  await a.t.addEnglishVocabularyItem('hill', '小山');
+  assert.deepEqual([a.disk.dailyGoal, a.onDisk()], [33, ['bank', 'hill', 'lake', 'river']]);
+});
+
+test('a key moved out of a file that became readable later is not left encrypted in it', async () => {
+  const deviceKey = 'made up for this test';
+  const start = shared(word('bank', '银行'));
+  start.openaiTtsApiKey = await new EncryptedSettings({ namespace: 'polyglot-helper', passphrase: deviceKey }).encryptValue('sk-made-up');
+  const a = await device(start, { load: false });
+  a.local.set('polyglot-helper-device-key', deviceKey);
+  a.broken = '{';
+  await a.start();
+  a.broken = undefined;
+  await a.p.onExternalSettingsChange();
+  await wait();
+  assert.equal(a.local.get('polyglot-helper-device-key'), null, 'the only key that reads it is gone');
+  assert.equal(JSON.stringify(a.disk).includes('__ENC__'), false);
+  await a.start();
+  assert.equal(a.p.settings.openaiTtsApiKey, 'sk-made-up');
+  assert.deepEqual(a.onDisk(), ['bank']);
+  const { writes } = a;
+  await a.p.onExternalSettingsChange();
+  await wait();
+  assert.equal(a.writes, writes, 'and nothing is written again');
 });
 
 test('an empty data.json (a fresh start) is not filled from the copy on this device', async () => {
