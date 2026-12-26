@@ -28,3 +28,5 @@ old-word-list-backup-*.json
 polyglot-helper.log
 # Word list backups written before a Language Learner import (personal data)
 word-list-before-ll-import-*.json
+# Copies of a data.json that could not be read (personal data)
+data-unreadable-*.json

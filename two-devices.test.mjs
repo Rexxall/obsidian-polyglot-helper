@@ -16,7 +16,7 @@ export { default as Plugin, freshDefaultSettings } from './src/main';
 let ahead = 0;
 class Clock extends Date { constructor(...a) { if (a.length) super(...a); else super(Clock.now()); } static now() { return Date.now() + ahead; } }
 const module = { exports: {} };
-vm.runInNewContext(code, { module, exports: module.exports, require: () => obsidian, console, setTimeout, clearTimeout, window: { setTimeout, clearTimeout }, document: {}, navigator: {}, AbortController, URL, structuredClone, crypto, Date: Clock });
+vm.runInNewContext(code, { module, exports: module.exports, require: () => obsidian, console, setTimeout, clearTimeout, window: { setTimeout, clearTimeout }, document: {}, navigator: {}, AbortController, URL, TextDecoder, structuredClone, crypto, Date: Clock });
 const { LearningTracker, Plugin, freshDefaultSettings } = module.exports;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const DAY = 86_400_000;
@@ -31,12 +31,14 @@ async function device(data, { copy = null, load = true } = {}) {
     p.app = {
       vault: {
         configDir: '.obsidian',
-        adapter: { exists: async (f) => d.files.has(f), write: async (f, text) => { if (d.noFiles) throw new Error('read only'); d.files.set(f, text); }, list: async () => ({ files: [...d.files.keys()], folders: [] }), read: async (f) => d.files.get(f) },
+        adapter: { exists: async (f) => d.files.has(f) || (f === 'p/data.json' && (d.broken !== undefined || !!d.disk)), write: async (f, text) => { if (d.noFiles) throw new Error('read only'); d.files.set(f, text); }, list: async () => ({ files: [...d.files.keys()], folders: [] }), read: async (f) => d.files.get(f),
+          readBinary: async (f) => { if (d.locked || !f.endsWith('/data.json')) throw new Error('locked'); return new TextEncoder().encode(d.broken ?? JSON.stringify(d.disk)); },
+          writeBinary: async (f, bytes) => { d.files.set(f, new TextDecoder().decode(bytes)); } },
       },
       workspace: { trigger() { d.events++; } }, secretStorage: { getSecret: () => null, setSecret() {} }, loadLocalStorage: () => null, saveLocalStorage() {},
     };
-    p.loadData = async () => { if (d.broken) throw new Error('half written'); return d.disk && plain(d.disk); };
-    p.saveData = async (s) => { if (d.full) throw new Error('disk full'); d.disk = plain(s); d.writes++; };
+    p.loadData = async () => { d.reads?.(); if (d.broken !== undefined) return undefined; return d.disk && plain(d.disk); };
+    p.saveData = async (s) => { if (d.full) throw new Error('disk full'); d.disk = plain(s); d.broken = undefined; d.writes++; };
     p.learningTracker = null;
     p.wordCopy = { read: async () => d.copy && plain(d.copy), write: async (text) => { d.copy = JSON.parse(text); } };
     await p.loadSettings();
@@ -188,16 +190,81 @@ test('settings of the other device are kept when only words are put back; nothin
 
 test('a file that cannot be read, or a failed save, loses no word', async () => {
   const a = await device(shared(word('bank', '银行')));
-  a.broken = true;
+  // As Obsidian does it: loadData() gives undefined for a file that is there but not JSON, null for no file.
+  a.broken = '{"englishVocabItems":{"ba';
   await a.p.onExternalSettingsChange();
   await a.t.addEnglishVocabularyItem('river', '河流');
   assert.deepEqual(a.onDisk(), ['bank', 'river']);
-  a.broken = false;
+  assert.deepEqual([...a.files.keys()].map((f) => f.replace(/\d{4}-\d\d-\d\d/, 'DAY')), ['p/data-unreadable-DAY.json']);
+  assert.equal([...a.files.values()][0], '{"englishVocabItems":{"ba');
   a.full = true;
   await assert.rejects(a.t.removeEnglishVocabularyItem(a.p.settings.englishVocabItems.bank), /disk full/);
   a.full = false;
   await a.p.saveSettings();
   assert.deepEqual(a.onDisk(), ['river'], 'the deletion is still known at the next save');
+});
+
+test('a save made while the file is half written waits for the rest of it', async () => {
+  const start = shared(word('bank', '银行'));
+  const [a, b] = [await device(start), await device(start)];
+  await b.t.addEnglishVocabularyItem('hill', '小山');
+  a.disk = plain(b.disk);
+  a.broken = '{';
+  let reads = 0;
+  a.reads = () => { if (++reads === 3) a.broken = undefined; };
+  await a.t.addEnglishVocabularyItem('river', '河流');
+  assert.deepEqual(a.onDisk(), ['bank', 'hill', 'river']);
+  assert.ok(![...a.files.keys()].some((f) => f.includes('unreadable')));
+});
+
+test('a file that can be neither read nor copied is left alone, and the change is saved later', async () => {
+  const a = await device(shared(word('bank', '银行')));
+  a.broken = '{';
+  a.locked = true;
+  const { writes } = a;
+  const before = notices.length;
+  await a.t.addEnglishVocabularyItem('river', '河流');
+  await a.p.saveSettings();
+  assert.equal(a.writes, writes);
+  assert.equal(notices.slice(before).filter((n) => n.includes('data.json')).length, 1, 'said once');
+  assert.ok('river' in a.copy.en, 'safe in the copy of this device');
+  a.broken = undefined;
+  a.locked = false;
+  await a.p.retryData();
+  assert.deepEqual(a.onDisk(), ['bank', 'river']);
+});
+
+test('starting while the file cannot be read changes nothing, and everything comes back once it can', async () => {
+  const start = { ...shared(word('bank', '银行'), word('hill', '小山')), dailyGoal: 33, outputDestination: 'newFile', vocabExportFolder: 'Mine' };
+  start.learningStats.totalReviews = 7;
+  const a = await device(start, { load: false });
+  a.copy = { en: { bank: word('bank', '银行') }, ja: {}, deleted: {} };
+  a.broken = '{';
+  await a.start();
+  assert.equal(a.writes, 0);
+  assert.equal(a.files.size, 0);
+  assert.deepEqual(a.words(), { bank: '银行' }, 'the copy of this device shows its words meanwhile');
+  a.p.settings.vocabExportFolder = 'Changed here';
+  const { settings } = a.p;
+  a.broken = undefined;
+  await a.t.addEnglishVocabularyItem('river', '河流');
+  assert.equal(a.p.settings, settings, 'the tracker and the views keep their object');
+  assert.deepEqual(a.onDisk(), ['bank', 'hill', 'river']);
+  assert.deepEqual([a.disk.dailyGoal, a.disk.outputDestination, a.disk.vocabExportFolder, a.disk.entryLanguage, a.disk.learningStats.totalReviews], [33, 'newFile', 'Changed here', 'en', 7]);
+  assert.equal(a.disk.learningStats.totalWords, 3);
+});
+
+test('settings also come back when the damaged file was saved over and sync then brings a whole one', async () => {
+  const start = { ...shared(word('bank', '银行')), dailyGoal: 33 };
+  const a = await device(start, { load: false });
+  a.broken = '{';
+  await a.start();
+  await a.t.addEnglishVocabularyItem('river', '河流');
+  assert.equal(a.files.size, 1, 'the damaged file was copied first');
+  await a.t.addEnglishVocabularyItem('lake', '湖');
+  await a.receive(start);
+  await a.p.saveSettings();
+  assert.deepEqual([a.disk.dailyGoal, a.onDisk()], [33, ['bank', 'lake', 'river']]);
 });
 
 test('an empty data.json (a fresh start) is not filled from the copy on this device', async () => {

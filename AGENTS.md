@@ -37,6 +37,7 @@ Do not change `version` in `manifest.json`, `package.json`, `package-lock.json` 
 ## User data
 
 - The word lists live in the plugin's `data.json`. Before any change that rewrites them in bulk, write a JSON backup to the plugin folder first, as the Language Learner import (`word-list-before-ll-import-*.json`, with *Undo last import*) and the old-list move (`old-word-list-backup-*.json`) do. If no backup can be written, leave the data as it is.
+- A `data.json` that is there but cannot be read (half synced, damaged) is not the same as no file: Obsidian's `loadData()` gives `undefined` for the first and `null` for the second, and never throws. Read it with `readDataFile` in `src/data-file.ts`; before it is written over it is copied to `data-unreadable-<date>.json`, and when it cannot be copied it is left alone and the save waits.
 - Results go into notes only by appending, by `vault.process`, or by replacing the exact text that was looked up; if the note changed meanwhile, append instead of overwriting.
 - Cache clearing moves only files the plugin made (`…_<code>.mp3`) to the trash; never delete a folder or a file the user put there.
 - API keys live in Obsidian's secret storage (`app.secretStorage`, see `src/secrets.ts`); the old key fields are getters that are never saved. Never write a key to `data.json`, a note or `polyglot-helper.log`.

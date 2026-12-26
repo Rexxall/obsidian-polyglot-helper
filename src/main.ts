@@ -48,10 +48,11 @@ import { collectCards, isOwnExport, toAnkiText, toFlashcardNote } from './vocab-
 import { confirmAction } from './shared/confirm-modal';
 import { applyLists, mergeWordLists, noteChanges, sameLists, seenIn, type Seen, type WordLists } from './word-sync';
 import { wordCopy, type WordCopy } from './word-copy';
+import { readDataFile, setAside, type DiskRead } from './data-file';
 import { ankiConnectInvoke, syncToAnki } from './anki-connect';
 import { WordHighlight } from './word-highlight';
 import { ensureIds } from './vocab-senses';
-import { freeBackupPath, moveOldVocabulary } from './old-vocab-migration';
+import { freeBackupPath, moveOldVocabulary, moveVocabItems } from './old-vocab-migration';
 import { applyLlImport, llBackupUndoable, llImportLanded, llIncoming, LL_BACKUP_PREFIX, sortLlBackups, undoLlImport, type LlBackup, type LlImportOptions, type LlImportResult, type LlWord } from './ll-import';
 
 import { fire } from './shared/fire';
@@ -199,6 +200,12 @@ export function freshDefaultSettings(): PolyglotHelperSettings {
 	return JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as PolyglotHelperSettings;
 }
 
+/** Merged card by card (word-sync.ts), never taken over whole. */
+const WORD_FIELDS = new Set(['englishVocabItems', 'japaneseVocabItems', 'deletedVocab']);
+/** Each setting but the word lists as text, to tell later which were changed. */
+const settingsAsText = (settings: PolyglotHelperSettings) =>
+	new Map(Object.entries(settings).filter(([key]) => !WORD_FIELDS.has(key)).map(([key, value]) => [key, JSON.stringify(value) as string | undefined]));
+
 // --- Main Plugin Class ---
 /** 已并进说法本的旧视图。 */
 const RETIRED_VIEW_TYPES = ['polyglot-management-panel', 'simple-vocab-view'];
@@ -250,6 +257,11 @@ export default class PolyglotHelper extends Plugin {
 			this.app.workspace.onLayoutReady(() => void this.moveOldSimpleVocabulary().catch((e) => this.logger.error('搬旧词汇库失败', e)));
 			// Words the sync tool dropped with this device's file; read once the workspace is drawn.
 			this.app.workspace.onLayoutReady(() => void this.recoverWords());
+			if (this.unread) this.app.workspace.onLayoutReady(() => new Notice(tr(
+				'Polyglot Helper：读不出 data.json，所以设置暂时是默认的，词表可能不全。文件没有被改动；等它能读了（比如同步完成后），内容会自动回来。',
+				'Polyglot Helper: data.json could not be read, so settings are at their defaults for now and words may be missing. The file has not been changed. Everything comes back as soon as it can be read, for example when your sync tool has finished.',
+			), 0));
+			this.registerInterval(window.setInterval(() => void this.retryData(), 60_000));
 			this.performanceOptimizer = new PerformanceOptimizer(this.app, this);
 			// Not needed to draw the workspace: build it once the layout is ready.
 			this.app.workspace.onLayoutReady(() => {
@@ -1584,100 +1596,49 @@ Input text: "${inputText}"`,
 	settingTab?: PolyglotSettingTab;
 
 	async loadSettings() {
-		let stored: unknown = await this.loadData();
-		if (!stored) {
+		const disk = await readDataFile(() => this.loadData(), false);
+		this.onDisk = disk.state !== 'missing';
+		let stored = disk.state === 'ok' ? disk.data : null;
+		if (disk.state === 'missing') {
 			const legacy = await readLegacyPluginData(this.app.vault.adapter, this.app.vault.configDir, this.manifest.dir);
 			if (legacy) {
 				stored = legacy.data;
 				await this.saveData(legacy.data);
+				this.onDisk = true;
 				new Notice(tr(`Polyglot Helper：已从旧版插件目录（${legacy.dir}）导入设置和词库。确认无误后可在第三方插件里停用并删除旧版。`, `Polyglot Helper: settings and word list imported from the old plugin folder (${legacy.dir}). Once everything looks right, disable and delete the old version under Community plugins.`), 12000);
 			}
 		}
-		this.settings = Object.assign(freshDefaultSettings(), stored);
-		this.freshStart = !stored;
+		this.freshStart = !stored && disk.state === 'missing';
+		const { settings, changed } = await this.upgradeSettings(stored);
+		this.settings = settings;
+		// 1.9.0：每个条目一个稳定 ID，导出靠它对应同一张卡
 		const idsAdded = this.identifyWords();
 		this.seenWords = seenIn(this.wordLists());
-		// Entries explained in Chinese before the choice existed; a new install follows the interface language.
-		const entryLang = entryLanguageFromSaved(stored);
-		// A new install says so in its first save, or the next start would read it as settings from before 1.14.
-		this.settings.entryLanguage = entryLang ?? 'auto';
-
-		// 1.10: keys move from the settings into Obsidian's secret storage
-		await this.decryptLegacyKeys();
-		if (moveKeysToStorage(this.settings, this.app.secretStorage)) this.settingsNeedSave = true;
-		bindKeys(this.settings, this.app.secretStorage);
-
-		// 1.12: AI configurations become rex-ai-kit slots (the OpenRouter host repair of 1.4 is part of it).
-		if (migrateAiSettings(this.settings, this.app.secretStorage)) this.settingsNeedSave = true;
 		this.ai = initAi(this.app.secretStorage, this.settings.modelCache);
 		setAgyCleanup(this.settings.agyCleanup !== false);
-		if (this.settingsNeedSave) {
-			this.settingsNeedSave = false;
-			await this.saveSettings();
-		}
+		// Nothing is written over a file that could not be read just because the plugin started.
+		if (disk.state === 'unreadable') this.unread = settingsAsText(this.settings);
+		else if (changed || idsAdded > 0) await this.saveSettings();
+	}
+
+	/** Settings as saved by any earlier version (null: none), brought to what this version uses. `changed`: worth saving. */
+	private async upgradeSettings(stored: object | null): Promise<{ settings: PolyglotHelperSettings; changed: boolean }> {
+		const settings = Object.assign(freshDefaultSettings(), stored);
+		// Entries explained in Chinese before the choice existed; a new install follows the interface language, and
+		// says so in its first save, or the next start would read it as settings from before 1.14.
+		settings.entryLanguage = entryLanguageFromSaved(stored) ?? 'auto';
+
+		// 1.10: keys move from the settings into Obsidian's secret storage
+		let changed = await this.decryptLegacyKeys(settings);
+		if (moveKeysToStorage(settings, this.app.secretStorage)) changed = true;
+		bindKeys(settings, this.app.secretStorage);
+
+		// 1.12: AI configurations become rex-ai-kit slots (the OpenRouter host repair of 1.4 is part of it).
+		if (migrateAiSettings(settings, this.app.secretStorage)) changed = true;
 
 		// 迁移现有词汇数据到分离的词库
-		// Once: copying on every start brought back words deleted from the word list since.
-		if (!this.settings.vocabItemsMoved && this.settings.vocabItems && Object.keys(this.settings.vocabItems).length > 0) {
-			let migrated = false;
-			this.settings.vocabItemsMoved = true;
-
-			for (const [key, item] of Object.entries(this.settings.vocabItems)) {
-				// 检查是否是日语词汇（包含日文字符或假名）
-				const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FAF]/.test(item.word || '');
-
-				if (hasJapanese) {
-					// 迁移到日语词库
-					if (!this.settings.japaneseVocabItems[key]) {
-						this.settings.japaneseVocabItems[key] = {
-							originalText: item.word || '',
-							japaneseText: item.translation || '',
-							reading: '',
-							translation: item.translation || '',
-							notes: item.notes || '',
-							tags: item.tags || [],
-							reviewCount: item.reviewCount || 0,
-							lastReviewed: item.lastReviewed || 0,
-							nextReview: item.nextReview || 0,
-							difficulty: item.difficulty || 0,
-							createdAt: item.addedAt || Date.now(),
-							reviewHistory: []
-						};
-						migrated = true;
-					}
-				} else {
-					// 迁移到英语词库
-					if (!this.settings.englishVocabItems[key]) {
-						this.settings.englishVocabItems[key] = {
-							word: item.word || '',
-							translation: item.translation || '',
-							phonetics: '',
-							partOfSpeech: '',
-							notes: item.notes || '',
-							tags: item.tags || [],
-							reviewCount: item.reviewCount || 0,
-							lastReviewed: item.lastReviewed || 0,
-							nextReview: item.nextReview || 0,
-							difficulty: item.difficulty || 0,
-							createdAt: item.addedAt || Date.now(),
-							reviewHistory: []
-						};
-						migrated = true;
-					}
-				}
-			}
-
-			// 保存设置（迁移过的标记也要存下）
-			if (migrated || this.settings.vocabItemsMoved) {
-				await this.saveSettings();
-				console.debug('Polyglot: 词汇数据已迁移到分离的词库');
-			}
-		}
-
-		// 1.9.0：每个条目一个稳定 ID，导出靠它对应同一张卡
-		if (idsAdded + this.identifyWords() > 0) {
-			await this.saveSettings();
-		}
+		if (moveVocabItems(settings)) changed = true;
+		return { settings, changed };
 	}
 
 	async saveSettings() {
@@ -1697,6 +1658,14 @@ Input text: "${inputText}"`,
 	private seenWords: Seen | null = null;
 	/** There was no data.json at the start: a new install, or one the user cleared. */
 	private freshStart = false;
+	/** data.json was there when last read or written, so finding none is likely a sync tool replacing it. */
+	private onDisk = false;
+	/** Set while data.json has not been readable since the start: the settings then in use, to tell which were changed since. */
+	private unread: Map<string, string | undefined> | null = null;
+	/** The unreadable file was copied and written over; only one that arrives from outside can still hold more. */
+	private wroteOver = false;
+	/** A save is waiting, because data.json could neither be read nor copied. */
+	private held = false;
 	/** Until the copy was read it must not be written over. */
 	private copyRead = false;
 	private copied = '';
@@ -1716,12 +1685,21 @@ Input text: "${inputText}"`,
 	writeSettings(): Promise<void> {
 		this.nextWrite ??= this.inTurn(async () => {
 			this.nextWrite = null;
-			const disk = await this.readData();
-			const merged = await this.mergeWords(disk);
+			const read = await this.readToReplace();
+			if (!read) {
+				// The words at least are kept in this device's copy, also when Obsidian closes before the file can be read.
+				await this.mergeWords(null);
+				this.copyWords();
+				return;
+			}
+			const merged = await this.mergeWords(read.state === 'ok' ? await this.catchUp(read.data) : null);
 			// A configuration added since the last save gets its key getter too; keys are never written.
 			bindKeys(this.settings, this.app.secretStorage);
 			if (this.ai) this.settings.modelCache = this.ai.cache.toJSON();
 			await this.saveData(this.settings);
+			this.onDisk = true;
+			this.held = false;
+			if (this.unread) this.wroteOver = true;
 			if (merged?.changedHere) this.wordsChanged();
 			this.copyWords();
 		});
@@ -1731,7 +1709,7 @@ Input text: "${inputText}"`,
 	/** Obsidian calls this when a sync tool replaced data.json: take in the other device's words, put back what it lacks. */
 	async onExternalSettingsChange() {
 		await this.inTurn(async () => {
-			const disk = await this.readData();
+			const disk = await this.readData(true);
 			if (disk) await this.takeIn(disk);
 		});
 	}
@@ -1743,9 +1721,13 @@ Input text: "${inputText}"`,
 				this.wordCopy ??= wordCopy(this.app);
 				const copy = await this.wordCopy.read();
 				this.copyRead = true;
-				const disk = copy && !this.freshStart ? await this.readData() : null;
-				if (copy && disk) await this.takeIn(disk, copy);
-				else this.copyWords();
+				if (copy && !this.freshStart) {
+					const disk = await this.readData();
+					if (disk) return await this.takeIn(disk, copy);
+					// The file cannot be read: the copy shows the words meanwhile, and nothing is written for it.
+					if ((await this.mergeWords(null, copy))?.changedHere) this.wordsChanged();
+				}
+				this.copyWords();
 			} catch (error) {
 				this.logger?.error('Reading the copy of the word list failed', error);
 			}
@@ -1764,14 +1746,69 @@ Input text: "${inputText}"`,
 		this.copyWords();
 	}
 
-	/** data.json as it is now; null when there is none or it cannot be read, such as one half synced. */
-	private async readData(): Promise<Partial<PolyglotHelperSettings> | null> {
-		try {
-			const data: unknown = await this.loadData();
-			return data && typeof data === 'object' && !Array.isArray(data) ? data : null;
-		} catch {
+	/** data.json as it is now; null when there is none or it cannot be read. `outside`: something else has just written it. */
+	private async readData(outside = false): Promise<Partial<PolyglotHelperSettings> | null> {
+		const read = await readDataFile(() => this.loadData(), this.onDisk);
+		if (read.state !== 'ok') return null;
+		this.onDisk = true;
+		if (outside) this.wroteOver = false;
+		return this.catchUp(read.data);
+	}
+
+	/** Once a minute: a save that had to wait, or a file that could not be read at the start, gets another try. */
+	private async retryData() {
+		if (this.held) await this.writeSettings();
+		else if (this.unread && !this.wroteOver) await this.onExternalSettingsChange();
+	}
+
+	/**
+	 * data.json as it is just before it is written over. A file that stays unreadable is copied beside it first, so
+	 * nothing in it is lost. Null when even that fails: the file is left alone and the save waits.
+	 */
+	private async readToReplace(): Promise<Exclude<DiskRead, { state: 'unreadable' }> | null> {
+		const read = await readDataFile(() => this.loadData(), this.onDisk);
+		if (read.state !== 'unreadable') return read;
+		const dir = this.manifest.dir;
+		const kept = dir ? await setAside(this.app.vault.adapter, dir, new Date().toISOString().slice(0, 10)) : read;
+		if (kept.state === 'unreadable') {
+			if (!this.held) new Notice(tr(
+				'Polyglot Helper：现在读不出 data.json，刚才的改动还没存进去。只要 Obsidian 开着，改动就还在，每分钟会再试一次。',
+				'Polyglot Helper: data.json cannot be read right now, so your change is not saved yet. It is kept while Obsidian stays open, and saving is tried again every minute.',
+			), 0);
+			this.held = true;
 			return null;
 		}
+		if (kept.state !== 'aside') return kept;
+		if (kept.backup) new Notice(tr(
+			`Polyglot Helper：data.json 已损坏。原文件另存为 ${kept.backup}，并保存了这台设备上的设置和词表。`,
+			`Polyglot Helper: data.json was damaged. A copy is in ${kept.backup}, and the settings and words on this device were saved.`,
+		), 0);
+		return { state: 'missing' };
+	}
+
+	/**
+	 * The file could not be read at the start and now it can: its settings are taken over, except those changed here since.
+	 * Returns the file as this version uses it; its words are merged by the caller.
+	 */
+	private async catchUp(disk: object): Promise<Partial<PolyglotHelperSettings>> {
+		if (!this.unread || this.wroteOver) return disk;
+		const { settings: theirs } = await this.upgradeSettings(disk);
+		const start = this.unread;
+		this.unread = null;
+		const now = settingsAsText(this.settings);
+		const history = this.settings.queryHistory;
+		const mine = this.settings as unknown as Record<string, unknown>;
+		for (const [key, value] of Object.entries(theirs)) if (!WORD_FIELDS.has(key) && now.get(key) === start.get(key)) mine[key] = value;
+		// A lookup or a new word made meanwhile adds to what the file holds, it does not replace it.
+		if (this.settings.queryHistory === history) this.settings.queryHistory = [...history, ...theirs.queryHistory].slice(0, 50);
+		this.settings.learningStats = theirs.learningStats;
+		// Merging the words adds the file's to this number.
+		const { en, ja } = this.wordLists();
+		if (theirs.learningStats) theirs.learningStats.totalWords = Object.keys(en).length + Object.keys(ja).length;
+		setNoteCssClass(this.settings.noteCssClass);
+		setAgyCleanup(this.settings.agyCleanup !== false);
+		this.wordsChanged();
+		return theirs;
 	}
 
 	/** The live word lists. */
@@ -1954,24 +1991,22 @@ Input text: "${inputText}"`,
 		}
 	}
 
-	private settingsNeedSave = false;
-
 	/**
 	 * Up to 1.9.x keys were encrypted with a device key kept in this device's local storage (before
 	 * that, with a fixed one). Decrypt them once so they can move to secret storage; one that cannot
 	 * be read is dropped with a notice, as before.
 	 */
-	private async decryptLegacyKeys() {
+	private async decryptLegacyKeys(settings: PolyglotHelperSettings): Promise<boolean> {
 		type Holder = { target: Record<string, unknown>; field: string };
 		const holders: Holder[] = [
-			...[...KEY_FIELDS, ...LEGACY_KEY_FIELDS, 'youdaoAppKey'].map((field) => ({ target: this.settings as unknown as Record<string, unknown>, field })),
-			...this.settings.apiConfigs.map((config) => ({ target: config as unknown as Record<string, unknown>, field: 'apiKey' })),
+			...[...KEY_FIELDS, ...LEGACY_KEY_FIELDS, 'youdaoAppKey'].map((field) => ({ target: settings as unknown as Record<string, unknown>, field })),
+			...settings.apiConfigs.map((config) => ({ target: config as unknown as Record<string, unknown>, field: 'apiKey' })),
 		];
 		const encrypted = holders.flatMap(({ target, field }) => {
 			const value = target[field];
 			return typeof value === 'string' && value.startsWith('__ENC__:') ? [{ target, field, value }] : [];
 		});
-		if (!encrypted.length) return;
+		if (!encrypted.length) return false;
 		const deviceKeyId = 'polyglot-helper-device-key';
 		const deviceKey: unknown = this.app.loadLocalStorage(deviceKeyId);
 		const readers = [
@@ -1994,7 +2029,7 @@ Input text: "${inputText}"`,
 		}
 		if (unreadable) new Notice(tr('语言助手：本设备读不出已保存的 API 密钥，请在设置中重新选择。', 'Polyglot Helper: this device cannot read the saved API keys. Choose them again in settings.'));
 		this.app.saveLocalStorage(deviceKeyId, null);
-		this.settingsNeedSave = true;
+		return true;
 	}
 
 	async resetSettings() {

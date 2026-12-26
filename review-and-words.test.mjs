@@ -233,6 +233,7 @@ function importer() {
   plugin.manifest = { dir: 'p' };
   plugin.settings = freshDefaultSettings();
   plugin.app = { vault: { adapter }, workspace: { trigger() {} } };
+  plugin.loadData = async () => null;
   plugin.saveData = async () => {};
   const run = (expression, extra = {}) => plugin.importLanguageLearnerWords([{ expression, meaning: 'meaning', status: 2, phrase: false, date: 0, notes: [], tags: [], sentences: [], ...extra }]);
   const undo = async () => { const last = await plugin.lastLanguageLearnerImport(); return last && plain(await plugin.undoLanguageLearnerImport(last.path, last.backup)); };
@@ -248,7 +249,7 @@ test('an import cut off before it was saved does not block undoing the one befor
   await assert.rejects(run('river'));
   assert.ok([...files.keys()].some((p) => p.endsWith('-pending.json')));
   const restarted = new Plugin();
-  Object.assign(restarted, { manifest: plugin.manifest, app: plugin.app, settings: saved, saveData: async () => {} });
+  Object.assign(restarted, { manifest: plugin.manifest, app: plugin.app, settings: saved, loadData: async () => null, saveData: async () => {} });
   const last = await restarted.lastLanguageLearnerImport();
   assert.deepEqual(plain(last.backup.imported.en.added), ['bank']);
   // The same for an import that only changed a word already there.

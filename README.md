@@ -148,7 +148,7 @@ From 1.9.1 on, the three release files carry a signed build provenance attestati
 
 - Some sources are web pages, not APIs (Cambridge, Etymonline, idioms). If a site changes its layout, that section comes back empty.
 - An entry is only as good as the model you pick; check unusual words against a dictionary.
-- **Several devices:** words added, changed, reviewed or deleted on each device are merged when `data.json` syncs. Update the plugin on all of them: a device still on 1.14.2 or earlier can drop the others' words or bring deleted ones back. Other settings are not merged; the last device to save wins.
+- **Several devices:** words added, changed, reviewed or deleted on each device are merged when `data.json` syncs. Update the plugin on all of them: a device still on 1.14.2 or earlier can drop the others' words or bring deleted ones back. Other settings are not merged; the last device to save wins. If `data.json` is damaged and cannot be read, it is copied to `data-unreadable-<date>.json` in the plugin folder before anything is saved over it.
 - Speech and large word lists are slower on phones.
 
 </details>

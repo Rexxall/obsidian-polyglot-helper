@@ -130,7 +130,7 @@ test('a Japanese full entry asks for English explanations when set to English, a
 test('a new install keeps following the interface after its first save; history opens the entry in the language it was looked up in', async () => {
   const fs = await import('node:fs');
   const main = fs.readFileSync(path.join(import.meta.dirname, 'src/main.ts'), 'utf8');
-  assert.match(main, /this\.settings\.entryLanguage = entryLang \?\? 'auto';/);
+  assert.match(main, /settings\.entryLanguage = entryLanguageFromSaved\(stored\) \?\? 'auto';/);
   assert.match(main, /cacheKey = entryCacheKey\(item\.query, activeSections, item\.entryLanguage\);/);
   const utils = fs.readFileSync(path.join(import.meta.dirname, 'src/utils.ts'), 'utf8');
   assert.match(utils, /item\.entryLanguage = entryLanguage\(settings\)/);
@@ -298,6 +298,7 @@ function importFixture() {
   plugin.manifest = { dir };
   plugin.settings = main.freshDefaultSettings();
   plugin.app = { vault: { adapter }, workspace: { trigger() {} } };
+  plugin.loadData = async () => null;
   plugin.saveData = async () => {};
   const run = expression => plugin.importLanguageLearnerWords([
     { expression, meaning: 'meaning', status: 2, phrase: false, date: 0, notes: [], tags: [], sentences: [] },
