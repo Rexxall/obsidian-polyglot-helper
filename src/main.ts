@@ -1958,7 +1958,14 @@ Input text: "${inputText}"`,
 	}
 
 	/** 通过 AnkiConnect 把词库直接送进 Anki：已有的卡按稳定 ID 更新，只新增没有的。 */
-	async sendToAnki() {
+	sendToAnki(): Promise<void> {
+		// Two runs at once would each find the same cards missing and add them twice.
+		this.sending ??= this.sendCardsToAnki().finally(() => { this.sending = null; });
+		return this.sending;
+	}
+	private sending: Promise<void> | null = null;
+
+	private async sendCardsToAnki() {
 		const cards = collectCards(this.settings.englishVocabItems || {}, this.settings.japaneseVocabItems || {});
 		if (cards.length === 0) {
 			new Notice(tr('词库是空的，先查几个词再发送', 'The word list is empty; look up a few words first'));

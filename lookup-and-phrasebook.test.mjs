@@ -111,3 +111,13 @@ test('a word every object has a property for can be saved like any other', async
   await t.addProduceCards('en', [{ source: '转成字符串', target: 'toString' }, { source: '取值', target: 'valueOf' }], '');
   assert.deepEqual(Object.keys(settings.englishVocabItems), ['constructor', 'tostring', 'valueof']);
 });
+
+test('sending to Anki twice at once runs once', async () => {
+  const p = new Plugin();
+  let runs = 0;
+  p.sendCardsToAnki = async () => { runs++; await tick(); };
+  await Promise.all([p.sendToAnki(), p.sendToAnki()]);
+  assert.equal(runs, 1);
+  await p.sendToAnki();
+  assert.equal(runs, 2);
+});
