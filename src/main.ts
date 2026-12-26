@@ -663,6 +663,8 @@ export default class PolyglotHelper extends Plugin {
 
     /** Open review on just these cards (the margin's "practise this note"). */
     async reviewThese(items: Array<JapaneseVocabularyItem | EnglishVocabularyItem>) {
+        // Practising means the word list is in use, even if it was switched off; otherwise no answer would be kept.
+        this.settings.enableLearningTracker = true;
         await this.activateReviewView();
         const view = this.app.workspace.getLeavesOfType(POLYGLOT_REVIEW_VIEW_TYPE)[0]?.view;
         if (view instanceof PolyglotReviewView) view.session?.startWith(items);

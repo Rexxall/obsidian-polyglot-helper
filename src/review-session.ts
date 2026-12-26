@@ -348,12 +348,13 @@ export class ReviewSession {
 
     private grade(item: AnyItem, performance: number) {
         const spent = Date.now() - this.startedAt;
+        // 评分立刻记到词上，最后一页的“还有几个到期”才不会把它算进去；存盘在后台进行，不耽误翻页
+        const saved = this.tracker.recordItemReview(item, performance, spent);
         this.reviewed++;
         this.index++;
         this.renderCard();
         this.host.focus();
-        // 先翻到下一张，保存在后台进行
-        this.tracker.recordItemReview(item, performance, spent)
+        saved
             .catch(e => new Notice(tr(`没有记下这次复习：${errorMessage(e)}`, `Could not save this review: ${errorMessage(e)}`)));
     }
 
@@ -505,15 +506,16 @@ export function findWordIn(sentence: string, word: string, japanese: boolean): [
 	// The word itself, a common ending (cars, deliberated, asking) or a hyphenated compound (well-known); never a
 	// longer word that only starts with it ("carried" is not "car").
 	const FORM = /^(?:|s|es|d|ed|ing|er|ers|est|['’]s|-[\p{L}\p{M}'’-]*)$/iu;
-	const re = new RegExp(`(?<![\\p{L}\\p{M}])${escaped}[\\p{L}\\p{M}'’-]*`, 'giu');
-	let match: RegExpExecArray | null = null;
+	// No lookbehind: iOS before 16.4 throws on it. The letter before is matched and left out instead.
+	const re = new RegExp(`(^|[^\\p{L}\\p{M}])(${escaped}[\\p{L}\\p{M}'’-]*)`, 'giu');
 	for (let m = re.exec(sentence); m; m = re.exec(sentence)) {
-		const tail = m[0].slice(word.length).replace(/['’-]+$/, '');
-		if (FORM.test(tail)) { match = m; break; }
+		const tail = m[2].slice(word.length).replace(/['’-]+$/, '');
+		if (!FORM.test(tail)) continue;
+		const start = m.index + m[1].length;
+		let end = start + m[2].length;
+		// A trailing apostrophe or dash closes a quote or a clause, not the word.
+		while (end > start + word.length && !LETTER.test(sentence[end - 1])) end--;
+		return [start, end];
 	}
-	if (!match) return undefined;
-	let end = match.index + match[0].length;
-	// A trailing apostrophe or dash closes a quote or a clause, not the word.
-	while (end > match.index + word.length && !LETTER.test(sentence[end - 1])) end--;
-	return [match.index, end];
+	return undefined;
 }

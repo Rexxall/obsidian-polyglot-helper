@@ -122,6 +122,37 @@ test('sending to Anki twice at once runs once', async () => {
   assert.equal(runs, 2);
 });
 
+test('practising chosen cards keeps the answers, also when the word list was switched off', async () => {
+  const { settings, t } = setup();
+  await t.addEnglishVocabularyItem('bank', '银行');
+  settings.enableLearningTracker = false;
+  const p = new Plugin();
+  Object.assign(p, { settings, learningTracker: t, activateReviewView: async () => {}, app: { workspace: { getLeavesOfType: () => [] } } });
+  await p.reviewThese([settings.englishVocabItems.bank]);
+  await t.recordItemReview(settings.englishVocabItems.bank, 4);
+  assert.equal(settings.englishVocabItems.bank.reviewCount, 1);
+});
+
+test('the last page of a review does not count the card just answered as still due', async () => {
+  const { settings, t } = setup();
+  await t.addEnglishVocabularyItem('bank', '银行');
+  const host = new El();
+  const session = new ReviewSession({ settings, learningTracker: t }, host);
+  session.startWith([settings.englishVocabItems.bank]);
+  session.grade(settings.englishVocabItems.bank, 4);
+  assert.ok(host.querySelector('.polyglot-review-done'));
+  assert.deepEqual(host.all().filter((e) => /due/.test(e.text) || /到期/.test(e.text)).map((e) => e.text), []);
+});
+
+test('the word in its sentence is found without regex lookbehind (older iOS)', () => {
+  const at = (sentence, word) => { const span = findWordIn(sentence, word, false); return span && sentence.slice(...span); };
+  assert.equal(at('The exact act.', 'act'), 'act');
+  assert.equal(at('He carried the cars’', 'car'), 'cars');
+  assert.equal(at('“Act now”', 'act'), 'Act');
+  assert.equal(at('exact', 'act'), undefined);
+  assert.doesNotMatch(String(findWordIn), /\(\?<[!=]/);
+});
+
 async function book() {
   const { settings, t } = setup();
   await t.addEnglishVocabularyItem('bank', '银行', '', '', [], '', ['By the bank.']);
