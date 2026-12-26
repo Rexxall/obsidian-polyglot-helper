@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import path from 'node:path';
+import fs from 'node:fs';
 import esbuild from 'esbuild';
 
 function load(entry) {
@@ -209,4 +210,11 @@ test('locateSource strips stacked line marks, such as a numbered item inside a q
   const where = locateSource('前文\n> 3.  **和解**：导演让女主角最终直面痛苦，完成与过去的告别。', '完成与过去的告别');
   assert.equal(where.line, 1);
   assert.equal(where.context, '和解：导演让女主角最终直面痛苦，完成与过去的告别。');
+});
+
+test('the picks list keeps its full height, so the panel around it scrolls', () => {
+  const css = fs.readFileSync(path.join(import.meta.dirname, 'styles.css'), 'utf8');
+  const rules = [...css.matchAll(/^\.polyglot-picks-body \{([^}]*)\}/gm)].map((m) => m[1]).join(' ');
+  assert.match(rules, /overflow-y: auto/);
+  assert.match(rules, /grid-auto-rows: max-content/);
 });

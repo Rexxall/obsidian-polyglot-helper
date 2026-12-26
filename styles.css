@@ -1786,11 +1786,11 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-tab-button.active { color:
 
 /* ---------- Learn to say it: picks from the note, and the saying card ----------
    The note's own words carry the same underline as saved words in reading view: the plugin's mark. */
-/* In the margin the picks fill the panel: the list scrolls, the buttons stay put above the status bar */
+/* In the margin a long list scrolls and the buttons stay in view below it; after a short page they follow the text */
 .polyglot-margin.is-picking { display: flex; flex-direction: column; overflow: hidden; }
 .polyglot-margin.is-picking > .polyglot-margin-body { flex: 1 1 auto; min-height: 0; }
 .polyglot-picks { display: flex; flex-direction: column; gap: var(--ap-s3); min-width: 0; height: 100%; }
-.polyglot-picks-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.polyglot-picks-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .polyglot-picks-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--ap-s2); }
 .polyglot-picks-title { font: var(--ap-headline, 600 15px/1.3 var(--font-interface)); color: var(--text-normal); }
 .polyglot-picks-close { flex: none; margin-right: calc(-1 * var(--ap-s1)); }
@@ -1799,7 +1799,8 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-tab-button.active { color:
 .polyglot-picks-note { color: var(--ap-label); font-weight: 600; }
 .ap.ap-signed .polyglot-picks-count .ap-sig-num { font-size: 17px; line-height: 1; color: var(--ap-label); }
 .polyglot-picks-seg { flex: none; }
-.polyglot-picks-body { display: grid; align-content: start; gap: var(--ap-s2); }
+/* max-content: the list clips its own overflow, so an auto row would shrink it to the panel and leave nothing to scroll */
+.polyglot-picks-body { display: grid; grid-auto-rows: max-content; align-content: start; gap: var(--ap-s2); }
 .polyglot-pick { align-items: flex-start; cursor: pointer; padding-block: var(--ap-s3); }
 .polyglot-pick:hover { background: var(--ap-fill); }
 .polyglot-picks-list.is-pending .polyglot-pick { cursor: default; }
@@ -1825,8 +1826,11 @@ button:not(.clickable-icon):not(.pg-outrank).polyglot-tab-button.active { color:
 .polyglot-picks-consent .ap-section-note { margin-top: var(--ap-s1); line-height: 1.55; padding: 0; }
 .polyglot-picks-foot {
   flex: none; display: flex; justify-content: flex-end; gap: var(--ap-s2); align-items: center; flex-wrap: wrap;
-  padding-top: var(--ap-s2); border-top: 1px solid var(--background-modifier-border);
+  padding-block: var(--ap-s1) var(--ap-s4);
 }
+.polyglot-picks .polyglot-picks-foot button:not(.clickable-icon):not(.pg-outrank) { height: 40px; padding-inline: var(--ap-s4); font-size: var(--font-ui-medium); }
+.polyglot-picks .polyglot-picks-foot button:not(.clickable-icon):not(.pg-outrank).mod-cta { flex: 1 1 140px; background: var(--interactive-accent); color: var(--text-on-accent); box-shadow: none; font-weight: 600; }
+.polyglot-picks .polyglot-picks-foot button:not(.clickable-icon):not(.pg-outrank).mod-cta:hover { background: var(--interactive-accent-hover); }
 .polyglot-picks-foot:empty { display: none; }
 .polyglot-picks .polyglot-picks-foot button:not(.clickable-icon):not(.pg-outrank).polyglot-link { box-shadow: none; border: 0; background: none; padding: 4px 6px; color: var(--ap-accent); font-size: var(--font-ui-small); }
 .polyglot-picks .polyglot-picks-foot button:not(.clickable-icon):not(.pg-outrank).polyglot-link:hover { background: var(--ap-fill); border-radius: 6px; }
