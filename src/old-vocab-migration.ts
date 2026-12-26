@@ -1,5 +1,5 @@
-import type { EnglishVocabularyItem, JapaneseVocabularyItem, SimpleVocabularyItem } from './types';
-import { nextSenseKey, senseKeys, stableId } from './vocab-senses';
+import type { EnglishVocabularyItem, JapaneseVocabularyItem, PolyglotHelperSettings, SimpleVocabularyItem } from './types';
+import { hasKey, nextSenseKey, senseKeys, stableId } from './vocab-senses';
 
 export interface OldVocabMove {
 	moved: number;
@@ -9,6 +9,7 @@ export interface OldVocabMove {
 }
 
 const JAPANESE = /[぀-ヿ㐀-鿿]/;
+const KANA = /[぀-ヿ]/;
 
 /**
  * Moves the old simple word list (1.12.0 and earlier) into the English and Japanese word lists,
@@ -73,6 +74,43 @@ export function moveOldVocabulary(
 		result.moved++;
 	}
 	return result;
+}
+
+/**
+ * Copies the word list of 1.4 and earlier (vocabItems) into the English and Japanese ones, with its dates, sentences and
+ * reviews. Once: copying on every start brought back words deleted since. Returns whether the settings changed.
+ */
+export function moveVocabItems(settings: PolyglotHelperSettings, now = Date.now()): boolean {
+	if (settings.vocabItemsMoved || !Object.keys(settings.vocabItems ?? {}).length) return false;
+	settings.vocabItemsMoved = true;
+	settings.englishVocabItems ??= {};
+	settings.japaneseVocabItems ??= {};
+	for (const [key, item] of Object.entries(settings.vocabItems)) {
+		const word = item.word || '';
+		const translation = item.translation || '';
+		const isJapanese = JAPANESE.test(word);
+		if (hasKey(isJapanese ? settings.japaneseVocabItems : settings.englishVocabItems, key)) continue;
+		const common = {
+			translation,
+			notes: item.notes || '',
+			examples: item.examples ?? [],
+			tags: item.tags ?? [],
+			reviewCount: item.reviewCount || 0,
+			lastReviewed: item.lastReviewed || 0,
+			nextReview: item.nextReview || 0,
+			difficulty: item.difficulty || 0,
+			createdAt: item.createdAt || item.addedAt || now,
+			reviewHistory: item.reviewHistory ?? [],
+		};
+		if (isJapanese) {
+			// 告别 → 別れ: the word was looked up in Chinese and the translation is the Japanese. Otherwise the word itself is.
+			const fromChinese = !KANA.test(word) && KANA.test(translation);
+			settings.japaneseVocabItems[key] = { ...common, originalText: word, japaneseText: fromChinese ? translation : word, reading: item.phonetics ?? '' };
+		} else {
+			settings.englishVocabItems[key] = { ...common, word, phonetics: item.phonetics ?? '', partOfSpeech: item.partOfSpeech ?? '' };
+		}
+	}
+	return true;
 }
 
 /**

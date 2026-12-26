@@ -86,8 +86,22 @@ test('the sentence around a word is found without regex lookbehind (older iOS)',
   assert.equal(sentenceAround('no punctuation here', 'here'), 'no punctuation here');
 });
 
-test('the old vocabItems are copied once; a word deleted afterwards does not come back on restart', () => {
-  const main = fs.readFileSync(path.join(import.meta.dirname, 'src/main.ts'), 'utf8');
-  assert.match(main, /if \(!this\.settings\.vocabItemsMoved && this\.settings\.vocabItems/);
-  assert.match(main, /this\.settings\.vocabItemsMoved = true;/);
+test('the old vocabItems are copied once, with their dates, sentences and reviews; a deleted word does not come back', () => {
+  const { moveVocabItems } = load('src/old-vocab-migration.ts');
+  const reviews = [{ timestamp: 300, performance: 4 }];
+  const settings = {
+    vocabItems: {
+      bank: { word: 'bank', translation: '银行', createdAt: 100, reviewCount: 1, lastReviewed: 300, nextReview: 900, difficulty: 1, reviewHistory: reviews, examples: ['the bank'], phonetics: 'bæŋk', partOfSpeech: 'n.' },
+      待ち合わせ: { word: '待ち合わせ', translation: '碰头', createdAt: 200, reviewCount: 0, difficulty: 2, reviewHistory: [] },
+      告别: { word: '告别', translation: '別れを告げる', createdAt: 200, reviewCount: 0, difficulty: 2, reviewHistory: [] },
+    },
+  };
+  assert.equal(moveVocabItems(settings, 9000), true);
+  const { bank } = settings.englishVocabItems;
+  assert.deepEqual([bank.createdAt, bank.reviewHistory, bank.examples, bank.phonetics, bank.partOfSpeech], [100, reviews, ['the bank'], 'bæŋk', 'n.']);
+  const ja = settings.japaneseVocabItems;
+  assert.deepEqual([ja['待ち合わせ'].japaneseText, ja['待ち合わせ'].translation, ja['告别'].japaneseText], ['待ち合わせ', '碰头', '別れを告げる']);
+  delete settings.englishVocabItems.bank;
+  assert.equal(moveVocabItems(settings, 9000), false);
+  assert.equal('bank' in settings.englishVocabItems, false);
 });

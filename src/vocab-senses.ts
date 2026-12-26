@@ -59,10 +59,15 @@ export function senseKeys(store: Record<string, unknown>, base: string): string[
 		.sort((a, b) => Number(a.match(SENSE_SUFFIX)?.[1] ?? 1) - Number(b.match(SENSE_SUFFIX)?.[1] ?? 1));
 }
 
+/** Is this key in the store itself? `store[key]` and `in` also find what every object inherits, such as "constructor". */
+export function hasKey(store: object, key: string): boolean {
+	return Object.prototype.hasOwnProperty.call(store, key);
+}
+
 export function nextSenseKey(store: Record<string, unknown>, base: string): string {
-	if (!(base in store)) return base;
+	if (!hasKey(store, base)) return base;
 	let n = 2;
-	while (`${base}#${n}` in store) n++;
+	while (hasKey(store, `${base}#${n}`)) n++;
 	return `${base}#${n}`;
 }
 
