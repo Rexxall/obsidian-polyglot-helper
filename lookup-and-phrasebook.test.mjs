@@ -92,6 +92,17 @@ for (const lang of ['English', 'Japanese']) {
   });
 }
 
+test('a cancelled analysis of several lines writes no further line', async () => {
+  const j = new JapaneseProcessor({}, freshDefaultSettings(), { info() {}, error() {} }, 'p', {});
+  const written = [];
+  let cancelled = false;
+  j.runSingleLineJapaneseProcess = async (line) => { if (line === '犬') cancelled = true; return { original: line, colloquial: '', markdown: '' }; };
+  j.outputSingleResultWithHistory = async (_result, line) => { written.push(line); };
+  const result = await j.runJapaneseProcess('猫\n犬\n鳥', false, undefined, undefined, 'A.md', () => cancelled);
+  assert.equal(result, null);
+  assert.deepEqual(written, ['猫']);
+});
+
 test('a word every object has a property for can be saved like any other', async () => {
   const { settings, t } = setup();
   await t.addEnglishVocabularyItem('constructor', '构造函数');

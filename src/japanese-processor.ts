@@ -104,7 +104,7 @@ export class JapaneseProcessor {
         return this.audioCacheManager.getCacheStats();
     }
 
-    async runJapaneseProcess(query: string, force: boolean, apiConfig?: ApiConfig, saveSettings?: () => Promise<void>, currentFilePath?: string): Promise<{ original: string; colloquial: string; markdown: string; batch?: true } | null> {
+    async runJapaneseProcess(query: string, force: boolean, apiConfig?: ApiConfig, saveSettings?: () => Promise<void>, currentFilePath?: string, isCancelled?: () => boolean): Promise<{ original: string; colloquial: string; markdown: string; batch?: true } | null> {
         const sentence = query;
         if (!sentence) {
             new Notice(tr("查询内容为空。", "Nothing to look up."));
@@ -116,7 +116,7 @@ export class JapaneseProcessor {
         
         if (lines.length > 1) {
             // 多行输入，按每行单独处理
-            return await this.runMultiLineJapaneseProcess(lines, force, apiConfig, saveSettings, currentFilePath);
+            return await this.runMultiLineJapaneseProcess(lines, force, apiConfig, saveSettings, currentFilePath, isCancelled);
         }
 
         // 单行处理（原有逻辑）
@@ -167,7 +167,7 @@ export class JapaneseProcessor {
     /**
      * 处理多行日语输入，按每行单独处理并显示进度
      */
-    private async runMultiLineJapaneseProcess(lines: string[], force: boolean, apiConfig?: ApiConfig, saveSettings?: () => Promise<void>, currentFilePath?: string): Promise<{ original: string; colloquial: string; markdown: string; batch?: true } | null> {
+    private async runMultiLineJapaneseProcess(lines: string[], force: boolean, apiConfig?: ApiConfig, saveSettings?: () => Promise<void>, currentFilePath?: string, isCancelled?: () => boolean): Promise<{ original: string; colloquial: string; markdown: string; batch?: true } | null> {
         const total = lines.length;
         let done = 0;
         
@@ -183,6 +183,8 @@ export class JapaneseProcessor {
                 
                 // 处理单个单词/短语
                 const singleResult = await this.runSingleLineJapaneseProcess(line, force, apiConfig);
+                // 取消之后不再写任何一行；已经写好的留着
+                if (isCancelled?.()) break;
                 
                 if (singleResult) {
                     done++;
@@ -208,10 +210,15 @@ export class JapaneseProcessor {
                 // 添加延迟，避免API速率限制
                 if (i < total - 1) {
                     await sleep(500);
+                    if (isCancelled?.()) break;
                 }
             }
             
             progressNotice.hide();
+            if (isCancelled?.()) {
+                if (done > 0) new Notice(tr(`已取消。${total} 行里前面 ${done} 行已经处理好，其余没有处理。`, `Cancelled. ${done} of ${total} lines had already been processed; the rest were not.`));
+                return null;
+            }
             if (done === 0) {
                 new Notice(tr(`${total} 行都没有分析成功，笔记没有改动。`, `None of the ${total} lines could be analysed. The note was not changed.`));
                 return null;

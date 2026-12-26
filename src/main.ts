@@ -767,7 +767,7 @@ export default class PolyglotHelper extends Plugin {
 		try {
 			// 获取日语分析的API配置
 			const apiConfig = this.getApiConfig('japaneseAnalysis');
-			const resultObj = await this.japaneseProcessor.runJapaneseProcess(query, force, apiConfig, this.saveSettings.bind(this), file?.path);
+			const resultObj = await this.japaneseProcessor.runJapaneseProcess(query, force, apiConfig, this.saveSettings.bind(this), file?.path, opts.isCancelled);
 			if (opts.isCancelled?.()) return { status: 'cancelled' };
 			if (!resultObj) return { status: 'empty' };
 
