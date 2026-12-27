@@ -17,6 +17,7 @@ import { asTFile } from './file-utils';
 import { AiError, describeAiError, isSetupError, isUsable } from './ai/kit';
 import { tr } from './shared/i18n';
 import { showSenseMenu } from './ui/sense-menu';
+import { queryKind, type QueryKind } from './query-kind';
 import { FIRST_WORD_NOTICE } from './shared/notices';
 export { POLYGLOT_HELPER_VIEW_TYPE };
 
@@ -35,6 +36,12 @@ export class PolyglotHelperView extends ItemView {
     private lastActiveFile: TFile | null = null; // 记录最后的活动文件
     private activeMode: 'japanese' | 'english' | 'quick_to_japanese' | 'quick_english' = 'quick_to_japanese';
     private modeButtons: { japBtn?: HTMLButtonElement; engBtn?: HTMLButtonElement; quickJpBtn?: HTMLButtonElement } = {};
+    /** The one main button; its label says what it will do with the text in the box. */
+    private runButton?: HTMLButtonElement;
+    /** Switches this text to the other way: look a sentence up, or translate a word. */
+    private otherWay?: HTMLButtonElement;
+    /** The user's own choice for the text in the box; empty again with the box. */
+    private chosenKind: QueryKind | null = null;
     private wordSelectionToggle?: HTMLButtonElement;
     private review: ReviewSession | null = null;
     private panes: { look?: HTMLElement; learn?: HTMLElement } = {};
@@ -62,18 +69,48 @@ export class PolyglotHelperView extends ItemView {
             btn?.setAttribute('aria-pressed', String(btn === active));
         }
         
+        this.chosenKind = null;
+        this.refreshAction();
+
         // 保存当前选择到设置中
         this.plugin.settings.lastSelectedMode = mode;
         void this.plugin.saveSettings();
     }
 
+    /** What the main button does now. Japanese and English go by the text (see query-kind.ts); "To Japanese" always translates. */
+    private action(): 'lookup' | 'to-chinese' | 'to-japanese' {
+        if (this.activeMode === 'quick_to_japanese') return 'to-japanese';
+        if (this.activeMode === 'quick_english') return 'to-chinese';
+        return (this.chosenKind ?? queryKind(this.queryInput?.getValue() ?? '')) === 'sentence' ? 'to-chinese' : 'lookup';
+    }
+
     private runActiveMode(): void {
-        switch (this.activeMode) {
-            case 'japanese': void this.handleProcess('japanese'); break;
-            case 'english': void this.handleProcess('english'); break;
-            case 'quick_to_japanese': void this.handleQuickToJapanese(); break;
-            case 'quick_english': void this.handleQuickProcess(); break;
+        switch (this.action()) {
+            case 'lookup': void this.handleProcess(this.activeMode === 'english' ? 'english' : 'japanese'); break;
+            case 'to-japanese': void this.handleQuickToJapanese(); break;
+            case 'to-chinese': void this.handleQuickProcess(); break;
         }
+    }
+
+    /** Put text in the box. Setting the value from code fires no input event, so the button is updated here. */
+    private setQuery(text: string): void {
+        this.queryInput.setValue(text);
+        this.refreshAction();
+    }
+
+    /** Keep the button's words true to what pressing it (or Enter) does. */
+    private refreshAction(): void {
+        if (!this.runButton || !this.otherWay) return;
+        const empty = !this.queryInput.getValue().trim();
+        if (empty) this.chosenKind = null;
+        const action = this.action();
+        this.runButton.setText({ lookup: tr('查词典', 'Look up'), 'to-chinese': tr('翻译成中文', 'To Chinese'), 'to-japanese': tr('翻译成日语', 'To Japanese') }[action]);
+        const service = this.plugin.tryGetApiConfig('quickTranslation')?.name;
+        this.runButton.setAttribute('title', action === 'lookup'
+            ? tr('查词典，再请 AI 分析（回车）', 'Dictionaries, then the AI (Enter)')
+            : service ? tr(`发给「${service}」翻译（回车）`, `Sent to ${service} to translate (Enter)`) : tr('翻译要用 AI，还没有配置', 'Translating needs an AI service; none is set up'));
+        this.otherWay.toggleClass('is-hidden', empty || action === 'to-japanese');
+        this.otherWay.setText(action === 'lookup' ? tr('改为翻译', 'Translate instead') : tr('改为查词典', 'Look up instead'));
     }
 
     // 按快速翻译专属输出位置写入内容，返回输出位置信息以便历史记录跳转
@@ -208,7 +245,7 @@ export class PolyglotHelperView extends ItemView {
         const inputContainer = this.actionsContent.createDiv({ cls: 'polyglot-input-container' });
         
         this.queryInput = new TextAreaComponent(inputContainer)
-            .setPlaceholder(tr("在此输入文本...", "Type here..."));
+            .setPlaceholder(tr("输入一个词，或一句话", "Type a word or a sentence"));
         this.queryInput.inputEl.addClass('polyglot-query-input');
 
         // 右侧按钮容器
@@ -251,13 +288,9 @@ export class PolyglotHelperView extends ItemView {
             new Notice(this.plugin.settings.wordSelectionMode ? tr('选词模式已开启', 'Word-selection mode on') : tr('选词模式已关闭', 'Word-selection mode off'));
         }));
 
-        // 确认按钮（执行当前模式）
-        const confirmButton = rightButtonsContainer.createEl('button', {
-            cls: 'polyglot-confirm-button',
-            title: tr('执行当前模式（或按回车）', 'Run the current mode (or press Enter)')
-        });
-        confirmButton.setText(tr('查询', 'Look up'));
-        confirmButton.setAttribute('aria-label', tr('查询当前文本', 'Look up the current text'));
+        // 主按钮：词查词典，句子翻译；按钮上的字随输入变，按下前就看得到会做什么
+        const confirmButton = rightButtonsContainer.createEl('button', { cls: 'polyglot-confirm-button' });
+        this.runButton = confirmButton;
         confirmButton.addEventListener('click', () => {
             this.runActiveMode();
         });
@@ -265,7 +298,7 @@ export class PolyglotHelperView extends ItemView {
         // 保存按钮引用，以便在设置变化时更新
         this.wordSelectionToggle = wordSelectionToggle;
 
-        // 语种：一个分段控件选查词方式，旁边“…”是当前语种的选项；翻译成中文是单独的一步操作
+        // 语种：一个分段控件选查词方式，旁边“…”是当前语种的选项；最右是把这一条改成另一种做法
         const buttonContainer = this.actionsContent.createDiv({ cls: "polyglot-mode-row" });
         const seg = buttonContainer.createDiv({ cls: 'ap-seg polyglot-mode-seg' });
         const japBtn = seg.createEl("button", { text: tr("日语", "Japanese") });
@@ -281,8 +314,14 @@ export class PolyglotHelperView extends ItemView {
             else if (this.activeMode === 'english') this.showEnglishOptionsPanel(event);
             else this.showQuickOptionsPanel(event);
         });
-        const quickZhBtn = buttonContainer.createEl("button", { text: tr("翻译成中文", "To Chinese"), cls: "ap-btn is-outline polyglot-to-chinese" });
-        quickZhBtn.addEventListener("click", fire(() => this.handleQuickProcess()));
+        // 只换做法、不发送：按过主按钮才会查或翻译
+        this.otherWay = buttonContainer.createEl('button', { cls: 'polyglot-other-way is-hidden' });
+        this.otherWay.addEventListener('click', () => {
+            this.chosenKind = this.action() === 'lookup' ? 'sentence' : 'word';
+            this.refreshAction();
+            this.queryInput.inputEl.focus();
+        });
+        this.queryInput.inputEl.addEventListener('input', () => this.refreshAction());
 
         // 记录按钮引用，便于切换高亮
         this.modeButtons = { japBtn, engBtn, quickJpBtn };
@@ -313,6 +352,7 @@ export class PolyglotHelperView extends ItemView {
             // @ts-ignore
             this.app.workspace.on('polyglot-settings-change', () => {
                 this.renderHistory('');
+                this.refreshAction();
                 // 更新选词模式开关状态
                 if (this.wordSelectionToggle) {
                     this.wordSelectionToggle.toggleClass('active', this.plugin.settings.wordSelectionMode || false);
@@ -905,7 +945,7 @@ export class PolyglotHelperView extends ItemView {
         const force = this.plugin.settings.forceRefresh;
 
         this.lastQuery = { text: query, type };
-        this.queryInput.setValue('');
+        this.setQuery('');
         await this.runLookup(query, type, force, targetFile);
     }
 
@@ -942,7 +982,7 @@ export class PolyglotHelperView extends ItemView {
                 kind: 'empty',
                 title: tr(`没有查到“${query}”`, `Nothing found for "${query}"`),
                 detail: tr('换个拼写或词形再试，或者把它当句子翻译成中文。', 'Try another spelling or form, or translate it as a sentence.'),
-                action: { label: tr('翻译成中文', 'Translate to Chinese'), run: () => { this.queryInput.setValue(query); void this.handleQuickProcess(); } },
+                action: { label: tr('翻译成中文', 'Translate to Chinese'), run: () => { this.setQuery(query); void this.handleQuickProcess(); } },
             });
             return;
         }
@@ -1049,16 +1089,16 @@ export class PolyglotHelperView extends ItemView {
         if (!(file instanceof TFile)) file = await this.app.vault.create(path, sampleNote());
         if (file instanceof TFile) await this.app.workspace.getLeaf(false).openFile(file);
         this.setActiveMode('english');
-        this.queryInput.setValue('postpone');
+        this.setQuery('postpone');
         this.queryInput.inputEl.focus();
         this.showStatus({
             kind: 'idle',
             title: tr('示例已载入', 'Example loaded'),
             detail: tr(
-                '已把 postpone 填进查询框，点“查询”看词卡。也可以在笔记里选中别的词或那句日语。',
+                '已把 postpone 填进查询框，点“查词典”看词卡。也可以在笔记里选中别的词或那句日语。',
                 'postpone is in the search box: press Look up to see its card. You can also select another word or the Japanese sentence in the note.',
             ),
-            action: { label: tr('查询', 'Look up'), run: () => this.runActiveMode() },
+            action: { label: tr('查词典', 'Look up'), run: () => this.runActiveMode() },
         });
     }
 
@@ -1195,15 +1235,15 @@ export class PolyglotHelperView extends ItemView {
                 }
             } else {
                 processingNotice.hide();
-                this.showFailure(new Error(tr('没有拿到翻译结果', 'No translation came back')), () => { this.queryInput.setValue(query); void this.handleQuickToJapanese(); });
+                this.showFailure(new Error(tr('没有拿到翻译结果', 'No translation came back')), () => { this.setQuery(query); void this.handleQuickToJapanese(); });
             }
         } catch (error) {
             console.error('Quick to Japanese translation error:', error);
             processingNotice.hide();
-            this.showFailure(error, () => { this.queryInput.setValue(query); void this.handleQuickToJapanese(); });
+            this.showFailure(error, () => { this.setQuery(query); void this.handleQuickToJapanese(); });
         }
 
-        this.queryInput.setValue('');
+        this.setQuery('');
     }
 
     private async displayQuickTranslationFromHistory(item: HistoryItem) {
@@ -1359,15 +1399,15 @@ export class PolyglotHelperView extends ItemView {
                 }
             } else {
                 processingNotice.hide();
-                this.showFailure(new Error(tr('没有拿到翻译结果', 'No translation came back')), () => { this.queryInput.setValue(query); void this.handleQuickProcess(); });
+                this.showFailure(new Error(tr('没有拿到翻译结果', 'No translation came back')), () => { this.setQuery(query); void this.handleQuickProcess(); });
             }
         } catch (error) {
             console.error('Quick English translation error:', error);
             processingNotice.hide();
-            this.showFailure(error, () => { this.queryInput.setValue(query); void this.handleQuickProcess(); });
+            this.showFailure(error, () => { this.setQuery(query); void this.handleQuickProcess(); });
         }
 
-        this.queryInput.setValue('');
+        this.setQuery('');
     }
 
     private setupResizer() {
@@ -2321,10 +2361,10 @@ export class PolyglotHelperView extends ItemView {
             // 将选中的文本添加到输入框
             // 如果输入框为空，直接设置；否则追加，用换行符分隔
             if (currentValue.trim() === '') {
-                this.queryInput.setValue(trimmedText);
+                this.setQuery(trimmedText);
             } else {
                 // 追加到现有内容，用换行符分隔
-                this.queryInput.setValue(currentValue + '\n' + trimmedText);
+                this.setQuery(currentValue + '\n' + trimmedText);
             }
         };
 

@@ -22,6 +22,9 @@ const SECONDS_PER_CARD = 30;
  * 复习页：首屏是今天到期的数量，点开始后一张一张过。
  * 侧栏“学习”页和单独的复习标签页共用这一份。
  */
+/** One sitting; a button that starts a review counts no more than this. */
+export const REVIEW_BATCH = 50;
+
 export class ReviewSession {
     private items: AnyItem[] = [];
     private index = 0;
@@ -149,7 +152,7 @@ export class ReviewSession {
     /** Review exactly these cards, e.g. the due ones of one note from the margin. */
     startWith(items: AnyItem[]) {
         this.scope = 'all';
-        this.items = items.slice(0, 50);
+        this.items = items.slice(0, REVIEW_BATCH);
         this.index = 0;
         this.reviewed = 0;
         if (this.items.length === 0) return this.renderHome();
@@ -159,7 +162,7 @@ export class ReviewSession {
 
     private start(scope: Scope) {
         this.scope = scope;
-        this.items = this.tracker.getDueReviewItems(scope, 50);
+        this.items = this.tracker.getDueReviewItems(scope, REVIEW_BATCH);
         this.index = 0;
         this.reviewed = 0;
         if (this.items.length === 0) {

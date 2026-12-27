@@ -4,6 +4,7 @@ import { chat, describeAiError, isLocalAgent, isUsable } from './ai/kit';
 import { EntryCache } from './phrase-actions';
 import { dueState, parseGroups, searchEntries, type SavedEntry } from './phrase-index';
 import { renderForeign, renderPhrase } from './phrase-row';
+import { REVIEW_BATCH, findWordIn } from './review-session';
 import type { ApiConfig, EnglishVocabularyItem, JapaneseVocabularyItem } from './types';
 import { tr } from './shared/i18n';
 import { confirmAction } from './shared/confirm-modal';
@@ -33,6 +34,23 @@ function laterDays(e: SavedEntry, now: number): number {
 }
 const inRange = (n: number, a: number, b: number) => n >= a && n <= b;
 
+/** "2 句、3 个词": a saying card counts as 句, a looked-up word as 词, and a kind there is none of is left out. */
+export function amount(entries: { produce: boolean }[]): string {
+	const sayings = entries.filter((e) => e.produce).length;
+	const words = entries.length - sayings;
+	return [
+		sayings ? tr(`${sayings} 句`, `${sayings} ${sayings === 1 ? 'saying' : 'sayings'}`) : '',
+		words ? tr(`${words} 个词`, `${words} ${words === 1 ? 'word' : 'words'}`) : '',
+	].filter(Boolean).join(tr('、', ', '));
+}
+
+/** Due now, in the order they are practised: sayings first, then the longest overdue. */
+function dueFirst(entries: SavedEntry[], now = Date.now()): SavedEntry[] {
+	return entries
+		.filter((e) => dueState(e, now).kind === 'due')
+		.sort((a, b) => Number(b.produce) - Number(a.produce) || (a.nextReview ?? 0) - (b.nextReview ?? 0));
+}
+
 function whenText(e: SavedEntry): string {
 	const s = dueState(e);
 	if (s.kind === 'due') return tr('该练了', 'Due');
@@ -58,6 +76,8 @@ export class PhrasebookView extends ItemView {
 	private page: Page = 'today';
 	private book: string | null = null;
 	private selected: string | null = null;
+	/** What the detail shows until something is picked: the first entry on the page. */
+	private first: SavedEntry | null = null;
 	private body!: HTMLElement;
 	private main!: HTMLElement;
 	private detail!: HTMLElement;
@@ -129,8 +149,7 @@ export class PhrasebookView extends ItemView {
 		const head = root.createDiv({ cls: 'polyglot-book-head' });
 		const titles = head.createDiv({ cls: 'polyglot-book-titles' });
 		titles.createEl('h2', { cls: 'polyglot-book-title', text: tr('说法本', 'Phrasebook') });
-		const sayings = all.filter((e) => e.produce).length;
-		titles.createDiv({ cls: 'polyglot-book-sum', text: [tr(`${sayings} 句说法`, `${sayings} sayings`), tr(`${all.length - sayings} 个生词`, `${all.length - sayings} words`)].join(' · ') });
+		if (all.length) titles.createDiv({ cls: 'polyglot-book-sum', text: tr(`共 ${amount(all)}`, `${amount(all)} in all`) });
 		const tools = head.createDiv({ cls: 'polyglot-book-tools' });
 		const search = tools.createEl('input', {
 			type: 'search',
@@ -158,10 +177,10 @@ export class PhrasebookView extends ItemView {
 				this.render();
 			}
 		});
-		const due = all.filter((e) => dueState(e, now).kind === 'due');
+		const due = dueFirst(all, now).slice(0, REVIEW_BATCH);
 		const today = this.page === 'today' && !this.query.trim();
 		if (due.length && !today) {
-			const go = tools.createEl('button', { cls: 'mod-cta polyglot-book-go', text: tr(`练今天的 ${due.length} 句`, `Practise today's ${due.length}`) });
+			const go = tools.createEl('button', { cls: 'mod-cta polyglot-book-go', text: tr(`练 ${amount(due)}`, `Practise ${amount(due)}`) });
 			go.addEventListener('click', () => void this.plugin.reviewThese(due.map((e) => e.item)));
 		}
 		this.pageSwitch(tools);
@@ -173,8 +192,10 @@ export class PhrasebookView extends ItemView {
 		this.body = root.createDiv({ cls: `polyglot-book-body is-${this.query.trim() ? 'search' : today ? 'today' : this.mode}` });
 		this.main = this.body.createDiv({ cls: 'polyglot-book-main' });
 		this.detail = this.body.createDiv({ cls: 'polyglot-book-detail', attr: { 'aria-live': 'polite', 'aria-label': tr('详情', 'Details') } });
+		this.first = null;
 		if (!all.length) {
-			this.empty(this.main, tr('还没有存过说法和生词', 'Nothing saved yet'), tr('查词时加进生词本，或者在一篇笔记里“从这篇学说法”，存下的都会放进这本。', 'Add words while looking up, or run “Learn to say it” in a note; everything you keep ends up here.'));
+			this.renderDetail(null);
+			this.empty(this.main, tr('还没有存过说法和生词', 'Nothing saved yet'), tr('查词时加进生词本，或者在一篇笔记里“从这篇学说法”，存下的都会放进这本。', 'Add words while looking up, or run “Learn to say it” in a note; everything you keep ends up here.'), this.lookUpAction());
 			return;
 		}
 		if (this.query.trim()) this.renderSearch(all);
@@ -209,6 +230,11 @@ export class PhrasebookView extends ItemView {
 		m.addItem((i) => i.setTitle(tr('导出为 Anki 导入文件', 'Export an Anki import file')).setIcon('download').onClick(() => run('export-vocab-anki')));
 		m.addItem((i) => i.setTitle(tr('发送到 Anki', 'Send to Anki')).setIcon('send').onClick(() => run('send-vocab-anki')));
 		m.showAtMouseEvent(e);
+	}
+
+	/** The next step on an empty page: open the lookup panel. It sends nothing by itself. */
+	private lookUpAction() {
+		return { text: tr('查一个词', 'Look up a word'), run: () => void this.plugin.activateView() };
 	}
 
 	private find(key: string | null): SavedEntry | null {
@@ -274,20 +300,23 @@ export class PhrasebookView extends ItemView {
 	/* ---------- Today: one page, what to practise now ---------- */
 
 	private renderToday(all: SavedEntry[], now: number) {
-		const due = all
-			.filter((e) => dueState(e, now).kind === 'due')
-			.sort((a, b) => Number(b.produce) - Number(a.produce) || (a.nextReview ?? 0) - (b.nextReview ?? 0));
+		const due = dueFirst(all, now);
+		const batch = due.slice(0, REVIEW_BATCH);
 		const d = new Date(now);
 		const page = this.main.createDiv({ cls: 'polyglot-today' });
 		page.createDiv({
 			cls: 'polyglot-today-date',
-			text: [tr(`${d.getMonth() + 1} 月 ${d.getDate()} 日`, d.toLocaleDateString('en', { month: 'short', day: 'numeric' })), due.length ? tr(`今天 ${due.length} 句`, `${due.length} today`) : tr('今天练完了', 'All done today')].join(' · '),
+			text: [tr(`${d.getMonth() + 1} 月 ${d.getDate()} 日`, d.toLocaleDateString('en', { month: 'short', day: 'numeric' })), due.length ? tr(`今天 ${amount(due)}`, `${amount(due)} today`) : tr('今天练完了', 'All done today')].join(' · '),
 		});
 		const hero = due[0] ?? this.nextUp(all, now);
 		if (hero) {
 			const card = page.createDiv({ cls: due.length ? 'polyglot-today-hero' : 'polyglot-today-hero is-rest' });
-			if (!due.length) card.createDiv({ cls: 'polyglot-today-kicker', text: tr(`下一句 · ${whenText(hero)}`, `Next · ${whenText(hero)}`) });
+			if (!due.length) card.createDiv({ cls: 'polyglot-today-kicker', text: tr(`下一个 · ${whenText(hero)}`, `Next · ${whenText(hero)}`) });
+			this.first = hero;
 			const big = renderForeign(card, hero, 'polyglot-today-foreign');
+			// Back to the first one after looking at another row.
+			big.setAttr('data-key', keyOf(hero));
+			big.addEventListener('click', () => this.select(hero, big));
 			// A whole sentence at the big size runs to three lines; one step down keeps it a heading.
 			if ([...hero.foreign].length > (hero.kind === 'ja' ? 24 : 56)) big.addClass('is-long');
 			const meta = [hero.native, hero.note].filter(Boolean).join(' · ');
@@ -295,17 +324,19 @@ export class PhrasebookView extends ItemView {
 			if (hero.context && !same(hero.context, hero.native)) card.createDiv({ cls: 'polyglot-today-context', text: `“${hero.context}”` });
 			const acts = card.createDiv({ cls: 'polyglot-today-acts' });
 			if (due.length) {
-				const go = acts.createEl('button', { cls: 'mod-cta', text: tr(`练这 ${due.length} 句`, `Practise these ${due.length}`) });
-				go.addEventListener('click', () => void this.plugin.reviewThese(due.map((e) => e.item)));
+				const go = acts.createEl('button', { cls: 'mod-cta', text: tr(`练这 ${amount(batch)}`, `Practise ${amount(batch)}`) });
+				go.addEventListener('click', () => void this.plugin.reviewThese(batch.map((e) => e.item)));
 			}
 			const file = hero.note ? this.app.metadataCache.getFirstLinkpathDest(hero.note, '') : null;
 			if (file instanceof TFile) this.action(acts, 'file-text', tr('看原文', 'Open source'), () => void this.openAt(file, hero));
 		}
+		else this.empty(page, tr('存下的都记住了', 'You know everything you saved'), tr('查几个新词，或者在一篇笔记里“从这篇学说法”。', 'Look up some new words, or run “Learn to say it” in a note.'), this.lookUpAction());
 		if (due.length > 1) this.rows(page, due.slice(1));
-		const later = all.filter((e) => dueState(e, now).kind === 'later').length;
-		const learned = all.filter((e) => e.mastered).length;
+		const later = all.filter((e) => dueState(e, now).kind === 'later');
+		const learned = all.filter((e) => e.mastered);
+		if (!later.length && !learned.length) return;
 		const rest = page.createEl('button', { cls: 'polyglot-today-rest' });
-		rest.createSpan({ text: [tr(`还有 ${later} 句没到期`, `${later} not due yet`), learned ? tr(`${learned} 句记住了`, `${learned} learned`) : ''].filter(Boolean).join(' · ') });
+		rest.createSpan({ text: [later.length ? tr(`${amount(later)}没到期`, `${amount(later)} not due yet`) : '', learned.length ? tr(`${amount(learned)}记住了`, `${amount(learned)} learned`) : ''].filter(Boolean).join(' · ') });
 		setIcon(rest.createSpan({ cls: 'polyglot-today-rest-icon', attr: { 'aria-hidden': 'true' } }), 'chevron-right');
 		rest.addEventListener('click', () => {
 			this.page = 'all';
@@ -356,8 +387,8 @@ export class PhrasebookView extends ItemView {
 		head.createSpan({ cls: 'polyglot-book-section-count', text: String(items.length) });
 		const file = this.book ? this.app.metadataCache.getFirstLinkpathDest(this.book, '') : null;
 		if (file instanceof TFile) this.action(head, 'file-text', tr('打开笔记', 'Open note'), () => void this.app.workspace.getLeaf(false).openFile(file));
-		const dueHere = items.filter((e) => dueState(e).kind === 'due');
-		if (dueHere.length) this.action(head, 'repeat', tr(`练这本的 ${dueHere.length} 句`, `Practise ${dueHere.length}`), () => void this.plugin.reviewThese(dueHere.map((e) => e.item)));
+		const dueHere = dueFirst(items).slice(0, REVIEW_BATCH);
+		if (dueHere.length) this.action(head, 'repeat', tr(`练这本的 ${amount(dueHere)}`, `Practise ${amount(dueHere)}`), () => void this.plugin.reviewThese(dueHere.map((e) => e.item)));
 		this.rows(this.main, [...items].sort((a, b) => Number(b.produce) - Number(a.produce)));
 	}
 
@@ -498,8 +529,9 @@ export class PhrasebookView extends ItemView {
 
 	private rows(parent: HTMLElement, items: SavedEntry[]) {
 		const list = parent.createDiv({ cls: 'polyglot-book-rows' });
+		this.first ??= items[0] ?? null;
 		for (const e of items) {
-			const on = this.selected === keyOf(e);
+			const on = keyOf(e) === (this.selected ?? (this.first && keyOf(this.first)));
 			const row = list.createEl('button', { cls: 'polyglot-book-row', attr: { 'data-key': keyOf(e), ...(on ? { 'aria-current': 'true' } : {}) } });
 			const main = row.createDiv({ cls: 'polyglot-margin-main' });
 			renderPhrase(main, e);
@@ -511,22 +543,30 @@ export class PhrasebookView extends ItemView {
 		}
 	}
 
-	/** Pick a row: mark it and fill the detail, nothing else re-renders. Focus stays on the row. */
-	private select(e: SavedEntry, row: HTMLElement) {
+	/**
+	 * Pick an entry: mark it and fill the detail, nothing else re-renders. Focus stays on the row. Picking it again goes
+	 * back to the first one, which in one column closes the detail.
+	 */
+	private select(e: SavedEntry, el: HTMLElement) {
 		const key = keyOf(e);
 		this.selected = this.selected === key ? null : key;
 		this.editing = null;
 		this.contentEl.querySelectorAll('.polyglot-book-row[aria-current]').forEach((r) => r.removeAttribute('aria-current'));
-		if (this.selected) row.setAttr('aria-current', 'true');
+		const shown = this.selected ? e : this.first;
+		if (shown) this.contentEl.querySelector(`.polyglot-book-row[data-key="${CSS.escape(keyOf(shown))}"]`)?.setAttribute('aria-current', 'true');
 		this.renderDetail(this.selected ? e : null);
 		if (this.behind) this.schedule();
 		// One column (narrow window): bring the detail into view, or picking looks like nothing happened.
-		if (this.selected && this.detail.offsetTop > row.offsetTop + row.offsetHeight) this.detail.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+		if (this.selected && this.detail.offsetTop > el.offsetTop + el.offsetHeight) this.detail.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 	}
 
-	private renderDetail(e: SavedEntry | null) {
+	/** `picked` is what the user picked; without it the first entry shows, except in one column, where it would only repeat the page. */
+	private renderDetail(picked: SavedEntry | null) {
 		const d = this.detail;
 		if (!d) return;
+		const e = picked ?? this.first;
+		this.body.toggleClass('is-first', !picked && !this.editing);
+		this.body.toggleClass('is-bare', !e && !this.editing);
 		d.empty();
 		if (this.editing === 'new') {
 			d.removeClass('is-empty');
@@ -540,7 +580,6 @@ export class PhrasebookView extends ItemView {
 		}
 		d.toggleClass('is-empty', !e);
 		if (!e) {
-			d.createDiv({ cls: 'polyglot-book-detail-hint', text: tr('点一条，在这里看完整的说法、原句和出处。', 'Pick one to see it in full, with its sentence and source.') });
 			return;
 		}
 		renderForeign(d, e, 'polyglot-book-detail-foreign');
@@ -554,15 +593,29 @@ export class PhrasebookView extends ItemView {
 		if (item.why) this.field(host, tr('为什么这样说', 'Why this way'), item.why);
 		if (e.alts.length) this.field(host, tr('也可以说', 'Also'), e.alts.join(' / '), true);
 		if (e.context && !same(e.context, e.native)) this.field(host, tr('原句', 'Sentence'), e.context);
+		else if (roomy && !e.context && e.note) void this.sentenceFromNote(host.createDiv({ cls: 'polyglot-book-field-slot' }), e);
 		const s = dueState(e);
 		if (s.kind !== 'due') this.field(host, tr('下次复习', 'Next review'), s.kind === 'mastered' ? tr('已经记住了', 'Learned') : tr(`${s.days} 天后`, `In ${s.days} days`));
 		const acts = host.createDiv({ cls: 'polyglot-book-detail-acts' });
 		const file = e.note ? this.app.metadataCache.getFirstLinkpathDest(e.note, '') : null;
 		if (file instanceof TFile) this.action(acts, 'file-text', roomy ? tr(`打开《${e.note}》`, `Open "${e.note}"`) : tr('打开原句', 'Open sentence'), () => void this.openAt(file, e)).setAttr('title', e.note ?? '');
-		if (s.kind === 'due') this.action(acts, 'repeat', tr('现在练这一句', 'Practise it now'), () => void this.plugin.reviewThese([e.item]));
+		else if (e.note) acts.createSpan({ cls: 'polyglot-book-note', text: tr(`出自《${e.note}》，这篇笔记已经不在了`, `From "${e.note}", a note that is gone`) });
+		if (s.kind === 'due') this.action(acts, 'repeat', tr(`现在练这${e.produce ? '一句' : '个词'}`, 'Practise it now'), () => void this.plugin.reviewThese([e.item]));
 		const edit = host.createDiv({ cls: 'polyglot-book-detail-edit' });
 		this.action(edit, 'pencil', tr('改', 'Edit'), () => this.startEdit(keyOf(e)));
 		this.action(edit, 'trash-2', tr('删除', 'Delete'), () => void this.remove(e)).addClass('is-danger');
+	}
+
+	/** Saved without its sentence: read it from the note it came from. One file, only when the entry is shown. */
+	private async sentenceFromNote(slot: HTMLElement, e: SavedEntry) {
+		const file = e.note ? this.app.metadataCache.getFirstLinkpathDest(e.note, '') : null;
+		const probe = e.produce ? e.native : e.foreign;
+		if (!(file instanceof TFile) || !probe) return;
+		const has = (text: string) => !!findWordIn(text, probe, e.produce || e.kind === 'ja');
+		const line = (await this.app.vault.cachedRead(file)).split('\n').find(has);
+		// No lookbehind: iOS before 16.4 throws on it.
+		const sentence = (line?.match(/[^.!?。！？]+[.!?。！？]*/g)?.find(has) ?? line ?? '').replace(/^[#>\-*\s]+/, '').trim();
+		if (sentence && !same(sentence, probe)) this.field(slot, tr('原句', 'Sentence'), sentence);
 	}
 
 	private startEdit(key: string) {

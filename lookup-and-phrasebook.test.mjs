@@ -46,7 +46,9 @@ const code = esbuild.buildSync({
   stdin: { contents: `
 export { LearningTracker } from './src/learning-tracker';
 export { JapaneseProcessor } from './src/japanese-processor';
-export { PhrasebookView } from './src/phrasebook-view';
+export { PhrasebookView, amount } from './src/phrasebook-view';
+export { queryKind } from './src/query-kind';
+export { PolyglotHelperView } from './src/view';
 export { ReviewSession, findWordIn } from './src/review-session';
 export { EntryCache } from './src/phrase-actions';
 export { initAi } from './src/ai/kit';
@@ -57,7 +59,7 @@ export { default as Plugin, freshDefaultSettings } from './src/main';
 const module = { exports: {} };
 const window = { setTimeout: (run) => setTimeout(run, 0), clearTimeout };
 vm.runInNewContext(code, { module, exports: module.exports, require: () => obsidian, console, setTimeout: window.setTimeout, clearTimeout, window, document: {}, navigator: {}, AbortController, URL, structuredClone, crypto, CSS: { escape: (s) => s }, HTMLInputElement: class {}, HTMLTextAreaElement: class {}, createDiv: (o) => new El('div', o) });
-const { LearningTracker, JapaneseProcessor, PhrasebookView, ReviewSession, findWordIn, EntryCache, initAi, Plugin, freshDefaultSettings } = module.exports;
+const { amount, queryKind, PolyglotHelperView, LearningTracker, JapaneseProcessor, PhrasebookView, ReviewSession, findWordIn, EntryCache, initAi, Plugin, freshDefaultSettings } = module.exports;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const tick = () => new Promise((r) => setTimeout(r, 5));
 
@@ -195,4 +197,72 @@ test('the search box is not replaced while an input method is composing', async 
   assert.notEqual(box(), first);
   assert.equal(view.query, '银行');
   assert.equal(view.contentEl.querySelectorAll('.polyglot-book-row').length, 1);
+});
+
+test('the lookup button takes words and set phrases as words, and everything longer as a sentence', () => {
+  const words = ['駐輪場', '発表する', 'お疲れ様でした', 'ありがとうございます', '気がする', 'インターナショナルスクール', 'プログラミング言語', '出乎意料', 'timetable', 'etc.', 'Hello!', 'take care of', 'in spite of', '', '猫\n犬\n鳥'];
+  const sentences = ['駅前に新しい図書館ができる。', '駅前に新しい図書館ができる', '私は学生です', '行くぞ！', '我今天想去图书馆借一本书', 'She left early yesterday morning', 'I agree', "it's late", 'Come here.', 'Well, no', '猫\n駅前に新しい図書館ができる。'];
+  assert.deepEqual(words.filter((t) => queryKind(t) !== 'word'), []);
+  assert.deepEqual(sentences.filter((t) => queryKind(t) !== 'sentence'), []);
+});
+
+test('the lookup button says what it does, and the other way only changes what it will do', () => {
+  const ran = [];
+  const v = Object.create(PolyglotHelperView.prototype);
+  let text = '';
+  Object.assign(v, {
+    activeMode: 'japanese', chosenKind: null, modeButtons: {}, queryInput: { getValue: () => text, setValue: (t) => { text = t; } },
+    runButton: Object.assign(new El('button'), { setAttribute() {} }), otherWay: new El('button'),
+    plugin: { settings: {}, tryGetApiConfig: () => null, saveSettings: async () => {} },
+    handleProcess: async (type) => ran.push(type), handleQuickProcess: async () => ran.push('to-chinese'), handleQuickToJapanese: async () => ran.push('to-japanese'),
+  });
+  const label = () => v.runButton.text;
+  v.setQuery('駐輪場');
+  assert.equal(label(), '查词典');
+  v.runActiveMode();
+  v.setQuery('駅前に新しい図書館ができる。');
+  assert.equal(label(), '翻译成中文');
+  v.runActiveMode();
+  v.chosenKind = 'word';
+  v.refreshAction();
+  assert.deepEqual([label(), v.otherWay.text], ['查词典', '改为翻译']);
+  assert.deepEqual(ran, ['japanese', 'to-chinese'], 'nothing ran by itself');
+  v.setQuery('');
+  v.setQuery('駅前に新しい図書館ができる。');
+  assert.equal(label(), '翻译成中文', 'the choice was for the earlier text');
+  v.setActiveMode('quick_to_japanese');
+  assert.equal(label(), '翻译成日语');
+  v.runActiveMode();
+  assert.equal(ran.at(-1), 'to-japanese');
+});
+
+test('the phrasebook counts sayings and words apart, and a button counts what it starts', async () => {
+  assert.equal(amount([{ produce: true }, { produce: true }, { produce: false }]), '2 句、1 个词');
+  const { settings, t } = setup();
+  for (let i = 0; i < 60; i++) await t.addEnglishVocabularyItem(`word${i}`, `词${i}`);
+  let started = [];
+  const view = new PhrasebookView({}, { settings, learningTracker: t, reviewThese: async (items) => { started = items; } }, new EntryCache({ settings }));
+  view.app = { workspace: { trigger() {} }, metadataCache: { getFirstLinkpathDest: () => null } };
+  view.render();
+  const go = view.contentEl.querySelector('.polyglot-today-acts').kids.find((k) => k.cls.has('mod-cta'));
+  go.fire('click');
+  assert.equal(go.text, `练这 ${started.length} 个词`);
+  assert.equal(started.length, 50);
+});
+
+test('the phrasebook opens with the first entry in the detail', async () => {
+  const { settings, t } = setup();
+  const view = new PhrasebookView({}, { settings, learningTracker: t }, new EntryCache({ settings }));
+  view.app = { workspace: { trigger() {} }, metadataCache: { getFirstLinkpathDest: () => null } };
+  view.render();
+  assert.ok(view.contentEl.querySelectorAll('.mod-cta').some((b) => b.text === '查一个词'), 'an empty book offers the next step');
+  await t.addEnglishVocabularyItem('ease', '缓解', '', '', [], '收自 [[Commute]] · 2026-12-15');
+  view.cache.invalidate();
+  view.app.metadataCache.getFirstLinkpathDest = () => new known.TFile();
+  view.app.vault = { cachedRead: async () => '# Commute\nIncrease the budget. It eased the crowding.' };
+  view.render();
+  await tick();
+  assert.ok(view.contentEl.querySelectorAll('.polyglot-book-field-value').some((f) => f.text === 'It eased the crowding.'), 'the sentence comes from the note when none was saved');
+  assert.equal(view.contentEl.querySelector('.polyglot-book-detail-foreign').text, 'ease');
+  assert.ok(view.body.cls.has('is-first'), 'in one column it stays closed until picked');
 });
