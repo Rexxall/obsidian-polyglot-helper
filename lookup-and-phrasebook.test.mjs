@@ -246,8 +246,13 @@ test('the phrasebook counts sayings and words apart, and a button counts what it
   view.render();
   const go = view.contentEl.querySelector('.polyglot-today-acts').kids.find((k) => k.cls.has('mod-cta'));
   go.fire('click');
-  assert.equal(go.text, `练这 ${started.length} 个词`);
-  assert.equal(started.length, 50);
+  assert.deepEqual([go.text, started.length], ['先练 50 条', 50], 'more are due than one sitting takes');
+  for (const word of Object.keys(settings.englishVocabItems).slice(3)) delete settings.englishVocabItems[word];
+  view.cache.invalidate();
+  view.render();
+  const few = view.contentEl.querySelector('.polyglot-today-acts').kids.find((k) => k.cls.has('mod-cta'));
+  few.fire('click');
+  assert.deepEqual([few.text, started.length], ['练这 3 个词', 3]);
 });
 
 test('the phrasebook opens with the first entry in the detail', async () => {

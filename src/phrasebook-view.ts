@@ -44,6 +44,11 @@ export function amount(entries: { produce: boolean }[]): string {
 	].filter(Boolean).join(tr('、', ', '));
 }
 
+/** What a practice button says: the words and sayings it starts, or, when more are due than one sitting takes, how many come first. */
+function practiseText(due: SavedEntry[], zh = '练'): string {
+	return due.length > REVIEW_BATCH ? tr(`先练 ${REVIEW_BATCH} 条`, `Practise ${REVIEW_BATCH} first`) : tr(`${zh} ${amount(due)}`, `Practise ${amount(due)}`);
+}
+
 /** Due now, in the order they are practised: sayings first, then the longest overdue. */
 function dueFirst(entries: SavedEntry[], now = Date.now()): SavedEntry[] {
 	return entries
@@ -177,11 +182,11 @@ export class PhrasebookView extends ItemView {
 				this.render();
 			}
 		});
-		const due = dueFirst(all, now).slice(0, REVIEW_BATCH);
+		const due = dueFirst(all, now);
 		const today = this.page === 'today' && !this.query.trim();
 		if (due.length && !today) {
-			const go = tools.createEl('button', { cls: 'mod-cta polyglot-book-go', text: tr(`练 ${amount(due)}`, `Practise ${amount(due)}`) });
-			go.addEventListener('click', () => void this.plugin.reviewThese(due.map((e) => e.item)));
+			const go = tools.createEl('button', { cls: 'mod-cta polyglot-book-go', text: practiseText(due) });
+			go.addEventListener('click', () => void this.plugin.reviewThese(due.slice(0, REVIEW_BATCH).map((e) => e.item)));
 		}
 		this.pageSwitch(tools);
 		if (this.page === 'all') this.segmented(tools);
@@ -301,7 +306,6 @@ export class PhrasebookView extends ItemView {
 
 	private renderToday(all: SavedEntry[], now: number) {
 		const due = dueFirst(all, now);
-		const batch = due.slice(0, REVIEW_BATCH);
 		const d = new Date(now);
 		const page = this.main.createDiv({ cls: 'polyglot-today' });
 		page.createDiv({
@@ -324,8 +328,8 @@ export class PhrasebookView extends ItemView {
 			if (hero.context && !same(hero.context, hero.native)) card.createDiv({ cls: 'polyglot-today-context', text: `“${hero.context}”` });
 			const acts = card.createDiv({ cls: 'polyglot-today-acts' });
 			if (due.length) {
-				const go = acts.createEl('button', { cls: 'mod-cta', text: tr(`练这 ${amount(batch)}`, `Practise ${amount(batch)}`) });
-				go.addEventListener('click', () => void this.plugin.reviewThese(batch.map((e) => e.item)));
+				const go = acts.createEl('button', { cls: 'mod-cta', text: practiseText(due, '练这') });
+				go.addEventListener('click', () => void this.plugin.reviewThese(due.slice(0, REVIEW_BATCH).map((e) => e.item)));
 			}
 			const file = hero.note ? this.app.metadataCache.getFirstLinkpathDest(hero.note, '') : null;
 			if (file instanceof TFile) this.action(acts, 'file-text', tr('看原文', 'Open source'), () => void this.openAt(file, hero));
@@ -387,8 +391,8 @@ export class PhrasebookView extends ItemView {
 		head.createSpan({ cls: 'polyglot-book-section-count', text: String(items.length) });
 		const file = this.book ? this.app.metadataCache.getFirstLinkpathDest(this.book, '') : null;
 		if (file instanceof TFile) this.action(head, 'file-text', tr('打开笔记', 'Open note'), () => void this.app.workspace.getLeaf(false).openFile(file));
-		const dueHere = dueFirst(items).slice(0, REVIEW_BATCH);
-		if (dueHere.length) this.action(head, 'repeat', tr(`练这本的 ${amount(dueHere)}`, `Practise ${amount(dueHere)}`), () => void this.plugin.reviewThese(dueHere.map((e) => e.item)));
+		const dueHere = dueFirst(items);
+		if (dueHere.length) this.action(head, 'repeat', practiseText(dueHere, '练这本的'), () => void this.plugin.reviewThese(dueHere.slice(0, REVIEW_BATCH).map((e) => e.item)));
 		this.rows(this.main, [...items].sort((a, b) => Number(b.produce) - Number(a.produce)));
 	}
 
