@@ -4,12 +4,12 @@
   "description": "Look up English and Japanese words in your notes and get a study card with meaning, reading, examples and audio, kept in a word list you review.",
   "main": "src/main.ts",
   "scripts": {
-    "dev": "node esbuild.config.mjs",
-    "build": "node scripts/kit-styles.mjs && tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
-    "styles:kit": "node scripts/kit-styles.mjs",
-    "build-with-check": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
-    "test": "node --test *.test.mjs",
-    "lint": "eslint --max-warnings 0 . && eslint --max-warnings 0 -c eslint.scorecard.config.mjs . && stylelint --max-warnings 0 styles.css"
+    "dev": "node tools/build.mjs",
+    "build": "node tools/kit-styles.mjs && tsc --noEmit --skipLibCheck && node tools/build.mjs production",
+    "styles:kit": "node tools/kit-styles.mjs",
+    "build-with-check": "tsc -noEmit -skipLibCheck && node tools/build.mjs production",
+    "test": "node --test tests/*.test.mjs",
+    "lint": "eslint --max-warnings 0 -c tools/eslint.config.mjs . && eslint --max-warnings 0 -c tools/eslint.scorecard.config.mjs . && stylelint --max-warnings 0 styles.css"
   },
   "keywords": [
     "obsidian-md",
@@ -44,5 +44,17 @@
   },
   "dependencies": {
     "openai": "^5.9.0"
+  },
+  "stylelint": {
+    "rules": {
+      "declaration-no-important": true,
+      "property-disallowed-list": [
+        "all"
+      ],
+      "selector-pseudo-class-disallowed-list": [
+        "has"
+      ],
+      "declaration-block-no-duplicate-properties": true
+    }
   }
 }

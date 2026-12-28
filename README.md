@@ -154,4 +154,4 @@ From 1.9.1 on, the three release files carry a signed build provenance attestati
 
 </details>
 
-Issues: [github.com/Rexxall/obsidian-polyglot-helper/issues](https://github.com/Rexxall/obsidian-polyglot-helper/issues). Changes in each version: [CHANGELOG.md](CHANGELOG.md). Building from source: [CONTRIBUTING.md](CONTRIBUTING.md). MIT licence.
+Issues: [github.com/Rexxall/obsidian-polyglot-helper/issues](https://github.com/Rexxall/obsidian-polyglot-helper/issues). Changes in each version: [CHANGELOG.md](CHANGELOG.md). Building from source: [CONTRIBUTING.md](.github/CONTRIBUTING.md). MIT licence.

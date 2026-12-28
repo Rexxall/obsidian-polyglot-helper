@@ -1,6 +1,8 @@
 # Notes for coding agents
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) first for setup and how a lookup works. This page lists the rules a change must keep that the code does not make obvious.
+Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) first for setup and how a lookup works. This page lists the rules a change must keep that the code does not make obvious.
+
+Keep the repository root to what a visitor or a tool needs there: source in `src/`, tests in `tests/`, scripts and tool configuration in `tools/`, documents in `docs/`.
 
 ## Before you call a change done
 
@@ -9,18 +11,18 @@ Run what CI runs (`.github/workflows/ci.yml`) and get exit code 0 from each:
 ```bash
 npm ci
 npm run lint                         # type-aware eslint (Obsidian rules + scorecard rules) and stylelint, zero warnings allowed
-npm test                             # node --test *.test.mjs, no network
-node scripts/docs-sync.mjs --check   # README version facts match manifest.json
+npm test                             # node --test tests/*.test.mjs, no network
+node tools/docs-sync.mjs --check   # README version facts match manifest.json
 npm run build                        # copies the kit CSS into styles.css, tsc, main.js
 ```
 
-The tests sit in the repository root (`*.test.mjs`); each bundles the source files it needs with esbuild and stubs the `obsidian` module. Add or update one for every behaviour change.
+The tests sit in `tests/`; each bundles the source files it needs with esbuild and stubs the `obsidian` module. Add or update one for every behaviour change.
 
 ## Generated or shared code: do not edit by hand
 
 - `src/vendor/rex-ai-kit/` is generated from the upstream rex-ai-kit library ("Do not edit here"). Describe a needed change in an issue instead.
-- In `styles.css`, the block between `/* rex-ai-kit: start` and `/* rex-ai-kit: end */` is written by `scripts/kit-styles.mjs` (part of `npm run build`). The glass kit at the top and the signature layer are shared verbatim with sibling plugins; put plugin rules in the plugin's own sections. If the build changes `styles.css`, commit that change.
-- Text between `<!-- DOCS-SYNC:START … -->` and `<!-- DOCS-SYNC:END -->` in the READMEs is written by `node scripts/docs-sync.mjs`.
+- In `styles.css`, the block between `/* rex-ai-kit: start` and `/* rex-ai-kit: end */` is written by `tools/kit-styles.mjs` (part of `npm run build`). The glass kit at the top and the signature layer are shared verbatim with sibling plugins; put plugin rules in the plugin's own sections. If the build changes `styles.css`, commit that change.
+- Text between `<!-- DOCS-SYNC:START … -->` and `<!-- DOCS-SYNC:END -->` in the READMEs is written by `node tools/docs-sync.mjs`.
 - `main.js` is a build output and is not committed.
 
 ## Releases belong to the maintainer

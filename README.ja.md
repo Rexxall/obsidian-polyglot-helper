@@ -154,4 +154,4 @@ AI の設定一つは、プロバイダー、Obsidian のキーチェーン（**
 
 </details>
 
-不具合の報告は [github.com/Rexxall/obsidian-polyglot-helper/issues](https://github.com/Rexxall/obsidian-polyglot-helper/issues) へどうぞ。各バージョンの変更は [CHANGELOG.md](CHANGELOG.md)、ソースからのビルド方法は [CONTRIBUTING.md](CONTRIBUTING.md) を参照してください。ライセンスは MIT です。
+不具合の報告は [github.com/Rexxall/obsidian-polyglot-helper/issues](https://github.com/Rexxall/obsidian-polyglot-helper/issues) へどうぞ。各バージョンの変更は [CHANGELOG.md](CHANGELOG.md)、ソースからのビルド方法は [CONTRIBUTING.md](.github/CONTRIBUTING.md) を参照してください。ライセンスは MIT です。
