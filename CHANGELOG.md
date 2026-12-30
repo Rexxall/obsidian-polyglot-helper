@@ -1,7 +1,16 @@
 # Changelog
 
-## Unreleased
+## 1.16.0
 
+- **The phrasebook opens on today's first due phrase**, large, with its sentence. In a wide window the meaning, sentence and source are beside it.
+- **One button in the side panel** looks up a word or set phrase and translates a sentence. It says which before you press it, and you can switch.
+- When more than 50 are due, the practice button says that the first 50 come up.
+- A data file that cannot be read is never overwritten: it is copied first. Settings come back when the file is whole again.
+- The oldest word list moves over with its dates, sentences and reviews.
+- A review counts before the last page is shown, and also with the word list off.
+- A Japanese lookup that is added automatically is saved with the right meaning, and words such as *constructor* can be saved.
+- A quick translation goes into the note it was asked from, and a cancelled multi-line analysis stops writing.
+- Cards are sent to Anki once at a time. A phrasebook form and search text stay while the page updates, and a long list of picked phrases scrolls.
 - Recommended models are up to date: Claude Sonnet 5.6, Claude Opus 5.6 and GPT-6.2 Sol. When a service lists a newer version of a recommended model, that one is recommended instead. A model you already chose stays as it is.
 
 ## 1.15.0
